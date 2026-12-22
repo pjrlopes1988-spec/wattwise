@@ -24,6 +24,9 @@ const SEPARADORES: [Separador, string, 'grupo' | 'relogio' | 'calendario' | 'gra
   ['progresso', 'Progresso', 'grafico'], ['perfil', 'Perfil', 'pessoa'],
 ];
 
+// no computador, a app fica numa coluna centrada (como no telemóvel) em vez de esticada
+const LARGURA_MAX = 760;
+
 export default function App() {
   const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, InterTight_700Bold, InterTight_800ExtraBold });
   const [atleta, setAtleta] = useState<number | null>(null);
@@ -57,7 +60,7 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: cor.fundo }} edges={['top']}>
         <StatusBar style="dark" />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, width: '100%', maxWidth: LARGURA_MAX, alignSelf: 'center' }}>
           {erro ? <T estilo={{ padding: 20 }}>Sem ligação ao servidor: {erro}</T> : null}
           {atleta !== null && sobreposto === 'manha' ? <Manha atleta={atleta} voltar={fechar} /> : null}
           {atleta !== null && sobreposto === 'ftp' ? <FTP atleta={atleta} voltar={fechar} /> : null}
@@ -87,7 +90,7 @@ export default function App() {
         </View>
         {!sobreposto ? (
           <SafeAreaView edges={['bottom']} style={{ backgroundColor: cor.superficie, borderTopWidth: 1, borderTopColor: cor.neutro }}>
-            <View accessibilityRole="tablist" style={{ flexDirection: 'row', height: 66 }}>
+            <View accessibilityRole="tablist" style={{ flexDirection: 'row', height: 66, width: '100%', maxWidth: LARGURA_MAX, alignSelf: 'center' }}>
               {SEPARADORES.map(([id, rot, ic]) => {
                 const ativo = id === sep;
                 return (
