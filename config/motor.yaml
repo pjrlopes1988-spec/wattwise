@@ -231,3 +231,8 @@ motor:
   # Semana (spec 7.4)
   excesso_carga_7d_pct: 15           # carga real dos últimos 7 dias acima do planeado → encurtar os próximos
   alta_intensidade_if_feito: 0.85    # atividade feita com intensidade ≥ isto conta como alta intensidade
+
+# Sincronização com o Intervals.icu (D-074)
+intervals:
+  dias_historico: 90                 # primeira ligação: voltas dos últimos 90 dias, para a Condição começar certa
+  intervalo_sincronizacao_min: 15    # de quanto em quanto tempo o servidor procura voltas novas

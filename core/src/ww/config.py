@@ -286,6 +286,11 @@ class Seiler(_Base):
     fc_ultima_zona: tuple[int, int]
 
 
+class IntervalsIcu(_Base):
+    dias_historico: int = Field(ge=1, le=365)
+    intervalo_sincronizacao_min: int = Field(ge=5)
+
+
 class Config(_Base):
     potencia: Potencia
     frequencia_cardiaca: FrequenciaCardiaca
@@ -303,6 +308,7 @@ class Config(_Base):
     provas: Provas
     motor: Motor
     qualidade: Qualidade
+    intervals: IntervalsIcu
     versao: str = ""
 
 

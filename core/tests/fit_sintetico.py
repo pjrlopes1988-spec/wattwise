@@ -9,9 +9,9 @@ from fit_tool.profile.profile_type import FileType, Manufacturer
 INICIO = datetime(2026, 11, 1, 9, 0, 0, tzinfo=timezone.utc)
 
 
-def gerar(registos: list[tuple[int, float | None, float | None, float | None]]) -> bytes:
+def gerar(registos: list[tuple[int, float | None, float | None, float | None]], inicio: datetime = INICIO) -> bytes:
     """registos: (segundos desde o início, potência, FC, cadência)."""
-    ms0 = int(INICIO.timestamp() * 1000)
+    ms0 = int(inicio.timestamp() * 1000)
     b = FitFileBuilder(auto_define=True, min_string_size=50)
     fid = FileIdMessage()
     fid.type = FileType.ACTIVITY

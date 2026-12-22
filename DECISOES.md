@@ -443,3 +443,13 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - Enquanto não existe o registo inicial (onboarding), a app cria um **atleta de demonstração** no servidor de desenvolvimento.
 - Por fazer: registo inicial, adicionar provas na app, ecrã Atividade, modo escuro, sincronização offline dos envios, autenticação (Fase 6).
 - **Estado:** Provisória.
+
+### D-074 — Voltas do Intervals.icu entram sozinhas na Wattwise
+- **Como:** com a chave de API do treinador (Paulo). Cada atleta, uma única vez, adiciona o Paulo como treinador no Intervals e autoriza as apps do treinador em Settings → Apps (regra do Intervals desde dezembro de 2026). Não é preciso registar a Wattwise como app OAuth enquanto os atletas forem do Paulo; para vender a ciclistas de fora, passa-se ao "Ligar ao Intervals" (OAuth).
+- **O que se lê** (só leitura): lista de atletas do treinador, lista de atividades e ficheiro FIT original de cada volta. A Wattwise analisa o FIT com o seu próprio motor; não copia os números do Intervals.
+- **Regras:** só ciclismo (Ride, VirtualRide, GravelRide, MountainBikeRide, EBikeRide…); voltas que chegam ao Intervals através do Strava são ignoradas (o Strava não deixa partilhar o ficheiro); cada volta é importada uma só vez (id do Intervals guardado); a deduplicação normal continua a valer (D-030).
+- **Quando:** primeira ligação importa 90 dias; depois o servidor procura voltas novas de 15 em 15 minutos (`config/motor.yaml` → `intervals`; ligado com `WATTWISE_SINC_AUTO=1`). Também há sincronização a pedido por atleta.
+- **Chave:** nunca no código nem na base de dados; vem da variável `WATTWISE_INTERVALS_KEY` no servidor.
+- **Desligar:** apaga a ligação; as voltas já importadas ficam (são dados do atleta na Wattwise e apagam-se com o pedido RGPD).
+- **Validação com as voltas reais do Paulo (30 dias, 19 voltas):** potência normalizada e carga iguais às do Intervals, diferenças de 0 a 2 pontos.
+- **Estado:** Provisória.

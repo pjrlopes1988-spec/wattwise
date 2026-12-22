@@ -5,6 +5,10 @@ Autenticação: fora do âmbito desta fase (Fase 6). Todas as rotas ficam sob /a
 """
 
 
+import asyncio
+import logging
+import os
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -14,7 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.db import AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, DecisaoDB, criar_sessoes
+from app.db import AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, DecisaoDB, LigacaoIntervalsDB, criar_sessoes
+from app.intervals import ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo
 from app.serial import atleta_de_json, atleta_para_json
 from ww.alvos import descrever
 from ww.analise import Fisiologia, analisar
@@ -37,13 +42,40 @@ VERSAO_CONSENTIMENTO = "1.0"
 
 
 def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
-              origens: tuple[str, ...] = ("http://localhost:8081", "http://127.0.0.1:8081")) -> FastAPI:
+              origens: tuple[str, ...] = ("http://localhost:8081", "http://127.0.0.1:8081"),
+              intervals: FonteIntervals | None = None, sinc_auto: bool | None = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
     lib = carregar_lib()
     Sessao = criar_sessoes(url_bd)
-    app = FastAPI(title="Wattwise API", version="0.1.0")
+    if sinc_auto is None:
+        sinc_auto = os.environ.get("WATTWISE_SINC_AUTO") == "1"
+
+    @asynccontextmanager
+    async def ciclo_de_vida(app_: FastAPI):  # type: ignore[no-untyped-def]
+        """Com sinc_auto, procura voltas novas no Intervals.icu de X em X minutos (config: intervals)."""
+        tarefa = None
+        if sinc_auto:
+            async def ciclo() -> None:
+                while True:
+                    await asyncio.sleep(cfg.intervals.intervalo_sincronizacao_min * 60)
+                    try:
+                        await asyncio.to_thread(app_.state.sincronizar_agora)
+                    except Exception:   # nunca deixar o ciclo morrer por uma falha
+                        logging.getLogger("wattwise").exception("sincronização com o Intervals.icu falhou")
+            tarefa = asyncio.create_task(ciclo())
+        yield
+        if tarefa:
+            tarefa.cancel()
+
+    app = FastAPI(title="Wattwise API", version="0.1.0", lifespan=ciclo_de_vida)
+    fonte_intervals: list[FonteIntervals | None] = [intervals]   # criado só quando for preciso
+
+    def cliente_intervals() -> FonteIntervals:
+        if fonte_intervals[0] is None:
+            fonte_intervals[0] = ClienteIntervals()
+        return fonte_intervals[0]
     # só para a versão web da app em desenvolvimento; a app nativa não precisa de CORS
     app.add_middleware(CORSMiddleware, allow_origins=list(origens), allow_methods=["*"], allow_headers=["*"])
 
@@ -154,7 +186,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         return {"id": aid, "perfil": atleta_para_json(atleta), "eftp": eftp(s, aid, atleta, hoje_utc()),
                 "nivel_regras": nivel_regras(atleta, hoje_utc(), cfg), "ambientes": list(ambientes(atleta)),
-                "intensidade": agressividade(atleta, hoje_utc(), cfg)}
+                "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid))}
 
     class Preferencias(BaseModel):
         onde_treina: str | None = None
@@ -221,7 +253,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(422, str(e))
         if avisos and not body.confirmar:
             return {"guardado": False, "avisos": list(avisos)}
-        reg.perfil = {**atleta_para_json(novo), "_plano": reg.perfil.get("_plano", {})}
+        reg.perfil = {**atleta_para_json(novo), **{k: v for k, v in reg.perfil.items() if k.startswith("_")}}
         s.commit()
         return {"guardado": True, "avisos": list(avisos), "ftp": body.valor, "desde": d.isoformat()}
 
@@ -337,15 +369,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ atividades (FIT)
 
-    @app.post("/atletas/{aid}/atividades", status_code=201)
-    async def upload(aid: int, ficheiro: UploadFile = File(...), rpe: float | None = Query(None),
-                     s: Session = Depends(bd)) -> dict[str, Any]:
-        reg = obter(s, aid)
-        dados = await ficheiro.read()
-        try:
-            serie = ler_bytes(dados, cfg.qualidade.pausa_minima_s)
-        except ErroFIT as e:
-            raise HTTPException(422, str(e))
+    def importar_fit(s: Session, reg: AtletaDB, dados: bytes, origem: str, id_externo: str | None = None,
+                     rpe: float | None = None) -> tuple[AtividadeDB, Any, dict[str, Any]]:
+        """Analisa um FIT e guarda-o (com deduplicação). Usado pelo envio manual e pelo Intervals.icu."""
+        aid = reg.id
+        serie = ler_bytes(dados, cfg.qualidade.pausa_minima_s)
         atleta = completar(atleta_de_json(reg.perfil), serie.inicio.date(), cfg)
         d = serie.inicio.date()
         fis = Fisiologia(atleta.sexo, ftp=ftp_em_vigor(atleta, d),
@@ -372,11 +400,124 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                   "tempo_zonas_fc": r.tempo_zonas_fc, "esforcos": [[e.duracao_s, e.potencia] for e in esf],
                   "tem_potencia": limpa.tem_potencia, "tem_fc": limpa.tem_fc, "avisos": list(r.avisos),
                   "ftp_usado": fis.ftp, "versao_config": r.versao_config}
-        reg_a = AtividadeDB(atleta_id=aid, inicio=serie.inicio, data=d, duracao_s=r.duracao_s, origem="ficheiro",
-                            carga=r.carga, resumo=resumo, ficheiro=dados, principal=dup is None)
+        reg_a = AtividadeDB(atleta_id=aid, inicio=serie.inicio, data=d, duracao_s=r.duracao_s, origem=origem,
+                            carga=r.carga, resumo=resumo, ficheiro=dados, principal=dup is None, id_externo=id_externo)
         s.add(reg_a)
+        s.flush()
+        return reg_a, dup, resumo
+
+    @app.post("/atletas/{aid}/atividades", status_code=201)
+    async def upload(aid: int, ficheiro: UploadFile = File(...), rpe: float | None = Query(None),
+                     s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        dados = await ficheiro.read()
+        try:
+            reg_a, dup, resumo = importar_fit(s, reg, dados, "ficheiro", rpe=rpe)
+        except ErroFIT as e:
+            raise HTTPException(422, str(e))
         s.commit()
-        return {"id": reg_a.id, "duplicado_de": int(dup.id) if dup else None, "carga": r.carga, **resumo}
+        return {"id": reg_a.id, "duplicado_de": int(dup.id) if dup else None, "carga": reg_a.carga, **resumo}
+
+    # ------------------------------------------------------------ Intervals.icu (D-074)
+
+    def ligacao_json(lig: LigacaoIntervalsDB | None) -> dict[str, Any] | None:
+        if lig is None:
+            return None
+        return {"atleta_intervals": lig.atleta_intervals, "ligado_em": lig.ligado_em.isoformat(),
+                "ultima_sincronizacao": lig.ultima_sincronizacao.isoformat() if lig.ultima_sincronizacao else None}
+
+    @app.get("/intervals/atletas")
+    def intervals_atletas() -> list[dict[str, Any]]:
+        """Atletas que autorizaram o treinador no Intervals.icu, para os ligar aos atletas da Wattwise."""
+        try:
+            return [{"id": a.get("id"), "nome": a.get("name")} for a in cliente_intervals().atletas()]
+        except ErroIntervals as e:
+            raise HTTPException(502, str(e))
+
+    class LigarIntervals(BaseModel):
+        atleta_intervals: str = Field(pattern=r"^i\d+$")
+
+    @app.put("/atletas/{aid}/intervals")
+    def ligar_intervals(aid: int, body: LigarIntervals, s: Session = Depends(bd)) -> dict[str, Any]:
+        obter(s, aid)
+        lig = s.get(LigacaoIntervalsDB, aid)
+        if lig is None:
+            lig = LigacaoIntervalsDB(atleta_id=aid, atleta_intervals=body.atleta_intervals, ligado_em=datetime.now(timezone.utc))
+            s.add(lig)
+        elif lig.atleta_intervals != body.atleta_intervals:
+            lig.atleta_intervals, lig.ultima_sincronizacao = body.atleta_intervals, None
+        s.commit()
+        return ligacao_json(lig) or {}
+
+    @app.delete("/atletas/{aid}/intervals", status_code=204)
+    def desligar_intervals(aid: int, s: Session = Depends(bd)) -> None:
+        """Desliga; as voltas já importadas ficam (são dados do atleta na Wattwise, apagáveis pelo RGPD)."""
+        obter(s, aid)
+        s.execute(delete(LigacaoIntervalsDB).where(LigacaoIntervalsDB.atleta_id == aid))
+        s.commit()
+
+    def sincronizar(s: Session, reg: AtletaDB, dias: int | None) -> dict[str, Any]:
+        lig = s.get(LigacaoIntervalsDB, reg.id)
+        if lig is None:
+            raise HTTPException(409, "atleta sem ligação ao Intervals.icu")
+        fonte = cliente_intervals()
+        h = hoje_utc()
+        if dias is None:   # primeira vez: histórico para a Condição começar certa; depois, uma margem de 3 dias
+            dias = cfg.intervals.dias_historico if lig.ultima_sincronizacao is None else \
+                max(3, (h - lig.ultima_sincronizacao.date()).days + 3)
+        lista = fonte.atividades(lig.atleta_intervals, h - timedelta(days=dias), h)
+        ja = set(s.scalars(select(AtividadeDB.id_externo).where(AtividadeDB.atleta_id == reg.id,
+                                                                 AtividadeDB.id_externo.is_not(None))))
+        importadas, ignoradas, erros = [], [], []
+        for a in sorted(lista, key=lambda x: x.get("start_date_local") or ""):
+            iid = str(a.get("id"))
+            if iid in ja:
+                continue
+            if not e_ciclismo(a.get("type")):
+                ignoradas.append({"id": iid, "motivo": "nao_ciclismo"})
+            elif a.get("source") == "STRAVA":
+                ignoradas.append({"id": iid, "motivo": "strava"})     # o Strava não deixa partilhar o ficheiro
+            elif not a.get("file_type"):
+                ignoradas.append({"id": iid, "motivo": "sem_ficheiro"})
+            else:
+                try:
+                    reg_a, dup, _ = importar_fit(s, reg, descomprimir(fonte.ficheiro(iid)), "intervals", id_externo=iid)
+                    importadas.append({"id": iid, "atividade": reg_a.id, "carga": reg_a.carga,
+                                       "duplicado_de": int(dup.id) if dup else None})
+                except ErroFIT as e:
+                    erros.append({"id": iid, "erro": str(e)})
+        lig.ultima_sincronizacao = datetime.now(timezone.utc)
+        if importadas:
+            replanear(reg, s)
+        s.commit()
+        return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros}
+
+    @app.post("/atletas/{aid}/intervals/sincronizar")
+    def sincronizar_atleta(aid: int, dias: int | None = Query(None, ge=1, le=365), s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        try:
+            return sincronizar(s, reg, dias)
+        except ErroIntervals as e:
+            s.rollback()
+            raise HTTPException(502, str(e))
+
+    @app.post("/intervals/sincronizar")
+    def sincronizar_todos(s: Session = Depends(bd)) -> dict[str, Any]:
+        """Todos os atletas ligados (chamado de X em X minutos pelo agendador)."""
+        out: dict[str, Any] = {}
+        for lig in list(s.scalars(select(LigacaoIntervalsDB))):
+            try:
+                out[str(lig.atleta_id)] = {"importadas": sincronizar(s, obter(s, lig.atleta_id), None)["importadas"], "erro": None}
+            except ErroIntervals as e:
+                s.rollback()
+                out[str(lig.atleta_id)] = {"importadas": 0, "erro": str(e)}
+        return out
+
+    def sincronizar_agora() -> dict[str, Any]:
+        with Sessao() as s:
+            return sincronizar_todos(s)
+
+    app.state.sincronizar_agora = sincronizar_agora
 
     # ------------------------------------------------------------ exportação de treinos e RGPD
 
@@ -418,7 +559,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def apagar(aid: int, s: Session = Depends(bd)) -> None:
         """Apaga TODOS os dados do atleta, incluindo ficheiros FIT e auditoria (RGPD; D-018)."""
         obter(s, aid)
-        for m in (DecisaoDB, BemEstarDB, AtividadeDB, ConsentimentoDB):
+        for m in (DecisaoDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, ConsentimentoDB):
             s.execute(delete(m).where(m.atleta_id == aid))
         s.execute(delete(AtletaDB).where(AtletaDB.id == aid))
         s.commit()

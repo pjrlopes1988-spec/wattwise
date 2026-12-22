@@ -44,7 +44,17 @@ class AtividadeDB(Base):
     carga: Mapped[float | None] = mapped_column(Float, nullable=True)
     resumo: Mapped[dict] = mapped_column(JSON)
     ficheiro: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)   # FIT original, nunca alterado
+    id_externo: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # ex.: id no Intervals.icu
     principal: Mapped[bool] = mapped_column(default=True)                        # deduplicação (D-030)
+
+
+class LigacaoIntervalsDB(Base):
+    """Atleta da Wattwise ↔ atleta no Intervals.icu (D-074). A chave é a do treinador, não fica aqui."""
+    __tablename__ = "ligacoes_intervals"
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), primary_key=True)
+    atleta_intervals: Mapped[str] = mapped_column(String(20))
+    ligado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ultima_sincronizacao: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class BemEstarDB(Base):
