@@ -1,17 +1,19 @@
-/** Wattwise — app do atleta. Separadores: Hoje, Semana, Progresso, Perfil (spec 8.3). */
+/** Wattwise — app do atleta. Entrada com conta (D-078); separadores Hoje, Semana, Progresso, Perfil (spec 8.3).
+ *  O separador Atletas (área do treinador) só aparece a administradores. */
 import { InterTight_700Bold, InterTight_800ExtraBold } from '@expo-google-fonts/inter-tight';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import { api } from './src/api';
+import { api, carregarSessao, Eu, quandoSessaoTerminar } from './src/api';
 import { Icone, T } from './src/componentes/base';
 import { Atletas } from './src/ecras/Atletas';
+import { Entrar } from './src/ecras/Entrar';
 import { FTP } from './src/ecras/FTP';
 import { Hoje } from './src/ecras/Hoje';
+import { Inscricao } from './src/ecras/Inscricao';
 import { Manha } from './src/ecras/Manha';
 import { Perfil } from './src/ecras/Perfil';
 import { Progresso } from './src/ecras/Progresso';
@@ -29,43 +31,63 @@ const LARGURA_MAX = 760;
 
 export default function App() {
   const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, InterTight_700Bold, InterTight_800ExtraBold });
+  const [fase, setFase] = useState<'a_carregar' | 'entrar' | 'app'>('a_carregar');
+  const [eu, setEu] = useState<Eu | null>(null);
   const [atleta, setAtleta] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [sep, setSep] = useState<Separador>('atletas');
+  const [sep, setSep] = useState<Separador>('hoje');
   const [nomeAtleta, setNomeAtleta] = useState<string | null>(null);
   const [sobreposto, setSobreposto] = useState<'manha' | 'ftp' | null>(null);
   const [versao, setVersao] = useState(0);   // força recarregar depois de guardar
 
+  const sairDaConta = () => { setEu(null); setAtleta(null); setNomeAtleta(null); setSep('hoje'); setSobreposto(null); setFase('entrar'); };
+  async function entrarNaApp() {
+    try {
+      setErro(null);
+      const e = await api.eu();
+      setEu(e); setAtleta(e.atleta_id); setNomeAtleta(null); setSep(e.admin && e.atleta_id === null ? 'atletas' : 'hoje');
+      setFase('app'); setVersao((v) => v + 1);
+    } catch (e) {
+      if (!(await carregarSessao())) setFase('entrar');
+      else { setErro((e as Error).message); setFase('app'); }
+    }
+  }
   useEffect(() => {
-    (async () => {
-      try {
-        const guardado = await AsyncStorage.getItem('wattwise:atleta').catch(() => null);
-        if (guardado) {
-          setAtleta(Number(guardado));
-          api.atleta(Number(guardado)).then((a) => setNomeAtleta(a.perfil.nome)).catch(() => {});
-          return;
-        }
-      } catch (e) { setErro((e as Error).message); }
-    })();
+    quandoSessaoTerminar(sairDaConta);
+    carregarSessao().then((ha) => (ha ? entrarNaApp() : setFase('entrar')));
   }, []);
 
-  if (!fontes) return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
+  if (!fontes || fase === 'a_carregar') return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
   const fechar = () => { setSobreposto(null); setVersao((v) => v + 1); };
-  const abrirAtleta = (id: number, nome: string) => {
-    setAtleta(id); setNomeAtleta(nome); setSep('hoje'); setVersao((v) => v + 1);
-    AsyncStorage.setItem('wattwise:atleta', String(id)).catch(() => {});
-  };
+  const abrirAtleta = (id: number, nome: string) => { setAtleta(id); setNomeAtleta(nome); setSep('hoje'); setVersao((v) => v + 1); };
+  const separadores = SEPARADORES.filter(([id]) => id !== 'atletas' || eu?.admin);
+  const semPerfil = fase === 'app' && eu !== null && eu.atleta_id === null && !eu.admin;
+  const coluna = { flex: 1, width: '100%' as const, maxWidth: LARGURA_MAX, alignSelf: 'center' as const };
+
+  if (fase === 'entrar' || semPerfil) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1, backgroundColor: cor.fundo }}>
+          <StatusBar style="dark" />
+          <View style={coluna}>
+            {fase === 'entrar' ? <Entrar aoEntrar={entrarNaApp} />
+              : <Inscricao aoCriar={entrarNaApp} sair={() => api.sair().then(sairDaConta)} />}
+          </View>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: cor.fundo }} edges={['top']}>
         <StatusBar style="dark" />
-        <View style={{ flex: 1, width: '100%', maxWidth: LARGURA_MAX, alignSelf: 'center' }}>
+        <View style={coluna}>
           {erro ? <T estilo={{ padding: 20 }}>Sem ligação ao servidor: {erro}</T> : null}
           {atleta !== null && sobreposto === 'manha' ? <Manha atleta={atleta} voltar={fechar} /> : null}
           {atleta !== null && sobreposto === 'ftp' ? <FTP atleta={atleta} voltar={fechar} /> : null}
           {sep === 'atletas' && !sobreposto ? <View style={{ flex: 1 }} key={`atletas-${versao}`}><Atletas abrir={abrirAtleta} /></View> : null}
-          {atleta !== null && !sobreposto && sep !== 'atletas' && nomeAtleta ? (
+          {atleta !== null && !sobreposto && sep !== 'atletas' && nomeAtleta && eu?.admin ? (
             <Pressable accessibilityRole="button" onPress={() => setSep('atletas')}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 20, backgroundColor: cor.tinta }}>
               <Icone nome="voltar" cor={cor.lima} tamanho={16} espessura={2.4} />
@@ -84,14 +106,15 @@ export default function App() {
               {sep === 'hoje' ? <Hoje atleta={atleta} abrirManha={() => setSobreposto('manha')} /> : null}
               {sep === 'semana' ? <Semana atleta={atleta} /> : null}
               {sep === 'progresso' ? <Progresso atleta={atleta} /> : null}
-              {sep === 'perfil' ? <Perfil atleta={atleta} abrirFTP={() => setSobreposto('ftp')} /> : null}
+              {sep === 'perfil' ? <Perfil atleta={atleta} abrirFTP={() => setSobreposto('ftp')}
+                sair={() => api.sair().then(sairDaConta)} apagarConta={() => api.apagarConta().then(sairDaConta)} /> : null}
             </View>
           ) : null}
         </View>
         {!sobreposto ? (
           <SafeAreaView edges={['bottom']} style={{ backgroundColor: cor.superficie, borderTopWidth: 1, borderTopColor: cor.neutro }}>
             <View accessibilityRole="tablist" style={{ flexDirection: 'row', height: 66, width: '100%', maxWidth: LARGURA_MAX, alignSelf: 'center' }}>
-              {SEPARADORES.map(([id, rot, ic]) => {
+              {separadores.map(([id, rot, ic]) => {
                 const ativo = id === sep;
                 return (
                   <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: ativo }} onPress={() => setSep(id)}

@@ -9,14 +9,19 @@ Custo (preços oficiais do Render, dezembro de 2026): servidor `0.5c-512mb` 7 $/
 2. No painel do Render: **New > Blueprint**.
 3. Carrega em **Connect** ao lado do repositório `wattwise`. O Render lê o ficheiro `render.yaml`.
 4. Ele pede dois valores (ficam guardados só no Render, nunca no código):
-   - `WATTWISE_SENHA` — a palavra-passe para entrar na app enquanto não há contas de atleta. Escolhe uma forte.
+   - `WATTWISE_CODIGO_CONVITE` — código que a inscrição pede durante a fase de testes. Dá-o só a quem convidares.
+   - `WATTWISE_ADMINS` — o teu email (o mesmo com que te vais inscrever): dá acesso à área do treinador.
    - `WATTWISE_INTERVALS_KEY` — a tua chave de API do Intervals.icu (Settings → Developer Settings).
      Gera uma nova só para o servidor.
 5. Confirma a lista (1 serviço web "wattwise" e 1 base de dados "wattwise-bd", ambos em Frankfurt) e carrega em
    **Deploy Blueprint**. A primeira instalação demora uns minutos.
-6. No fim aparece o endereço, do tipo `https://wattwise-xxxx.onrender.com`. Abre-o no telemóvel ou no computador:
-   o navegador pede utilizador e palavra-passe (o utilizador pode ser qualquer um; a palavra-passe é a do passo 4).
-7. No separador **Atletas** carrega em **Adicionar** ao teu nome: a app importa os últimos 90 dias do Intervals.
+6. No fim aparece o endereço, do tipo `https://wattwise-xxxx.onrender.com`. Abre-o no telemóvel ou no computador,
+   carrega em **Criar conta**, escreve o email, uma palavra-passe e o código de convite, e preenche o teu perfil.
+
+## Abrir a inscrição a todos
+
+Só depois da revisão jurídica (política de privacidade e termos): no Render, em **Environment**, apaga
+`WATTWISE_CODIGO_CONVITE` e cria `WATTWISE_INSCRICAO_ABERTA` com o valor `1`. Sem nenhuma das duas, a inscrição fica fechada.
 
 ## Depois
 
@@ -26,5 +31,5 @@ Custo (preços oficiais do Render, dezembro de 2026): servidor `0.5c-512mb` 7 $/
 
 ## Limites desta fase
 
-- Uma só palavra-passe para todos: serve para testar, não para abrir a atletas. As contas individuais vêm a seguir.
+- Ligação de cada atleta ao Intervals ("Ligar com Intervals") ainda por fazer: precisa do registo da app no Intervals.
 - É a versão web da app. A versão instalável (App Store / Google Play) vem depois.

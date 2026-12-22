@@ -1,27 +1,4 @@
-"""Palavra-passe de acesso provisória (D-077), até haver contas de atleta."""
-import base64
-
-from fastapi.testclient import TestClient
-
-from app.main import criar_app
-
-
-def _auth(senha):
-    return {"Authorization": "Basic " + base64.b64encode(f"paulo:{senha}".encode()).decode()}
-
-
-def test_sem_senha_definida_fica_aberto():
-    c = TestClient(criar_app("sqlite:///:memory:", senha_acesso=""))
-    assert c.get("/treinador/atletas").status_code != 401
-
-
-def test_com_senha_pede_credenciais():
-    c = TestClient(criar_app("sqlite:///:memory:", senha_acesso="certa"))
-    assert c.get("/saude").status_code == 200                       # verificação do servidor fica aberta
-    r = c.get("/atletas/1")
-    assert r.status_code == 401 and "Basic" in r.headers["www-authenticate"]
-    assert c.get("/atletas/1", headers=_auth("errada")).status_code == 401
-    assert c.get("/atletas/1", headers=_auth("certa")).status_code == 404   # passou a proteção (atleta não existe)
+"""Ligação à base de dados do alojamento. (A palavra-passe única de D-077 foi substituída pelas contas, D-078.)"""
 
 
 def test_url_postgres_do_alojamento():

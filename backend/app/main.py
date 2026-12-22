@@ -1,7 +1,8 @@
 """API da Wattwise (FastAPI). Os cálculos e as decisões são do motor (wattwise-core); aqui só se
 guardam dados e se chamam as funções já testadas.
 
-Autenticação: fora do âmbito desta fase (Fase 6). Todas as rotas ficam sob /atletas/{id}.
+Contas (D-078): cada pessoa inscreve-se (POST /contas), entra (POST /sessoes) e só vê o seu atleta.
+A área do treinador e a ligação com a chave do Intervals.icu ficam só para administradores (WATTWISE_ADMINS).
 """
 
 
@@ -12,13 +13,15 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.db import AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, DecisaoDB, LigacaoIntervalsDB, criar_sessoes
+from app.contas import confirmar_senha, email_valido, normalizar_email, novo_token, resumir_senha, resumir_token
+from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
+                    SessaoDB, criar_sessoes)
 from app.intervals import (ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo, medicoes_do_dia,
                            perfil_para_wattwise)
 from app.serial import atleta_de_json, atleta_para_json
@@ -45,7 +48,8 @@ VERSAO_CONSENTIMENTO = "1.0"
 def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               origens: tuple[str, ...] = ("http://localhost:8081", "http://127.0.0.1:8081"),
               intervals: FonteIntervals | None = None, sinc_auto: bool | None = None,
-              relogio: Any = None, senha_acesso: str | None = None) -> FastAPI:
+              relogio: Any = None, admins: tuple[str, ...] | None = None,
+              codigo_convite: str | None = None, inscricao_aberta: bool | None = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
@@ -78,30 +82,6 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if fonte_intervals[0] is None:
             fonte_intervals[0] = ClienteIntervals()
         return fonte_intervals[0]
-    # Proteção provisória até haver contas (Fase 6): com WATTWISE_SENHA definida, todos os pedidos
-    # (exceto /saude) pedem utilizador e palavra-passe ao navegador. A palavra-passe é a de WATTWISE_SENHA.
-    senha = os.environ.get("WATTWISE_SENHA") if senha_acesso is None else senha_acesso
-    if senha:
-        import base64
-        import secrets
-
-        from fastapi import Request
-        from fastapi.responses import Response
-
-        @app.middleware("http")
-        async def exigir_senha(pedido: Request, seguinte):  # type: ignore[no-untyped-def]
-            if pedido.url.path == "/saude" or pedido.method == "OPTIONS":
-                return await seguinte(pedido)
-            cab = pedido.headers.get("authorization", "")
-            if cab.startswith("Basic "):
-                try:
-                    _, _, dada = base64.b64decode(cab[6:]).decode().partition(":")
-                    if secrets.compare_digest(dada.encode(), senha.encode()):
-                        return await seguinte(pedido)
-                except (ValueError, UnicodeDecodeError):
-                    pass
-            return Response("Acesso reservado", status_code=401, headers={"WWW-Authenticate": 'Basic realm="Wattwise"'})
-
     # só para a versão web da app em desenvolvimento; a app nativa não precisa de CORS
     app.add_middleware(CORSMiddleware, allow_origins=list(origens), allow_methods=["*"], allow_headers=["*"])
 
@@ -117,6 +97,98 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     def hoje_utc() -> date:
         return relogio() if relogio else datetime.now(timezone.utc).date()
+
+    # ---------- contas e sessões (D-078) ----------
+    if admins is None:
+        admins = tuple(e for e in os.environ.get("WATTWISE_ADMINS", "").split(",") if e.strip())
+    administradores = {normalizar_email(e) for e in admins}
+    convite = os.environ.get("WATTWISE_CODIGO_CONVITE") if codigo_convite is None else codigo_convite
+    # fechada por defeito: só abre a todos com WATTWISE_INSCRICAO_ABERTA=1 (depois da revisão jurídica)
+    aberta = os.environ.get("WATTWISE_INSCRICAO_ABERTA") == "1" if inscricao_aberta is None else inscricao_aberta
+
+    def utc(d: datetime) -> datetime:
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)   # o SQLite devolve datas sem fuso
+
+    def conta_atual(authorization: str | None = Header(None), s: Session = Depends(bd)) -> ContaDB:
+        if not authorization or not authorization.startswith("Bearer "):
+            raise HTTPException(401, "sessão em falta: entra na tua conta")
+        sessao = s.get(SessaoDB, resumir_token(authorization[7:].strip()))
+        if sessao is None or utc(sessao.expira) < datetime.now(timezone.utc):
+            raise HTTPException(401, "a sessão terminou: entra outra vez")
+        conta = s.get(ContaDB, sessao.conta_id)
+        if conta is None:
+            raise HTTPException(401, "conta não encontrada")
+        return conta
+
+    def e_admin(conta: ContaDB) -> bool:
+        return conta.email in administradores
+
+    def dono(aid: int, conta: ContaDB = Depends(conta_atual)) -> ContaDB:
+        """Só a própria pessoa (ou um administrador) chega aos dados deste atleta."""
+        if conta.atleta_id != aid and not e_admin(conta):
+            raise HTTPException(403, "sem acesso a este atleta")
+        return conta
+
+    def so_admin(conta: ContaDB = Depends(conta_atual)) -> ContaDB:
+        if not e_admin(conta):
+            raise HTTPException(403, "reservado a administradores")
+        return conta
+
+    def abrir_sessao(s: Session, conta: ContaDB) -> dict[str, str]:
+        token, resumo = novo_token()
+        s.add(SessaoDB(token_hash=resumo, conta_id=conta.id,
+                       expira=datetime.now(timezone.utc) + timedelta(days=cfg.contas.sessao_dias)))
+        return {"token": token}
+
+    class NovaConta(BaseModel):
+        email: str = Field(max_length=254)
+        senha: str = Field(max_length=200)
+        codigo_convite: str | None = None
+
+    class Entrada(BaseModel):
+        email: str = Field(max_length=254)
+        senha: str = Field(max_length=200)
+
+    @app.post("/contas", status_code=201)
+    def inscrever(body: NovaConta, s: Session = Depends(bd)) -> dict[str, str]:
+        import secrets as _sec
+        if convite:
+            if not _sec.compare_digest((body.codigo_convite or "").encode(), convite.encode()):
+                raise HTTPException(403, "a inscrição ainda é só por convite: falta o código certo")
+        elif not aberta:
+            raise HTTPException(403, "as inscrições ainda não estão abertas")
+        email = normalizar_email(body.email)
+        if not email_valido(email):
+            raise HTTPException(422, "email inválido")
+        if len(body.senha) < cfg.contas.senha_min_caracteres:
+            raise HTTPException(422, f"a palavra-passe precisa de pelo menos {cfg.contas.senha_min_caracteres} caracteres")
+        if s.scalar(select(ContaDB).where(ContaDB.email == email)) is not None:
+            raise HTTPException(409, "já existe uma conta com este email: entra com ela")
+        conta = ContaDB(email=email, senha_hash=resumir_senha(body.senha))
+        s.add(conta)
+        s.flush()
+        r = abrir_sessao(s, conta)
+        s.commit()
+        return r
+
+    @app.post("/sessoes")
+    def entrar(body: Entrada, s: Session = Depends(bd)) -> dict[str, str]:
+        conta = s.scalar(select(ContaDB).where(ContaDB.email == normalizar_email(body.email)))
+        if conta is None or not confirmar_senha(body.senha, conta.senha_hash):
+            raise HTTPException(401, "email ou palavra-passe errados")
+        r = abrir_sessao(s, conta)
+        s.commit()
+        return r
+
+    @app.delete("/sessoes", status_code=204)
+    def sair(authorization: str | None = Header(None), conta: ContaDB = Depends(conta_atual),
+             s: Session = Depends(bd)) -> None:
+        s.execute(delete(SessaoDB).where(SessaoDB.token_hash == resumir_token((authorization or "")[7:].strip())))
+        s.commit()
+
+    @app.get("/eu")
+    def eu(conta: ContaDB = Depends(conta_atual)) -> dict[str, Any]:
+        return {"email": conta.email, "atleta_id": conta.atleta_id, "admin": e_admin(conta)}
 
     # ------------------------------------------------------------ cargas, forma e eFTP a partir das atividades
 
@@ -195,7 +267,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         consentimento_dados_saude: bool = Field(description="Consentimento explícito e separado (RGPD, spec 9)")
 
     @app.post("/atletas", status_code=201)
-    def criar(body: NovoAtleta, s: Session = Depends(bd)) -> dict[str, Any]:
+    def criar(body: NovoAtleta, conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> dict[str, Any]:
+        if conta.atleta_id is not None and not e_admin(conta):
+            raise HTTPException(409, "esta conta já tem um perfil de atleta")
         if not body.consentimento_dados_saude:
             raise HTTPException(400, "é preciso o consentimento explícito para tratar dados de saúde")
         try:
@@ -207,12 +281,14 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.add(reg)
         s.flush()
         s.add(ConsentimentoDB(atleta_id=reg.id, tipo="dados_saude", versao_texto=VERSAO_CONSENTIMENTO))
+        if conta.atleta_id is None:      # um administrador pode criar mais atletas (área do treinador)
+            conta.atleta_id = reg.id
         replanear(reg, s)
         s.commit()
         return {"id": reg.id, "sugestoes": {"onde_treina": onde_treina(atleta),
                                             "ciclo": ciclo_sugerido(atleta, hoje_utc(), cfg), "intensidade": 3}}
 
-    @app.get("/atletas/{aid}")
+    @app.get("/atletas/{aid}", dependencies=[Depends(dono)])
     def ver(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
@@ -228,7 +304,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         disponibilidade: list[int] | None = None
         dia_longo: int | None = None
 
-    @app.put("/atletas/{aid}/preferencias")
+    @app.put("/atletas/{aid}/preferencias", dependencies=[Depends(dono)])
     def preferencias(aid: int, body: Preferencias, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         novo = {**reg.perfil, **{k: v for k, v in body.model_dump().items() if v is not None}}
@@ -250,7 +326,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         duracao_h: float | None = None
         etapas: list[dict[str, Any]] = []
 
-    @app.post("/atletas/{aid}/provas", status_code=201)
+    @app.post("/atletas/{aid}/provas", status_code=201, dependencies=[Depends(dono)])
     def nova_prova(aid: int, body: NovaProva, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         p = body.model_dump(mode="json")
@@ -274,7 +350,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         data: date | None = None
         confirmar: bool = False      # a app pede confirmação quando está longe do eFTP
 
-    @app.put("/atletas/{aid}/ftp")
+    @app.put("/atletas/{aid}/ftp", dependencies=[Depends(dono)])
     def ftp_manual(aid: int, body: NovoFTP, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         atleta = atleta_de_json(reg.perfil)
@@ -291,7 +367,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ plano e semana
 
-    @app.get("/atletas/{aid}/plano")
+    @app.get("/atletas/{aid}/plano", dependencies=[Depends(dono)])
     def plano(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         p = plano_de(reg, s)
@@ -321,7 +397,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         melhorou: bool = False
         alarmes: list[str] = []
 
-    @app.post("/atletas/{aid}/manha", status_code=201)
+    @app.post("/atletas/{aid}/manha", status_code=201, dependencies=[Depends(dono)])
     def manha(aid: int, body: Manha, s: Session = Depends(bd)) -> dict[str, Any]:
         obter(s, aid)
         d = body.data or hoje_utc()
@@ -397,7 +473,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "treino_original": tp_json(dec.treino_original, atleta), "treino": tp_json(dec.treino_final, atleta),
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1)}
 
-    @app.get("/atletas/{aid}/hoje")
+    @app.get("/atletas/{aid}/hoje", dependencies=[Depends(dono)])
     def hoje(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
         return decidir_dia(s, aid, data or hoje_utc())
 
@@ -405,7 +481,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         ambiente: str
         data: date | None = None
 
-    @app.post("/atletas/{aid}/hoje/escolha")
+    @app.post("/atletas/{aid}/hoje/escolha", dependencies=[Depends(dono)])
     def escolha(aid: int, body: Escolha, s: Session = Depends(bd)) -> dict[str, Any]:
         d = body.data or hoje_utc()
         r = s.scalars(select(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data == d)).first()
@@ -457,7 +533,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.flush()
         return reg_a, dup, resumo
 
-    @app.post("/atletas/{aid}/atividades", status_code=201)
+    @app.post("/atletas/{aid}/atividades", status_code=201, dependencies=[Depends(dono)])
     async def upload(aid: int, ficheiro: UploadFile = File(...), rpe: float | None = Query(None),
                      s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
@@ -477,7 +553,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return {"atleta_intervals": lig.atleta_intervals, "ligado_em": lig.ligado_em.isoformat(),
                 "ultima_sincronizacao": lig.ultima_sincronizacao.isoformat() if lig.ultima_sincronizacao else None}
 
-    @app.get("/intervals/atletas")
+    @app.get("/intervals/atletas", dependencies=[Depends(so_admin)])
     def intervals_atletas() -> list[dict[str, Any]]:
         """Atletas que autorizaram o treinador no Intervals.icu, para os ligar aos atletas da Wattwise."""
         try:
@@ -488,7 +564,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     class LigarIntervals(BaseModel):
         atleta_intervals: str = Field(pattern=r"^i\d+$")
 
-    @app.put("/atletas/{aid}/intervals")
+    @app.put("/atletas/{aid}/intervals", dependencies=[Depends(so_admin)])
     def ligar_intervals(aid: int, body: LigarIntervals, s: Session = Depends(bd)) -> dict[str, Any]:
         obter(s, aid)
         lig = s.get(LigacaoIntervalsDB, aid)
@@ -500,7 +576,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         return ligacao_json(lig) or {}
 
-    @app.delete("/atletas/{aid}/intervals", status_code=204)
+    @app.delete("/atletas/{aid}/intervals", status_code=204, dependencies=[Depends(dono)])
     def desligar_intervals(aid: int, s: Session = Depends(bd)) -> None:
         """Desliga; as voltas já importadas ficam (são dados do atleta na Wattwise, apagáveis pelo RGPD)."""
         obter(s, aid)
@@ -587,7 +663,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,
                 "dias_bem_estar": dias_be, "aviso_bem_estar": aviso_be}
 
-    @app.post("/atletas/{aid}/intervals/sincronizar")
+    @app.post("/atletas/{aid}/intervals/sincronizar", dependencies=[Depends(dono)])
     def sincronizar_atleta(aid: int, dias: int | None = Query(None, ge=1, le=365), s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         try:
@@ -596,7 +672,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             s.rollback()
             raise HTTPException(502, str(e))
 
-    @app.post("/intervals/sincronizar")
+    @app.post("/intervals/sincronizar", dependencies=[Depends(so_admin)])
     def sincronizar_todos(s: Session = Depends(bd)) -> dict[str, Any]:
         """Todos os atletas ligados (chamado de X em X minutos pelo agendador)."""
         out: dict[str, Any] = {}
@@ -622,7 +698,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         sexo: str | None = None
         peso_kg: float | None = None
 
-    @app.post("/intervals/atletas/{iid}/adicionar", status_code=201)
+    @app.post("/intervals/atletas/{iid}/adicionar", status_code=201, dependencies=[Depends(so_admin)])
     def adicionar_do_intervals(iid: str, body: AdicionarDoIntervals, s: Session = Depends(bd)) -> dict[str, Any]:
         """Cria o atleta na Wattwise com o perfil do Intervals.icu, liga-o e importa o histórico."""
         if not body.consentimento_confirmado:
@@ -661,7 +737,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             sinc = {"importadas": 0, "erro": str(e)}
         return {"id": reg.id, "sincronizacao": {"importadas": sinc["importadas"], "erro": sinc.get("erro")}}
 
-    @app.get("/treinador/atletas")
+    @app.get("/treinador/atletas", dependencies=[Depends(so_admin)])
     def painel_treinador(data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
         """Todos os atletas: os da Wattwise (com o estado do dia) e os do Intervals ainda por adicionar."""
         d = data or hoje_utc()
@@ -699,7 +775,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ exportação de treinos e RGPD
 
-    @app.get("/atletas/{aid}/treinos/{dia}/exportar", response_class=PlainTextResponse)
+    @app.get("/atletas/{aid}/treinos/{dia}/exportar", response_class=PlainTextResponse, dependencies=[Depends(dono)])
     def exportar_treino(aid: int, dia: date, formato: str = Query("zwo", pattern="^(zwo|erg|mrc)$"),
                         ambiente: str = Query("indoor"), s: Session = Depends(bd)) -> PlainTextResponse:
         reg = obter(s, aid)
@@ -717,7 +793,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             texto = para_zwo(t) if formato == "zwo" else para_mrc(t)
         return PlainTextResponse(texto, headers={"Content-Disposition": f'attachment; filename="{nome_ficheiro(t, formato)}"'})
 
-    @app.get("/atletas/{aid}/exportar")
+    @app.get("/atletas/{aid}/exportar", dependencies=[Depends(dono)])
     def exportar_dados(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
         """Todos os dados do atleta (RGPD, spec 9)."""
         reg = obter(s, aid)
@@ -733,13 +809,26 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                          for x in s.scalars(select(DecisaoDB).where(DecisaoDB.atleta_id == aid))],
         }
 
-    @app.delete("/atletas/{aid}", status_code=204)
+    @app.delete("/atletas/{aid}", status_code=204, dependencies=[Depends(dono)])
     def apagar(aid: int, s: Session = Depends(bd)) -> None:
         """Apaga TODOS os dados do atleta, incluindo ficheiros FIT e auditoria (RGPD; D-018)."""
         obter(s, aid)
+        apagar_atleta(s, aid)
+        s.commit()
+
+    def apagar_atleta(s: Session, aid: int) -> None:
+        s.execute(update(ContaDB).where(ContaDB.atleta_id == aid).values(atleta_id=None))
         for m in (DecisaoDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, ConsentimentoDB):
             s.execute(delete(m).where(m.atleta_id == aid))
         s.execute(delete(AtletaDB).where(AtletaDB.id == aid))
+
+    @app.delete("/eu", status_code=204)
+    def apagar_conta(conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> None:
+        """Apaga a conta e todos os dados de treino e saúde dela (RGPD)."""
+        if conta.atleta_id is not None:
+            apagar_atleta(s, conta.atleta_id)
+        s.execute(delete(SessaoDB).where(SessaoDB.conta_id == conta.id))
+        s.execute(delete(ContaDB).where(ContaDB.id == conta.id))
         s.commit()
 
     @app.get("/saude")

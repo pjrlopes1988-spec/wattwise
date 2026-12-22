@@ -3,14 +3,16 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { api, AtletaJ } from '../api';
-import { Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
+import { Botao, Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
 import { cor, letra } from '../tema';
 
 const SELO: Record<string, [string, string]> = { A: [cor.tinta, cor.lima], B: ['#1D4ED8', '#FFFFFF'], C: ['#15803D', '#FFFFFF'], D: ['#E5E7EB', '#374151'] };
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
 
-export function Perfil({ atleta, abrirFTP }: { atleta: number; abrirFTP: () => void }) {
+export function Perfil({ atleta, abrirFTP, sair, apagarConta }:
+  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void> }) {
   const [a, setA] = useState<AtletaJ | null>(null);
+  const [confirmarApagar, setConfirmarApagar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const carregar = () => api.atleta(atleta).then(setA).catch((e) => setErro(e.message));
   useEffect(() => { carregar(); }, [atleta]);
@@ -71,6 +73,24 @@ export function Perfil({ atleta, abrirFTP }: { atleta: number; abrirFTP: () => v
           <Icone nome="seta" cor="#9CA3AF" tamanho={16} espessura={2.2} />
         </Cartao>
       </Pressable>
+
+      <Cartao estilo={{ gap: 10 }}>
+        <EtiquetaSecao>A MINHA CONTA</EtiquetaSecao>
+        <Botao secundario texto="Terminar sessão" aoTocar={sair} />
+        {!confirmarApagar ? (
+          <Pressable accessibilityRole="button" onPress={() => setConfirmarApagar(true)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
+            <T estilo={{ color: cor.perigoTexto, fontFamily: letra.semi }}>Apagar a conta e todos os dados</T>
+          </Pressable>
+        ) : (
+          <View style={{ gap: 10, backgroundColor: cor.perigoFundo, borderRadius: 12, padding: 12 }}>
+            <T estilo={{ color: cor.perigoTexto, lineHeight: 19 }}>
+              Isto apaga para sempre a tua conta, as voltas, o plano e os dados de saúde. Não dá para desfazer.
+            </T>
+            <Botao texto="Sim, apagar tudo" aoTocar={() => apagarConta().catch((e) => setErro((e as Error).message))} />
+            <Botao secundario texto="Cancelar" aoTocar={() => setConfirmarApagar(false)} />
+          </View>
+        )}
+      </Cartao>
     </ScrollView>
   );
 }

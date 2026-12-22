@@ -23,6 +23,24 @@ class AtletaDB(Base):
     criado: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
+class ContaDB(Base):
+    """Conta de utilizador (D-078). A palavra-passe só existe como resumo scrypt com sal; o email não sai do servidor."""
+    __tablename__ = "contas"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True, index=True)
+    senha_hash: Mapped[str] = mapped_column(String(200))
+    atleta_id: Mapped[int | None] = mapped_column(ForeignKey("atletas.id", ondelete="SET NULL"), nullable=True, unique=True)
+    criada: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class SessaoDB(Base):
+    """Sessão aberta ao entrar. Guarda-se só o resumo SHA-256 do código, nunca o código."""
+    __tablename__ = "sessoes"
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id", ondelete="CASCADE"), index=True)
+    expira: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ConsentimentoDB(Base):
     """Consentimento explícito e separado para dados de saúde (spec 9)."""
     __tablename__ = "consentimentos"

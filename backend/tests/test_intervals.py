@@ -10,7 +10,7 @@ from app.intervals import ErroIntervals, e_ciclismo
 from app.main import criar_app
 from fit_sintetico import gerar
 
-from conftest import PERFIL
+from conftest import PERFIL, com_conta
 
 H1 = datetime(2026, 12, 1, 9, 0, tzinfo=timezone.utc)
 H2 = datetime(2026, 12, 3, 18, 0, tzinfo=timezone.utc)
@@ -73,7 +73,7 @@ def falso():
 
 @pytest.fixture
 def cli(falso):
-    return TestClient(criar_app("sqlite:///:memory:", intervals=falso))
+    return com_conta(TestClient(criar_app("sqlite:///:memory:", intervals=falso)))
 
 
 @pytest.fixture
@@ -152,7 +152,7 @@ def test_desligar_mantem_atividades(cli, aid):
 
 def test_sincronizacao_automatica_usa_a_mesma_rotina(falso):
     app = criar_app("sqlite:///:memory:", intervals=falso, sinc_auto=False)
-    c = TestClient(app)
+    c = com_conta(TestClient(app))
     aid = c.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
     c.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
     assert app.state.sincronizar_agora() == {str(aid): {"importadas": 2, "erro": None}}
@@ -220,7 +220,7 @@ def test_painel_funciona_sem_intervals(cli, falso):
 def test_primeira_ligacao_comeca_com_a_condicao_do_intervals(falso):
     """Sem isto a Condição começaria em 0 há 90 dias e ficaria muito abaixo da real (D-075)."""
     from datetime import date
-    cli = TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date(2026, 12, 5)))
+    cli = com_conta(TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date(2026, 12, 5))))
     aid = cli.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
     cli.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
     cli.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 30})
@@ -242,7 +242,7 @@ def _bem(dia, hrv=None, fcr=None, sono_s=None, **outros):
 
 def _app_fixa(falso, dia):
     from datetime import date
-    c = TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date.fromisoformat(dia)))
+    c = com_conta(TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date.fromisoformat(dia))))
     aid = c.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
     c.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
     return c, aid

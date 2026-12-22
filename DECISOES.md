@@ -478,4 +478,14 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Proteção provisória:** até haver contas (Fase 6), todo o acesso pede uma palavra-passe (`WATTWISE_SENHA`), exceto `/saude`. Chave do Intervals e palavra-passe ficam só nas variáveis do Render.
 - **Verificado:** servidor contra PostgreSQL real (criar atleta, importar do Intervals, decisão do dia, questionário, painel, plano, apagar); passos da imagem repetidos numa pasta limpa; app web aberta com palavra-passe. A imagem Docker completa não foi compilada nesta sessão (o Docker Hub recusou o download das imagens base); o Render compila-a na instalação.
 - **A confirmar com o jurista:** Render é uma empresa dos EUA com servidores na UE; alternativa europeia: Scaleway (Paris).
+- **Estado:** Provisória. A palavra-passe única foi substituída pelas contas (D-078).
+
+### D-078 — App aberta: cada pessoa inscreve-se no site e vê só os seus dados
+- **Pedido do Paulo (22/12/2026):** "quero esta aplicação sem mim associado… cada pessoa entre" e "quero que entrem no site e façam a inscrição". A Wattwise passa de app do treinador a app do atleta.
+- **Contas:** email + palavra-passe (mín. 10 caracteres, config `contas`). Palavra-passe guardada só como resumo scrypt com sal; sessão com código aleatório de 256 bits, guardado como resumo SHA-256, válida 30 dias (config). Erro de entrada igual para email desconhecido e palavra-passe errada.
+- **Acesso:** cada conta tem no máximo um atleta e só chega aos dados dele (403 nos outros). A área do treinador e a ligação com a chave do Intervals ficam só para administradores (`WATTWISE_ADMINS`), escondidas para os restantes.
+- **Primeiro perfil:** feito pelo próprio atleta (nome, nascimento, sexo, peso, nível, disciplina, tempo por dia, equipamento, FTP/FC máx. opcionais) com o seu próprio consentimento de dados de saúde; menores de 14 anos: autorização do responsável legal (regras de D-045, sem mudança).
+- **RGPD:** apagar a conta (DELETE /eu) apaga conta, sessões e todos os dados do atleta. Ao sair, a app apaga do telemóvel as cópias guardadas.
+- **Inscrição fechada por defeito:** com `WATTWISE_CODIGO_CONVITE` pede o código; só abre a todos com `WATTWISE_INSCRICAO_ABERTA=1`, depois da política de privacidade e dos termos revistos pelo jurista.
+- **Por fazer:** ligação de cada atleta ao Intervals por OAuth (a API oficial tem "AccessToken: bearer token for an athlete from OAuth flow"; a app tem de ser registada no Intervals pelo Paulo); recuperação de palavra-passe por email (precisa de serviço de envio de emails); limite de tentativas de entrada.
 - **Estado:** Provisória.

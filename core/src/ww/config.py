@@ -291,6 +291,12 @@ class IntervalsIcu(_Base):
     intervalo_sincronizacao_min: int = Field(ge=5)
 
 
+class Contas(_Base):
+    """Contas de utilizador (D-078)."""
+    senha_min_caracteres: int = Field(ge=8)
+    sessao_dias: int = Field(ge=1, le=365)
+
+
 class Config(_Base):
     potencia: Potencia
     frequencia_cardiaca: FrequenciaCardiaca
@@ -309,6 +315,7 @@ class Config(_Base):
     motor: Motor
     qualidade: Qualidade
     intervals: IntervalsIcu
+    contas: Contas
     versao: str = ""
 
 

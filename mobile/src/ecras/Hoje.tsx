@@ -1,6 +1,6 @@
 /** Ecrã "Hoje": responde a "o que faço hoje?" em 2 segundos (spec 8.1). */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Linking, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
 import { api, ComCache, Hoje as HojeJ, Treino } from '../api';
@@ -140,7 +140,7 @@ export function Hoje({ atleta, data, abrirManha }: { atleta: number; data?: stri
 
       {sel && h.treino?.papel !== 'prova' ? (
         <Botao icone="descarregar" texto={sel.ambiente === 'indoor' ? 'Enviar para o rolo (ZWO)' : 'Descarregar o treino (ZWO)'}
-          aoTocar={() => Linking.openURL(api.urlExportar(atleta, h.data, 'zwo', sel.ambiente))} />
+          aoTocar={() => api.descarregarTreino(atleta, h.data, 'zwo', sel.ambiente).catch((e) => setErro((e as Error).message))} />
       ) : null}
 
       {h.frescura_pct !== null ? (

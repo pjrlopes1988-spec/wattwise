@@ -10,10 +10,36 @@ export class ErroApi extends Error {
   constructor(public estado: number, mensagem: string, public detalhe?: unknown) { super(mensagem); }
 }
 
+// ------------------------------------------------------------ sessão (D-078)
+const CHAVE_SESSAO = 'wattwise:sessao';
+let token: string | null = null;
+let aoTerminarSessao: () => void = () => {};
+
+export async function carregarSessao(): Promise<boolean> {
+  token = await AsyncStorage.getItem(CHAVE_SESSAO).catch(() => null);
+  return token !== null;
+}
+async function guardarSessao(t: string | null) {
+  token = t;
+  if (t) await AsyncStorage.setItem(CHAVE_SESSAO, t).catch(() => {});
+  else {
+    // ao sair, não fica nada desta pessoa no telemóvel
+    const chaves = await AsyncStorage.getAllKeys().catch(() => [] as readonly string[]);
+    await AsyncStorage.multiRemove(chaves.filter((k) => k.startsWith('cache:') || k.startsWith('wattwise:'))).catch(() => {});
+  }
+}
+/** Chamado quando o servidor diz que a sessão terminou (401): a app volta ao ecrã de entrada. */
+export function quandoSessaoTerminar(f: () => void) { aoTerminarSessao = f; }
+
 async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   const r = await fetch(BASE + caminho, {
-    ...opcoes, headers: { 'Content-Type': 'application/json', ...(opcoes.headers ?? {}) },
+    ...opcoes,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(opcoes.headers ?? {}) },
   });
+  if (r.status === 401 && token && !caminho.startsWith('/sessoes')) {
+    await guardarSessao(null);
+    aoTerminarSessao();
+  }
   if (!r.ok) {
     let msg = `Erro ${r.status}`;
     let detalhe: unknown;
@@ -70,8 +96,21 @@ export interface LinhaPainel {
 }
 export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 
+export interface Eu { email: string; atleta_id: number | null; admin: boolean }
+
 // ------------------------------------------------------------ rotas
 export const api = {
+  inscrever: async (email: string, senha: string, codigo_convite?: string) => {
+    const r = await pedir<{ token: string }>('/contas', { method: 'POST', body: JSON.stringify({ email, senha, codigo_convite: codigo_convite || null }) });
+    await guardarSessao(r.token);
+  },
+  entrar: async (email: string, senha: string) => {
+    const r = await pedir<{ token: string }>('/sessoes', { method: 'POST', body: JSON.stringify({ email, senha }) });
+    await guardarSessao(r.token);
+  },
+  sair: async () => { await pedir('/sessoes', { method: 'DELETE' }).catch(() => {}); await guardarSessao(null); },
+  eu: () => pedir<Eu>('/eu'),
+  apagarConta: async () => { await pedir('/eu', { method: 'DELETE' }); await guardarSessao(null); },
   atleta: (id: number) => pedir<AtletaJ>(`/atletas/${id}`),
   hoje: (id: number, data?: string) => pedir<Hoje>(`/atletas/${id}/hoje${data ? `?data=${data}` : ''}`),
   plano: (id: number) => pedir<Plano>(`/atletas/${id}/plano`),
@@ -82,8 +121,8 @@ export const api = {
     pedir(`/atletas/${id}/preferencias`, { method: 'PUT', body: JSON.stringify(corpo) }),
   ftp: (id: number, valor: number, confirmar = false) =>
     pedir<{ guardado: boolean; avisos: string[] }>(`/atletas/${id}/ftp`, { method: 'PUT', body: JSON.stringify({ valor, confirmar }) }),
-  criar: (perfil: Record<string, unknown>) =>
-    pedir<{ id: number }>(`/atletas`, { method: 'POST', body: JSON.stringify({ perfil, consentimento_dados_saude: true }) }),
+  criar: (perfil: Record<string, unknown>, consentimento_dados_saude: boolean) =>
+    pedir<{ id: number }>(`/atletas`, { method: 'POST', body: JSON.stringify({ perfil, consentimento_dados_saude }) }),
   painel: () => pedir<Painel>(`/treinador/atletas`),
   adicionarDoIntervals: (iid: string, corpo: Record<string, unknown>) =>
     pedir<{ id: number; sincronizacao: { importadas: number; erro: string | null } }>(
@@ -93,6 +132,16 @@ export const api = {
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),
-  urlExportar: (id: number, data: string, formato: string, ambiente: string) =>
-    `${BASE}/atletas/${id}/treinos/${data}/exportar?formato=${formato}&ambiente=${ambiente}`,
+  /** Descarrega o treino (com a sessão). Na versão web abre a janela de guardar ficheiro. */
+  descarregarTreino: async (id: number, data: string, formato: string, ambiente: string) => {
+    const r = await fetch(`${BASE}/atletas/${id}/treinos/${data}/exportar?formato=${formato}&ambiente=${ambiente}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!r.ok) throw new ErroApi(r.status, `Erro ${r.status}`);
+    const nome = /filename="?([^";]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? `treino-${data}.${formato}`;
+    const texto = await r.text();
+    if (typeof document === 'undefined') throw new ErroApi(0, 'Descarregar ainda só funciona na versão web.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([texto], { type: 'application/octet-stream' }));
+    a.download = nome; a.click(); URL.revokeObjectURL(a.href);
+  },
 };

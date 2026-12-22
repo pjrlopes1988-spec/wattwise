@@ -1,0 +1,134 @@
+"""Contas: cada pessoa inscreve-se, entra e vê só os seus dados (D-078)."""
+
+from fastapi.testclient import TestClient
+
+from app.contas import confirmar_senha, resumir_senha
+from app.main import criar_app
+from conftest import PERFIL
+
+SENHA = "uma-senha-boa-123"
+
+
+def app_novo(**kw) -> TestClient:
+    return TestClient(criar_app("sqlite:///:memory:", admins=("admin@wattwise.pt",), **kw))
+
+
+def inscrever(c: TestClient, email: str, senha: str = SENHA, **extra) -> str:
+    r = c.post("/contas", json={"email": email, "senha": senha, **extra})
+    assert r.status_code == 201, r.text
+    return r.json()["token"]
+
+
+def cab(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def criar_atleta(c: TestClient, token: str) -> int:
+    r = c.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}, headers=cab(token))
+    assert r.status_code == 201, r.text
+    return r.json()["id"]
+
+
+def test_resumo_da_senha_nao_guarda_a_senha():
+    h = resumir_senha(SENHA)
+    assert SENHA not in h and h.startswith("scrypt$")
+    assert confirmar_senha(SENHA, h) and not confirmar_senha("outra-senha-qualquer", h)
+    assert resumir_senha(SENHA) != h          # sal diferente em cada resumo
+
+
+def test_inscricao_e_entrada():
+    c = app_novo()
+    t = inscrever(c, "Ana@Exemplo.pt ")
+    eu = c.get("/eu", headers=cab(t)).json()
+    assert eu == {"email": "ana@exemplo.pt", "atleta_id": None, "admin": False}
+    r = c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": SENHA})
+    assert r.status_code == 200 and r.json()["token"] != t
+    assert c.get("/eu", headers=cab(r.json()["token"])).status_code == 200
+
+
+def test_inscricao_recusada():
+    c = app_novo()
+    assert c.post("/contas", json={"email": "ana@exemplo.pt", "senha": "curta"}).status_code == 422
+    assert c.post("/contas", json={"email": "nao-e-email", "senha": SENHA}).status_code == 422
+    inscrever(c, "ana@exemplo.pt")
+    assert c.post("/contas", json={"email": "ANA@exemplo.pt", "senha": SENHA}).status_code == 409
+
+
+def test_entrada_errada_nao_diz_se_o_email_existe():
+    c = app_novo()
+    inscrever(c, "ana@exemplo.pt")
+    a = c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": "senha-errada-123"})
+    b = c.post("/sessoes", json={"email": "ninguem@exemplo.pt", "senha": "senha-errada-123"})
+    assert a.status_code == b.status_code == 401 and a.json() == b.json()
+
+
+def test_sem_sessao_nao_ha_dados():
+    c = app_novo()
+    t = inscrever(c, "ana@exemplo.pt")
+    aid = criar_atleta(c, t)
+    assert c.get("/eu").status_code == 401
+    assert c.get(f"/atletas/{aid}/hoje").status_code == 401
+    assert c.get(f"/atletas/{aid}/hoje", headers=cab("codigo-inventado")).status_code == 401
+    assert c.get("/saude").status_code == 200
+
+
+def test_cada_pessoa_ve_so_os_seus_dados():
+    c = app_novo()
+    ta, tb = inscrever(c, "ana@exemplo.pt"), inscrever(c, "rui@exemplo.pt")
+    a = criar_atleta(c, ta)
+    assert c.get("/eu", headers=cab(ta)).json()["atleta_id"] == a
+    assert c.get(f"/atletas/{a}/hoje", headers=cab(ta)).status_code == 200
+    for metodo, caminho in (("get", f"/atletas/{a}"), ("get", f"/atletas/{a}/hoje"), ("get", f"/atletas/{a}/plano"),
+                            ("get", f"/atletas/{a}/exportar"), ("delete", f"/atletas/{a}")):
+        assert getattr(c, metodo)(caminho, headers=cab(tb)).status_code == 403, caminho
+
+
+def test_uma_conta_um_atleta():
+    c = app_novo()
+    t = inscrever(c, "ana@exemplo.pt")
+    criar_atleta(c, t)
+    r = c.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}, headers=cab(t))
+    assert r.status_code == 409
+
+
+def test_area_do_treinador_so_para_administradores():
+    c = app_novo()
+    t = inscrever(c, "ana@exemplo.pt")
+    aid = criar_atleta(c, t)
+    assert c.get("/treinador/atletas", headers=cab(t)).status_code == 403
+    assert c.get("/intervals/atletas", headers=cab(t)).status_code == 403
+    assert c.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i1"}, headers=cab(t)).status_code == 403
+    adm = inscrever(c, "admin@wattwise.pt")
+    assert c.get("/eu", headers=cab(adm)).json()["admin"] is True
+    assert c.get(f"/atletas/{aid}", headers=cab(adm)).status_code == 200
+
+
+def test_sair_fecha_a_sessao():
+    c = app_novo()
+    t = inscrever(c, "ana@exemplo.pt")
+    assert c.delete("/sessoes", headers=cab(t)).status_code == 204
+    assert c.get("/eu", headers=cab(t)).status_code == 401
+
+
+def test_codigo_de_convite():
+    c = app_novo(codigo_convite="ciclismo2027")
+    assert c.post("/contas", json={"email": "ana@exemplo.pt", "senha": SENHA}).status_code == 403
+    assert c.post("/contas", json={"email": "ana@exemplo.pt", "senha": SENHA, "codigo_convite": "errado"}).status_code == 403
+    inscrever(c, "ana@exemplo.pt", codigo_convite="ciclismo2027")
+
+
+def test_apagar_conta_apaga_tudo():
+    c = app_novo()
+    t = inscrever(c, "ana@exemplo.pt")
+    criar_atleta(c, t)
+    assert c.delete("/eu", headers=cab(t)).status_code == 204
+    assert c.get("/eu", headers=cab(t)).status_code == 401
+    assert c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": SENHA}).status_code == 401
+    inscrever(c, "ana@exemplo.pt")            # o email fica livre outra vez
+
+
+def test_inscricao_fechada_por_defeito():
+    c = app_novo(inscricao_aberta=False)
+    assert c.post("/contas", json={"email": "ana@exemplo.pt", "senha": SENHA}).status_code == 403
+    c = app_novo(inscricao_aberta=False, codigo_convite="ciclismo2027")
+    inscrever(c, "ana@exemplo.pt", codigo_convite="ciclismo2027")
