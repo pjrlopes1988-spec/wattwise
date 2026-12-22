@@ -26,6 +26,13 @@ const SEPARADORES: [Separador, string, 'grupo' | 'relogio' | 'calendario' | 'gra
   ['progresso', 'Progresso', 'grafico'], ['perfil', 'Perfil', 'pessoa'],
 ];
 
+const AVISOS_INTERVALS: Record<string, string> = {
+  ligado: 'Intervals.icu ligado. As tuas voltas estão a entrar: daqui a um minuto vê o Progresso.',
+  recusado: 'A ligação ao Intervals.icu não foi autorizada.',
+  ja_ligado: 'Essa conta do Intervals.icu já está ligada a outra conta da Wattwise.',
+  erro: 'Não foi possível ligar ao Intervals.icu. Tenta outra vez a partir do Perfil.',
+};
+
 // no computador, a app fica numa coluna centrada (como no telemóvel) em vez de esticada
 const LARGURA_MAX = 760;
 
@@ -40,6 +47,9 @@ export default function App() {
   const [sobreposto, setSobreposto] = useState<'manha' | 'ftp' | null>(null);
   const [versao, setVersao] = useState(0);   // força recarregar depois de guardar
   // ligação do email de recuperação: https://…/?recuperar=CÓDIGO (só na versão web)
+  // regresso do Intervals.icu depois de "Ligar com Intervals": /?intervals=ligado|recusado|erro|ja_ligado
+  const [avisoIntervals, setAvisoIntervals] = useState(() =>
+    typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('intervals') : null);
   const [codigoRecuperar] = useState(() =>
     typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('recuperar') : null);
 
@@ -56,6 +66,7 @@ export default function App() {
     }
   }
   useEffect(() => {
+    if (avisoIntervals && typeof window !== 'undefined' && window.history) window.history.replaceState(null, '', '/');
     quandoSessaoTerminar(sairDaConta);
     carregarSessao().then((ha) => (ha && !codigoRecuperar ? entrarNaApp() : setFase('entrar')));
   }, []);
@@ -87,6 +98,14 @@ export default function App() {
         <StatusBar style="dark" />
         <View style={coluna}>
           {erro ? <T estilo={{ padding: 20 }}>Sem ligação ao servidor: {erro}</T> : null}
+          {avisoIntervals ? (
+            <Pressable accessibilityRole="button" onPress={() => setAvisoIntervals(null)}
+              style={{ margin: 16, marginBottom: 0, padding: 12, borderRadius: 12, backgroundColor: avisoIntervals === 'ligado' ? cor.lima : cor.avisoFundo }}>
+              <T estilo={{ fontFamily: letra.semi, color: avisoIntervals === 'ligado' ? cor.tinta : cor.avisoTexto }}>
+                {AVISOS_INTERVALS[avisoIntervals] ?? AVISOS_INTERVALS.erro}  ✕
+              </T>
+            </Pressable>
+          ) : null}
           {atleta !== null && sobreposto === 'manha' ? <Manha atleta={atleta} voltar={fechar} /> : null}
           {atleta !== null && sobreposto === 'ftp' ? <FTP atleta={atleta} voltar={fechar} /> : null}
           {sep === 'atletas' && !sobreposto ? <View style={{ flex: 1 }} key={`atletas-${versao}`}><Atletas abrir={abrirAtleta} /></View> : null}
@@ -110,7 +129,8 @@ export default function App() {
               {sep === 'semana' ? <Semana atleta={atleta} /> : null}
               {sep === 'progresso' ? <Progresso atleta={atleta} /> : null}
               {sep === 'perfil' ? <Perfil atleta={atleta} abrirFTP={() => setSobreposto('ftp')}
-                sair={() => api.sair().then(sairDaConta)} apagarConta={() => api.apagarConta().then(sairDaConta)} /> : null}
+                sair={() => api.sair().then(sairDaConta)} apagarConta={() => api.apagarConta().then(sairDaConta)}
+                oauthIntervals={!!eu?.intervals_oauth} /> : null}
             </View>
           ) : null}
         </View>

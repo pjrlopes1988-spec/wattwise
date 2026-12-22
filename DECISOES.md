@@ -487,11 +487,19 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Primeiro perfil:** feito pelo próprio atleta (nome, nascimento, sexo, peso, nível, disciplina, tempo por dia, equipamento, FTP/FC máx. opcionais) com o seu próprio consentimento de dados de saúde; menores de 14 anos: autorização do responsável legal (regras de D-045, sem mudança).
 - **RGPD:** apagar a conta (DELETE /eu) apaga conta, sessões e todos os dados do atleta. Ao sair, a app apaga do telemóvel as cópias guardadas.
 - **Inscrição fechada por defeito:** com `WATTWISE_CODIGO_CONVITE` pede o código; só abre a todos com `WATTWISE_INSCRICAO_ABERTA=1`, depois da política de privacidade e dos termos revistos pelo jurista.
-- **Por fazer:** ligação de cada atleta ao Intervals por OAuth (a API oficial tem "AccessToken: bearer token for an athlete from OAuth flow"; a app tem de ser registada no Intervals pelo Paulo). Recuperação de palavra-passe e limite de tentativas: D-079.
+- **Por fazer:** recuperação de palavra-passe e limite de tentativas: D-079; ligação de cada atleta ao Intervals: D-080.
 - **Estado:** Provisória.
 
 ### D-079 — Recuperar a palavra-passe, limite de tentativas e rascunho legal
 - **Recuperar a palavra-passe:** "Esqueci-me da palavra-passe" envia por email uma ligação (`/?recuperar=…`) de uso único, válida 60 minutos (config `contas.recuperacao_min`), guardada só como resumo. A resposta é sempre a mesma, exista ou não a conta. Ao escolher a nova, todas as sessões abertas terminam. Envio por SMTP com STARTTLS (biblioteca padrão), para não depender de um fornecedor; dados SMTP nas variáveis do Render. Sem SMTP configurado responde 503. O envio real por SMTP não foi testado nesta sessão (sem servidor de email); o percurso completo foi testado com um envio simulado.
 - **Limite de tentativas:** 5 palavras-passe erradas seguidas para o mesmo email bloqueiam a entrada nesse email 15 minutos (config). Contagem em memória (um só servidor); quem souber o email de alguém pode bloqueá-lo 15 minutos, aceite nesta fase.
 - **Rascunho legal:** `docs/legal/privacidade.md` e `docs/legal/termos.md`, escritos a partir do que a app faz hoje, com campos por preencher e pontos marcados para o jurista (idades, garantias da Render como empresa dos EUA, cópias de segurança, contas inativas). Não publicar antes de revistos.
+- **Estado:** Provisória.
+
+### D-080 — "Ligar com Intervals": cada atleta liga a sua própria conta (OAuth)
+- **Fonte:** instruções oficiais (forum.intervals.icu/t/2759 e /t/80090, lidas a 22/12/2026). Registo da app em intervals.icu/oauth/apply (fica "Pending" até aprovação); autorização em /oauth/authorize; troca do código em POST /api/oauth/token em menos de 2 minutos; chamadas com "Authorization: Bearer" e atleta "0"; ao desligar, DELETE /api/v1/disconnect-app.
+- **Âmbitos pedidos:** só leitura, `ACTIVITY:READ,WELLNESS:READ` (minimização). Não se pede SETTINGS: o perfil é preenchido pelo próprio atleta na Wattwise.
+- **Segurança:** PKCE S256 e `state` aleatório de uso único, válido 10 minutos, guardado no servidor (em memória: um só servidor); token guardado cifrado (Fernet, chave derivada por SHA-256 de `WATTWISE_CHAVE_CIFRA`, gerada pelo Render). Uma conta do Intervals só pode estar ligada a uma conta Wattwise.
+- **Comportamento:** depois de autorizar, o atleta volta logo à app e as voltas dos últimos 90 dias são importadas em segundo plano; daí em diante, a sincronização automática de 15 em 15 minutos usa o token de cada atleta. Desligar ou apagar a conta revoga o token no Intervals. Os atletas ligados pela chave do treinador (D-074) continuam a funcionar.
+- **Testado:** percurso completo com o Intervals simulado (testes e navegador). A troca real do código só pode ser testada depois de a app ser aprovada pelo Intervals.
 - **Estado:** Provisória.

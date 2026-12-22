@@ -13,8 +13,8 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi.responses import PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -22,9 +22,9 @@ from sqlalchemy.orm import Session
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
-                    RecuperacaoDB, SessaoDB, criar_sessoes)
-from app.intervals import (ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo, medicoes_do_dia,
-                           perfil_para_wattwise)
+                    RecuperacaoDB, SessaoDB, TokenIntervalsDB, criar_sessoes)
+from app.intervals import (URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
+                           medicoes_do_dia, perfil_para_wattwise, trocar_codigo)
 from app.serial import atleta_de_json, atleta_para_json
 from ww.alvos import descrever
 from ww.analise import Fisiologia, analisar
@@ -51,12 +51,15 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               intervals: FonteIntervals | None = None, sinc_auto: bool | None = None,
               relogio: Any = None, admins: tuple[str, ...] | None = None,
               codigo_convite: str | None = None, inscricao_aberta: bool | None = None,
-              enviar_email: Any = None) -> FastAPI:
+              enviar_email: Any = None, trocar_codigo_oauth: Any = None, fabrica_intervals: Any = None,
+              intervals_oauth_cliente: str | None = None, chave_cifra: str | None = None,
+              url_site: str | None = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
     lib = carregar_lib()
     Sessao = criar_sessoes(url_bd)
+    env = os.environ.get
     if sinc_auto is None:
         sinc_auto = os.environ.get("WATTWISE_SINC_AUTO") == "1"
 
@@ -78,6 +81,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             tarefa.cancel()
 
     app = FastAPI(title="Wattwise API", version="0.1.0", lifespan=ciclo_de_vida)
+    app.state.sessoes = Sessao
     fonte_intervals: list[FonteIntervals | None] = [intervals]   # criado só quando for preciso
 
     def cliente_intervals() -> FonteIntervals:
@@ -199,7 +203,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
 
     enviar = enviar_email if enviar_email is not None else enviador_smtp()
-    url_site = os.environ.get("WATTWISE_URL_SITE", "").rstrip("/")
+    url_site = (url_site if url_site is not None else env("WATTWISE_URL_SITE", "")).rstrip("/")
 
     class PedidoRecuperacao(BaseModel):
         email: str = Field(max_length=254)
@@ -249,7 +253,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     @app.get("/eu")
     def eu(conta: ContaDB = Depends(conta_atual)) -> dict[str, Any]:
-        return {"email": conta.email, "atleta_id": conta.atleta_id, "admin": e_admin(conta)}
+        return {"email": conta.email, "atleta_id": conta.atleta_id, "admin": e_admin(conta), "intervals_oauth": bool(oauth_id)}
 
     # ------------------------------------------------------------ cargas, forma e eFTP a partir das atividades
 
@@ -355,7 +359,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         return {"id": aid, "perfil": atleta_para_json(atleta), "eftp": eftp(s, aid, atleta, hoje_utc()),
                 "nivel_regras": nivel_regras(atleta, hoje_utc(), cfg), "ambientes": list(ambientes(atleta)),
-                "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid))}
+                "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid), s)}
 
     class Preferencias(BaseModel):
         onde_treina: str | None = None
@@ -608,11 +612,112 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ Intervals.icu (D-074)
 
-    def ligacao_json(lig: LigacaoIntervalsDB | None) -> dict[str, Any] | None:
+    def ligacao_json(lig: LigacaoIntervalsDB | None, s: Session | None = None) -> dict[str, Any] | None:
         if lig is None:
             return None
-        return {"atleta_intervals": lig.atleta_intervals, "ligado_em": lig.ligado_em.isoformat(),
+        modo = "atleta" if s is not None and s.get(TokenIntervalsDB, lig.atleta_id) else "treinador"
+        return {"atleta_intervals": lig.atleta_intervals, "ligado_em": lig.ligado_em.isoformat(), "modo": modo,
                 "ultima_sincronizacao": lig.ultima_sincronizacao.isoformat() if lig.ultima_sincronizacao else None}
+
+    # ---------- "Ligar com Intervals": OAuth de cada atleta (D-080) ----------
+    oauth_id = intervals_oauth_cliente if intervals_oauth_cliente is not None else env("WATTWISE_INTERVALS_CLIENT_ID", "")
+    oauth_segredo = env("WATTWISE_INTERVALS_CLIENT_SECRET", "")
+    chave = chave_cifra if chave_cifra is not None else env("WATTWISE_CHAVE_CIFRA", "")
+    trocar = trocar_codigo_oauth or (lambda codigo, verificador, redirect:
+                                     trocar_codigo(oauth_id, oauth_segredo, codigo, verificador, redirect))
+    fabrica = fabrica_intervals or (lambda token: ClienteIntervals(token=token))
+    AMBITOS = "ACTIVITY:READ,WELLNESS:READ"
+    pedidos_oauth: dict[str, tuple[int, str, datetime]] = {}   # estado → (atleta, verificador PKCE, validade)
+
+    def cifra():  # type: ignore[no-untyped-def]
+        """Fernet com chave derivada (SHA-256) do segredo do servidor: aceita qualquer texto, como o gerado pelo Render."""
+        import base64
+        import hashlib
+
+        from cryptography.fernet import Fernet
+        if not chave:
+            raise HTTPException(503, "falta a chave de cifra no servidor (WATTWISE_CHAVE_CIFRA)")
+        return Fernet(base64.urlsafe_b64encode(hashlib.sha256(chave.encode()).digest()))
+
+    def token_de(s: Session, aid: int) -> str | None:
+        t = s.get(TokenIntervalsDB, aid)
+        return cifra().decrypt(t.token_cifrado.encode()).decode() if t else None
+
+    def fonte_de(s: Session, aid: int, lig: LigacaoIntervalsDB) -> tuple[FonteIntervals, str]:
+        """Com token do atleta: cliente dele e atleta "0". Sem token: chave do treinador e o id do atleta."""
+        token = token_de(s, aid)
+        return (fabrica(token), "0") if token else (cliente_intervals(), lig.atleta_intervals)
+
+    def revogar(s: Session, aid: int) -> None:
+        try:
+            token = token_de(s, aid)
+            if token:
+                fabrica(token).desligar_app()
+        except Exception:   # revogar é cortesia: desligar na Wattwise acontece sempre
+            logging.getLogger("wattwise").warning("não foi possível revogar o token do Intervals (atleta %s)", aid)
+        s.execute(delete(TokenIntervalsDB).where(TokenIntervalsDB.atleta_id == aid))
+
+    def redirecionar(estado: str) -> RedirectResponse:
+        return RedirectResponse(f"{url_site}/?intervals={estado}", status_code=303)
+
+    @app.get("/intervals/oauth/inicio")
+    def oauth_inicio(conta: ContaDB = Depends(conta_atual)) -> dict[str, str]:
+        import base64
+        import hashlib
+        import secrets as _sec
+        from urllib.parse import urlencode
+        if not oauth_id:
+            raise HTTPException(503, "a ligação ao Intervals.icu ainda não está ativa")
+        if conta.atleta_id is None:
+            raise HTTPException(409, "cria primeiro o teu perfil")
+        agora_ = datetime.now(timezone.utc)
+        for e in [e for e, (_, _, v) in pedidos_oauth.items() if v < agora_]:
+            pedidos_oauth.pop(e, None)
+        estado, verificador = _sec.token_urlsafe(32), _sec.token_urlsafe(64)
+        desafio = base64.urlsafe_b64encode(hashlib.sha256(verificador.encode()).digest()).rstrip(b"=").decode()
+        pedidos_oauth[estado] = (conta.atleta_id, verificador, agora_ + timedelta(minutes=10))
+        q = {"client_id": oauth_id, "redirect_uri": f"{url_site}/intervals/oauth/retorno", "scope": AMBITOS,
+             "state": estado, "code_challenge": desafio, "code_challenge_method": "S256"}
+        return {"url": f"{URL_AUTORIZAR}?{urlencode(q)}"}
+
+    def sincronizar_em_fundo(aid: int) -> None:
+        with Sessao() as s:
+            try:
+                sincronizar(s, obter(s, aid), None)
+            except Exception:
+                logging.getLogger("wattwise").exception("primeira sincronização do atleta %s falhou", aid)
+
+    @app.get("/intervals/oauth/retorno")
+    def oauth_retorno(tarefas: BackgroundTasks, state: str = "", code: str | None = None, error: str | None = None,
+                      s: Session = Depends(bd)) -> RedirectResponse:
+        """O Intervals.icu devolve aqui o atleta (navegador, sem sessão da app): o estado diz quem é."""
+        pedido = pedidos_oauth.pop(state, None)
+        if pedido is None or pedido[2] < datetime.now(timezone.utc):
+            return redirecionar("erro")
+        aid, verificador, _ = pedido
+        if error or not code:
+            return redirecionar("recusado")
+        try:
+            r = trocar(code, verificador, f"{url_site}/intervals/oauth/retorno")
+            token, iid = str(r["access_token"]), str(r["athlete"]["id"])
+        except Exception:
+            logging.getLogger("wattwise").warning("troca do código OAuth do Intervals falhou (atleta %s)", aid)
+            return redirecionar("erro")
+        outra = s.scalars(select(LigacaoIntervalsDB).where(LigacaoIntervalsDB.atleta_intervals == iid,
+                                                           LigacaoIntervalsDB.atleta_id != aid)).first()
+        if outra is not None or s.get(AtletaDB, aid) is None:
+            return redirecionar("ja_ligado")
+        s.execute(delete(TokenIntervalsDB).where(TokenIntervalsDB.atleta_id == aid))
+        s.add(TokenIntervalsDB(atleta_id=aid, token_cifrado=cifra().encrypt(token.encode()).decode(),
+                               ambitos=str(r.get("scope", ""))[:200]))
+        lig = s.get(LigacaoIntervalsDB, aid)
+        if lig is None:
+            s.add(LigacaoIntervalsDB(atleta_id=aid, atleta_intervals=iid, ligado_em=datetime.now(timezone.utc)))
+        else:
+            lig.atleta_intervals = iid
+        s.commit()
+        tarefas.add_task(sincronizar_em_fundo, aid)      # 90 dias de voltas demoram: o atleta volta logo à app
+        return redirecionar("ligado")
 
     @app.get("/intervals/atletas", dependencies=[Depends(so_admin)])
     def intervals_atletas() -> list[dict[str, Any]]:
@@ -641,6 +746,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def desligar_intervals(aid: int, s: Session = Depends(bd)) -> None:
         """Desliga; as voltas já importadas ficam (são dados do atleta na Wattwise, apagáveis pelo RGPD)."""
         obter(s, aid)
+        revogar(s, aid)
         s.execute(delete(LigacaoIntervalsDB).where(LigacaoIntervalsDB.atleta_id == aid))
         s.commit()
 
@@ -677,7 +783,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         lig = s.get(LigacaoIntervalsDB, reg.id)
         if lig is None:
             raise HTTPException(409, "atleta sem ligação ao Intervals.icu")
-        fonte = cliente_intervals()
+        fonte, iid_api = fonte_de(s, reg.id, lig)
         h = hoje_utc()
         if dias is None:   # primeira vez: histórico para a Condição começar certa; depois, uma margem de 3 dias
             dias = cfg.intervals.dias_historico if lig.ultima_sincronizacao is None else \
@@ -685,13 +791,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         inicio = h - timedelta(days=dias)
         if lig.ultima_sincronizacao is None and lig.forma_dia is None:
             try:
-                w = fonte.forma(lig.atleta_intervals, inicio - timedelta(days=1))
+                w = fonte.forma(iid_api, inicio - timedelta(days=1))
                 if w.get("ctl") is not None:
                     lig.forma_dia = inicio - timedelta(days=1)
                     lig.forma_condicao, lig.forma_fadiga = float(w["ctl"]), float(w.get("atl") or 0.0)
             except ErroIntervals:
                 pass      # sem forma de partida: começa em zero, como antes
-        lista = fonte.atividades(lig.atleta_intervals, inicio, h)
+        lista = fonte.atividades(iid_api, inicio, h)
         ja = set(s.scalars(select(AtividadeDB.id_externo).where(AtividadeDB.atleta_id == reg.id,
                                                                  AtividadeDB.id_externo.is_not(None))))
         importadas, ignoradas, erros = [], [], []
@@ -714,7 +820,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                     erros.append({"id": iid, "erro": str(e)})
         dias_be, aviso_be = 0, None
         try:
-            dias_be = importar_bem_estar(s, reg.id, fonte.bem_estar(lig.atleta_intervals, inicio, h))
+            dias_be = importar_bem_estar(s, reg.id, fonte.bem_estar(iid_api, inicio, h))
         except ErroIntervals as e:
             aviso_be = str(e)                 # as voltas entram na mesma
         lig.ultima_sincronizacao = datetime.now(timezone.utc)
@@ -878,8 +984,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
 
     def apagar_atleta(s: Session, aid: int) -> None:
+        revogar(s, aid)
         s.execute(update(ContaDB).where(ContaDB.atleta_id == aid).values(atleta_id=None))
-        for m in (DecisaoDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, ConsentimentoDB):
+        for m in (DecisaoDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
             s.execute(delete(m).where(m.atleta_id == aid))
         s.execute(delete(AtletaDB).where(AtletaDB.id == aid))
 

@@ -88,7 +88,7 @@ export interface PerfilJ {
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
 }
 export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number;
-  intervals: { atleta_intervals: string; ultima_sincronizacao: string | null } | null }
+  intervals: { atleta_intervals: string; ultima_sincronizacao: string | null; modo: 'atleta' | 'treinador' } | null }
 export interface LinhaPainel {
   wattwise_id: number | null; intervals_id: string | null; nome: string | null;
   estado: Hoje['estado'] | null; explicacao: string | null; condicao: number | null; frescura_pct: number | null;
@@ -96,7 +96,7 @@ export interface LinhaPainel {
 }
 export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 
-export interface Eu { email: string; atleta_id: number | null; admin: boolean }
+export interface Eu { email: string; atleta_id: number | null; admin: boolean; intervals_oauth: boolean }
 
 // ------------------------------------------------------------ rotas
 export const api = {
@@ -132,6 +132,8 @@ export const api = {
   adicionarDoIntervals: (iid: string, corpo: Record<string, unknown>) =>
     pedir<{ id: number; sincronizacao: { importadas: number; erro: string | null } }>(
       `/intervals/atletas/${iid}/adicionar`, { method: 'POST', body: JSON.stringify(corpo) }),
+  ligarIntervals: () => pedir<{ url: string }>('/intervals/oauth/inicio'),
+  desligarIntervals: (id: number) => pedir(`/atletas/${id}/intervals`, { method: 'DELETE' }),
   sincronizar: (id: number) => pedir<{ importadas: number }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
   painelComCache: () => comCache('painel', () => api.painel()),
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),

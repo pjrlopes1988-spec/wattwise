@@ -19,6 +19,13 @@ services:
         sync: false
       - key: WATTWISE_URL_SITE         # endereço usado nas ligações dos emails
         value: https://wattwise-exb4.onrender.com
+      # "Ligar com Intervals" (D-080): dados da app registada em intervals.icu/oauth/apply → Manage App
+      - key: WATTWISE_INTERVALS_CLIENT_ID
+        sync: false
+      - key: WATTWISE_INTERVALS_CLIENT_SECRET
+        sync: false
+      - key: WATTWISE_CHAVE_CIFRA      # cifra os tokens dos atletas na base de dados
+        generateValue: true
       # Envio de emails (recuperar palavra-passe), D-079: dados SMTP do fornecedor de email, postos no painel do Render
       - key: WATTWISE_SMTP_HOST
         sync: false

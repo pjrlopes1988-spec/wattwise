@@ -9,8 +9,9 @@ import { cor, letra } from '../tema';
 const SELO: Record<string, [string, string]> = { A: [cor.tinta, cor.lima], B: ['#1D4ED8', '#FFFFFF'], C: ['#15803D', '#FFFFFF'], D: ['#E5E7EB', '#374151'] };
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
 
-export function Perfil({ atleta, abrirFTP, sair, apagarConta }:
-  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void> }) {
+export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals }:
+  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void>; oauthIntervals: boolean }) {
+  const [msgIntervals, setMsgIntervals] = useState<string | null>(null);
   const [a, setA] = useState<AtletaJ | null>(null);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -73,6 +74,41 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta }:
           <Icone nome="seta" cor="#9CA3AF" tamanho={16} espessura={2.2} />
         </Cartao>
       </Pressable>
+
+      <Cartao estilo={{ gap: 10 }}>
+        <EtiquetaSecao>INTERVALS.ICU</EtiquetaSecao>
+        {a.intervals ? (
+          <>
+            <T estilo={{ lineHeight: 20 }}>
+              Ligado. As voltas e os dados de bem-estar entram sozinhos.
+              {a.intervals.ultima_sincronizacao ? ` Última atualização: ${new Date(a.intervals.ultima_sincronizacao).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : ' A importar as tuas voltas…'}
+            </T>
+            {msgIntervals ? <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{msgIntervals}</T> : null}
+            <Botao secundario icone="sinc" texto="Atualizar agora" aoTocar={async () => {
+              try { const r = await api.sincronizar(atleta); setMsgIntervals(r.importadas ? `${r.importadas} voltas novas.` : 'Sem voltas novas.'); await carregar(); }
+              catch (e) { setMsgIntervals((e as Error).message); }
+            }} />
+            <Pressable accessibilityRole="button" style={{ minHeight: 40, alignItems: 'center', justifyContent: 'center' }}
+              onPress={async () => { try { await api.desligarIntervals(atleta); await carregar(); } catch (e) { setErro((e as Error).message); } }}>
+              <T estilo={{ color: cor.tinta2, fontFamily: letra.semi }}>Desligar do Intervals</T>
+            </Pressable>
+          </>
+        ) : oauthIntervals ? (
+          <>
+            <T estilo={{ lineHeight: 20, color: cor.tinta2 }}>
+              Liga a tua conta do Intervals.icu e as voltas que lá carregares (Garmin, Wahoo, Zwift…) entram sozinhas na Wattwise,
+              com a variabilidade cardíaca e o sono.
+            </T>
+            {msgIntervals ? <T estilo={{ fontSize: 12.5, color: cor.perigoTexto }}>{msgIntervals}</T> : null}
+            <Botao icone="sinc" texto="Ligar com Intervals.icu" aoTocar={async () => {
+              try { const { url } = await api.ligarIntervals(); if (typeof window !== 'undefined') window.location.href = url; }
+              catch (e) { setMsgIntervals((e as Error).message); }
+            }} />
+          </>
+        ) : (
+          <T estilo={{ lineHeight: 20, color: cor.tinta2 }}>A ligação ao Intervals.icu chega em breve. Até lá podes usar a Wattwise com o plano.</T>
+        )}
+      </Cartao>
 
       <Cartao estilo={{ gap: 10 }}>
         <EtiquetaSecao>A MINHA CONTA</EtiquetaSecao>

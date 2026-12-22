@@ -87,6 +87,14 @@ class LigacaoIntervalsDB(Base):
     forma_fadiga: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
+class TokenIntervalsDB(Base):
+    """Token OAuth do próprio atleta no Intervals.icu (D-080), guardado cifrado (Fernet, chave WATTWISE_CHAVE_CIFRA)."""
+    __tablename__ = "tokens_intervals"
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), primary_key=True)
+    token_cifrado: Mapped[str] = mapped_column(String(500))
+    ambitos: Mapped[str] = mapped_column(String(200))
+
+
 class BemEstarDB(Base):
     __tablename__ = "bem_estar"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

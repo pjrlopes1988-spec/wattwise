@@ -9,7 +9,11 @@
 - GET /api/v1/athlete/{id}/wellness/{dia}       só na 1.ª ligação: Condição e Fadiga (ctl/atl) da véspera do
                                                 primeiro dia importado, para o cálculo não começar em zero
 
-Autenticação: chave do treinador por "Basic" com utilizador "API_KEY". A chave vem da variável
+Autenticação, dois modos:
+- atleta (D-080): token OAuth do próprio atleta ("Authorization: Bearer …"); nas chamadas usa-se o atleta "0"
+  (= o dono do token). Troca do código por token: POST https://intervals.icu/api/oauth/token (forum.intervals.icu/t/2759).
+  Ao desligar: DELETE /api/v1/disconnect-app.
+- treinador: chave do treinador por "Basic" com utilizador "API_KEY". A chave vem da variável
 WATTWISE_INTERVALS_KEY; sem ela, o pedido segue sem credenciais (num ambiente em que um proxy as
 acrescenta). Cada atleta tem de autorizar, no Intervals, as apps do treinador (Settings → Apps).
 """
@@ -81,10 +85,36 @@ def descomprimir(dados: bytes) -> bytes:
     return gzip.decompress(dados) if dados[:2] == b"\x1f\x8b" else dados
 
 
+URL_AUTORIZAR = "https://intervals.icu/oauth/authorize"
+URL_TOKEN = "https://intervals.icu/api/oauth/token"
+
+
+def trocar_codigo(client_id: str, client_secret: str, codigo: str, verificador: str, redirect_uri: str) -> dict[str, Any]:
+    """Troca o código de autorização pelo token do atleta (tem de ser feito em menos de 2 minutos)."""
+    try:
+        r = httpx.post(URL_TOKEN, timeout=30, data={"client_id": client_id, "client_secret": client_secret, "code": codigo,
+                                                    "code_verifier": verificador, "redirect_uri": redirect_uri})
+    except httpx.HTTPError as e:
+        raise ErroIntervals(f"sem ligação ao Intervals.icu ({type(e).__name__})") from e
+    if r.status_code >= 400:
+        raise ErroIntervals(f"Intervals.icu recusou a autorização ({r.status_code})")
+    return r.json()
+
+
 class ClienteIntervals:
-    def __init__(self, chave: str | None = None, base: str = BASE, tempo_max_s: float = 60.0):
+    def __init__(self, chave: str | None = None, base: str = BASE, tempo_max_s: float = 60.0, token: str | None = None):
+        if token:
+            self._http = httpx.Client(base_url=base, timeout=tempo_max_s, headers={"Authorization": f"Bearer {token}"})
+            return
         chave = chave if chave is not None else os.environ.get("WATTWISE_INTERVALS_KEY")
         self._http = httpx.Client(base_url=base, timeout=tempo_max_s, auth=("API_KEY", chave) if chave else None)
+
+    def desligar_app(self) -> None:
+        """Revoga o token do atleta (quando desliga ou apaga a conta)."""
+        try:
+            self._http.delete("/disconnect-app")
+        except httpx.HTTPError as e:
+            raise ErroIntervals(f"sem ligação ao Intervals.icu ({type(e).__name__})") from e
 
     def _get(self, caminho: str, **params: Any) -> httpx.Response:
         try:
