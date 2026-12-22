@@ -132,6 +132,10 @@ export const api = {
   adicionarDoIntervals: (iid: string, corpo: Record<string, unknown>) =>
     pedir<{ id: number; sincronizacao: { importadas: number; erro: string | null } }>(
       `/intervals/atletas/${iid}/adicionar`, { method: 'POST', body: JSON.stringify(corpo) }),
+  novaProva: (id: number, prova: Record<string, unknown>) =>
+    pedir(`/atletas/${id}/provas`, { method: 'POST', body: JSON.stringify(prova) }),
+  apagarProva: (id: number, nome: string, data: string) =>
+    pedir(`/atletas/${id}/provas?nome=${encodeURIComponent(nome)}&data=${data}`, { method: 'DELETE' }),
   ligarIntervals: () => pedir<{ url: string }>('/intervals/oauth/inicio'),
   desligarIntervals: (id: number) => pedir(`/atletas/${id}/intervals`, { method: 'DELETE' }),
   sincronizar: (id: number) => pedir<{ importadas: number }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),

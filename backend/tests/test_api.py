@@ -116,3 +116,14 @@ def test_rgpd_exportar_e_apagar(cliente, atleta):
     assert cliente.delete(f"/atletas/{atleta}").status_code == 204
     assert cliente.get(f"/atletas/{atleta}").status_code == 404
     assert cliente.get(f"/atletas/{atleta}/exportar").status_code == 404
+
+
+def test_apagar_prova(cliente, atleta):
+    from datetime import date, timedelta
+    d = (date.today() + timedelta(days=60)).isoformat()
+    assert cliente.post(f"/atletas/{atleta}/provas", json={"nome": "Volta ao Douro", "prioridade": "A", "data": d}).status_code == 201
+    d2 = (date.today() + timedelta(days=30)).isoformat()
+    assert cliente.post(f"/atletas/{atleta}/provas", json={"nome": "Clássica", "prioridade": "C", "data": d2}).status_code == 201
+    r = cliente.delete(f"/atletas/{atleta}/provas", params={"nome": "Volta ao Douro", "data": d})
+    assert r.status_code == 200 and [p["nome"] for p in r.json()["provas"]] == ["Clássica"]
+    assert cliente.delete(f"/atletas/{atleta}/provas", params={"nome": "Não existe", "data": d}).status_code == 404

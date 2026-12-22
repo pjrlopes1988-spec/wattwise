@@ -410,6 +410,18 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         return {"provas": novo["provas"]}
 
+    @app.delete("/atletas/{aid}/provas", dependencies=[Depends(dono)])
+    def apagar_prova(aid: int, nome: str, data: date, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        provas = reg.perfil.get("provas", [])
+        ficam = [p for p in provas if not (p["nome"] == nome and p["data"] == data.isoformat())]
+        if len(ficam) == len(provas):
+            raise HTTPException(404, "prova não encontrada")
+        reg.perfil = {**reg.perfil, "provas": ficam}
+        replanear(reg, s)
+        s.commit()
+        return {"provas": ficam}
+
     class NovoFTP(BaseModel):
         valor: float
         data: date | None = None

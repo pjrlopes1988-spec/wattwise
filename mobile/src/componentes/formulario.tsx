@@ -34,3 +34,15 @@ export function AvisoErro({ texto }: { texto: string | null }) {
   if (!texto) return null;
   return <T estilo={{ backgroundColor: cor.perigoFundo, color: cor.perigoTexto, padding: 10, borderRadius: 12, fontSize: 13 }}>{texto}</T>;
 }
+
+/** "28/08/1988" ou "28-08-1988" → "1988-08-28" (null se a data não existir) */
+export function dataISO(t: string): string | null {
+  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$/.exec(t);
+  if (!m) return null;
+  const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const x = new Date(Date.UTC(a, mes - 1, d));
+  return x.getUTCDate() === d && x.getUTCMonth() === mes - 1 ? x.toISOString().slice(0, 10) : null;
+}
+
+/** "2027-05-10" → "10/05/2027" */
+export const dataPT = (iso: string) => iso.split('-').reverse().join('/');

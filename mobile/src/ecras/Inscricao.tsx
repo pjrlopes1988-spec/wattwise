@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { api } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Opcoes, T } from '../componentes/base';
-import { AvisoErro, Caixa, Campo } from '../componentes/formulario';
+import { AvisoErro, Caixa, Campo, dataISO } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
 const NIVEIS = ['iniciante', 'intermedio', 'avancado', 'competicao'];
@@ -20,14 +20,6 @@ const MINUTOS = [0, 60, 90, 120, 180, 240];
 const ROT_MIN = { 0: '—', 60: '1h', 90: '1h30', 120: '2h', 180: '3h', 240: '4h' };
 const IDADE_CONSENTIMENTO_PROPRIO = 14;   // igual a config/motor.yaml (perfil.idade_consentimento_proprio); o servidor confirma
 
-/** "28/08/1988" ou "28-08-1988" → "1988-08-28" */
-function dataISO(t: string): string | null {
-  const m = /^\s*(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\s*$/.exec(t);
-  if (!m) return null;
-  const [d, mes, a] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const x = new Date(Date.UTC(a, mes - 1, d));
-  return x.getUTCDate() === d && x.getUTCMonth() === mes - 1 ? x.toISOString().slice(0, 10) : null;
-}
 function idade(iso: string): number {
   const n = new Date(iso + 'T00:00:00'), h = new Date();
   return h.getFullYear() - n.getFullYear() - (h.getMonth() < n.getMonth() || (h.getMonth() === n.getMonth() && h.getDate() < n.getDate()) ? 1 : 0);
