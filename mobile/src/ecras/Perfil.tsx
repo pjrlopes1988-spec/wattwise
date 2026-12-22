@@ -9,8 +9,9 @@ import { cor, letra } from '../tema';
 const SELO: Record<string, [string, string]> = { A: [cor.tinta, cor.lima], B: ['#1D4ED8', '#FFFFFF'], C: ['#15803D', '#FFFFFF'], D: ['#E5E7EB', '#374151'] };
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
 
-export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals }:
-  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void>; oauthIntervals: boolean }) {
+export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, proprio }:
+  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void>; oauthIntervals: boolean;
+    proprio: boolean /* o perfil é da conta que entrou (um administrador pode estar a ver outro atleta) */ }) {
   const [msgIntervals, setMsgIntervals] = useState<string | null>(null);
   const [a, setA] = useState<AtletaJ | null>(null);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
@@ -113,7 +114,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals }:
       <Cartao estilo={{ gap: 10 }}>
         <EtiquetaSecao>A MINHA CONTA</EtiquetaSecao>
         <Botao secundario texto="Terminar sessão" aoTocar={sair} />
-        {!confirmarApagar ? (
+        {!proprio ? null : !confirmarApagar ? (
           <Pressable accessibilityRole="button" onPress={() => setConfirmarApagar(true)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
             <T estilo={{ color: cor.perigoTexto, fontFamily: letra.semi }}>Apagar a conta e todos os dados</T>
           </Pressable>

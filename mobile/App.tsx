@@ -130,7 +130,7 @@ export default function App() {
               {sep === 'progresso' ? <Progresso atleta={atleta} /> : null}
               {sep === 'perfil' ? <Perfil atleta={atleta} abrirFTP={() => setSobreposto('ftp')}
                 sair={() => api.sair().then(sairDaConta)} apagarConta={() => api.apagarConta().then(sairDaConta)}
-                oauthIntervals={!!eu?.intervals_oauth} /> : null}
+                oauthIntervals={!!eu?.intervals_oauth} proprio={eu?.atleta_id === atleta} /> : null}
             </View>
           ) : null}
         </View>
