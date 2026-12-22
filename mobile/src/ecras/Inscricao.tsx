@@ -1,10 +1,10 @@
 /** Primeiro perfil do atleta, feito pelo próprio depois de criar conta (D-078). Os cálculos e a validação são do servidor. */
 import React, { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { api } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Opcoes, T } from '../componentes/base';
-import { AvisoErro, Caixa, Campo, dataISO } from '../componentes/formulario';
+import { abrirPagina, AvisoErro, Caixa, Campo, dataISO } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
 const NIVEIS = ['iniciante', 'intermedio', 'avancado', 'competicao'];
@@ -123,6 +123,9 @@ export function Inscricao({ aoCriar, sair }: { aoCriar: () => void; sair: () => 
           Autorizo a Wattwise a tratar os meus dados de treino e de saúde (frequência cardíaca, variabilidade cardíaca, sono, peso) só para me
           dar o treino adequado. Posso retirar esta autorização e apagar tudo quando quiser.
         </Caixa>
+        <Pressable accessibilityRole="link" onPress={() => abrirPagina('/privacidade')} style={{ minHeight: 36, justifyContent: 'center', paddingLeft: 34 }}>
+          <T estilo={{ fontSize: 12.5, color: cor.tinta2, fontFamily: letra.semi, textDecorationLine: 'underline' }}>Ler a política de privacidade</T>
+        </Pressable>
         {menor ? (
           <Caixa marcada={responsavel} aoMudar={setResponsavel}>
             Tenho menos de {IDADE_CONSENTIMENTO_PROPRIO} anos: o meu pai, a minha mãe ou o meu responsável legal leu isto e autoriza.

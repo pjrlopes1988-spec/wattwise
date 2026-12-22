@@ -548,3 +548,19 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Desligar:** retira do calendário os treinos futuros criados pela app e revoga o token.
 - **Ligações antigas** sem `CALENDAR:WRITE`: o Perfil pede para desligar e voltar a ligar.
 - O que o Intervals faz depois (enviar para Garmin, Zwift, Wahoo…) depende do que o atleta lá ligar. Isso não foi verificado aqui.
+
+## D-084 — Política de privacidade e termos publicados na aplicação (22/12/2026)
+- **Pedido:** "temos de criar uma política de privacidade e colocar na aplicação". O Intervals também a pode pedir no registo da app.
+- Os textos estão em `backend/app/legal/*.md`, atualizados com o que a app faz hoje: contas, galeria e troca de treino, leitura do Intervals e escrita no calendário (D-083), alojamento em Frankfurt e explicações sem IA.
+- São páginas públicas, sem sessão: **/privacidade** e **/termos**, convertidas para HTML no servidor sem dependências novas.
+- **Os dados pessoais do responsável não estão no repositório.** Vêm das variáveis do Render `WATTWISE_RESPONSAVEL` (nome ou empresa, NIF, morada) e `WATTWISE_EMAIL_PRIVACIDADE`. Se faltarem, a página mostra "[por preencher]".
+- Enquanto `WATTWISE_LEGAL_REVISTO` ≠ `1`, a página mostra "Versão provisória, em revisão jurídica".
+- **Ligações na app:**
+  - no ecrã de entrada, com o aviso "Ao criares a conta aceitas os termos de utilização";
+  - por baixo do consentimento dos dados de saúde, na inscrição;
+  - no Perfil, em "A minha conta".
+- **Decisões tomadas nos textos, a confirmar pelo jurista:**
+  - idade mínima de 10 anos e autorização do responsável abaixo dos 14 (mais exigente do que os 13 anos da Lei 58/2019);
+  - cópias de segurança guardadas até 30 dias;
+  - serviço gratuito por agora;
+  - litígios de consumo encaminhados para a lista do consumidor.gov.pt.

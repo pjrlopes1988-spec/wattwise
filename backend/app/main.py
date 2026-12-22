@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
-from fastapi.responses import PlainTextResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -23,6 +23,7 @@ from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
                     RecuperacaoDB, SessaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
+from app.legal import pagina as pagina_legal
 from app.intervals import (URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
                            medicoes_do_dia, perfil_para_wattwise, trocar_codigo)
 from app.serial import atleta_de_json, atleta_para_json
@@ -849,6 +850,15 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     def redirecionar(estado: str) -> RedirectResponse:
         return RedirectResponse(f"{url_site}/?intervals={estado}", status_code=303)
+
+    # ---------- páginas públicas: política de privacidade e termos (D-084) ----------
+    @app.get("/privacidade", response_class=HTMLResponse, include_in_schema=False)
+    def privacidade() -> HTMLResponse:
+        return HTMLResponse(pagina_legal("privacidade", dict(os.environ)))
+
+    @app.get("/termos", response_class=HTMLResponse, include_in_schema=False)
+    def termos() -> HTMLResponse:
+        return HTMLResponse(pagina_legal("termos", dict(os.environ)))
 
     @app.get("/intervals/oauth/inicio")
     def oauth_inicio(conta: ContaDB = Depends(conta_atual)) -> dict[str, str]:

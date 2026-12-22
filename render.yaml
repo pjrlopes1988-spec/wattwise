@@ -17,6 +17,13 @@ services:
         sync: false
       - key: WATTWISE_ADMINS           # emails com acesso à área do treinador, separados por vírgulas
         sync: false
+      # Política de privacidade e termos (D-084): nome/empresa, NIF e morada; email de privacidade; "1" depois da revisão jurídica
+      - key: WATTWISE_RESPONSAVEL
+        sync: false
+      - key: WATTWISE_EMAIL_PRIVACIDADE
+        sync: false
+      - key: WATTWISE_LEGAL_REVISTO
+        sync: false
       - key: WATTWISE_URL_SITE         # endereço usado nas ligações dos emails
         value: https://wattwise-exb4.onrender.com
       # "Ligar com Intervals" (D-080): dados da app registada em intervals.icu/oauth/apply → Manage App

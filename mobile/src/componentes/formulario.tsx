@@ -1,7 +1,8 @@
 /** Peças de formulário partilhadas: campo de texto com rótulo, caixa de confirmação e aviso de erro. */
 import React from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Linking, Pressable, TextInput, View } from 'react-native';
 
+import { BASE } from '../api';
 import { cor, letra } from '../tema';
 import { Icone, T } from './base';
 
@@ -46,3 +47,22 @@ export function dataISO(t: string): string | null {
 
 /** "2027-05-10" → "10/05/2027" */
 export const dataPT = (iso: string) => iso.split('-').reverse().join('/');
+
+/** Ligações à política de privacidade e aos termos (páginas públicas do servidor, D-084). */
+export function abrirPagina(caminho: '/privacidade' | '/termos') {
+  const url = `${BASE}${caminho}`;
+  if (typeof window !== 'undefined' && typeof window.open === 'function') window.open(url, '_blank', 'noopener');
+  else Linking.openURL(url);
+}
+
+export function LigacoesLegais({ centro = true }: { centro?: boolean }) {
+  return (
+    <View style={{ flexDirection: 'row', gap: 18, justifyContent: centro ? 'center' : 'flex-start' }}>
+      {([['/privacidade', 'Política de privacidade'], ['/termos', 'Termos de utilização']] as const).map(([c, n]) => (
+        <Pressable key={c} accessibilityRole="link" onPress={() => abrirPagina(c)} style={{ minHeight: 40, justifyContent: 'center' }}>
+          <T estilo={{ fontSize: 12.5, color: cor.tinta2, fontFamily: letra.semi, textDecorationLine: 'underline' }}>{n}</T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}

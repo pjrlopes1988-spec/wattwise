@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { api, AtletaJ } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
-import { AvisoErro, Campo, dataISO, dataPT } from '../componentes/formulario';
+import { AvisoErro, Campo, dataISO, dataPT, LigacoesLegais } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
 const SELO: Record<string, [string, string]> = { A: [cor.tinta, cor.lima], B: ['#1D4ED8', '#FFFFFF'], C: ['#15803D', '#FFFFFF'], D: ['#E5E7EB', '#374151'] };
@@ -185,6 +185,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
       <Cartao estilo={{ gap: 10 }}>
         <EtiquetaSecao>A MINHA CONTA</EtiquetaSecao>
         <Botao secundario texto="Terminar sessão" aoTocar={sair} />
+        <LigacoesLegais />
         {!proprio ? null : !confirmarApagar ? (
           <Pressable accessibilityRole="button" onPress={() => setConfirmarApagar(true)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
             <T estilo={{ color: cor.perigoTexto, fontFamily: letra.semi }}>Apagar a conta e todos os dados</T>

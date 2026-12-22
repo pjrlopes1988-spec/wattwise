@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { api, ErroApi } from '../api';
 import { Botao, Cartao, Heroi, T } from '../componentes/base';
-import { AvisoErro, Campo } from '../componentes/formulario';
+import { AvisoErro, Campo, LigacoesLegais } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
 export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; codigoRecuperar?: string | null }) {
@@ -90,7 +90,9 @@ export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; co
       </Cartao>
       <T estilo={{ fontSize: 12, color: cor.tinta2, textAlign: 'center', lineHeight: 18 }}>
         Os teus dados ficam em servidores na União Europeia e só tu os vês. Podes apagar a conta e todos os dados quando quiseres.
+        {criar ? ' Ao criares a conta aceitas os termos de utilização.' : ''}
       </T>
+      <LigacoesLegais />
     </ScrollView>
   );
 }
