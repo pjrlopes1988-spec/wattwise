@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { api, ComCache, Plano, Semana as SemanaJ, TreinoDia } from '../api';
 import { Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
+import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, coresZonas, letra, sombra } from '../tema';
 
 const FASES: Record<string, string> = { base: 'Base', construcao: 'Construção', especifico: 'Específico', recuperacao: 'Recuperação', afinacao: 'Afinação' };
@@ -257,7 +258,8 @@ function Detalhe({ t }: { t: TreinoDia }) {
         <View key={o.id} style={{ gap: 2 }}>
           <T estilo={{ fontFamily: letra.negrito }}>{o.nome}{t.opcoes.length > 1 ? ` · ${o.ambiente === 'indoor' ? 'Indoor' : 'Outdoor'}` : ''}</T>
           <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{o.subtitulo || ROT_TIPO[o.tipo]} · {o.minutos} min · carga {Math.round(o.carga)}</T>
-          {o.descricao ? <T estilo={{ fontSize: 12.5, lineHeight: 18 }}>{o.descricao}</T> : null}
+          {o.guia ? <View style={{ marginTop: 6 }}><GuiaTreino guia={o.guia} compacto /></View>
+            : o.descricao ? <T estilo={{ fontSize: 12.5, lineHeight: 18 }}>{o.descricao}</T> : null}
         </View>
       ))}
     </View>

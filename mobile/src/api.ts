@@ -71,7 +71,7 @@ export async function comCache<T>(chave: string, ler: () => Promise<T>): Promise
 
 // ------------------------------------------------------------ tipos (subconjunto das respostas)
 export interface Passo { segundos: number; pct_min: number; pct_max: number; rampa: string | null; cadencia: number[] | null; alvo: string }
-export interface Treino { id: string; nome: string; subtitulo: string; titulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number; descricao: string; passos: Passo[] }
+export interface Treino { id: string; nome: string; subtitulo: string; titulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number; descricao: string; passos: Passo[]; guia?: Guia }
 export interface TreinoDia { data: string; papel: string; alta_intensidade: boolean; prioridade: string | null; escolhido: boolean; opcoes: Treino[] }
 export interface Sinal { codigo: string; valor: unknown; limiar: unknown; forte: boolean }
 export interface Hoje {
@@ -80,9 +80,10 @@ export interface Hoje {
   frescura_pct: number | null; condicao: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
 }
+export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
 export interface TreinoGaleria {
   id: string; nome: string; subtitulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number;
-  dificuldade: number; descricao: string; passos: { segundos: number; pct_min: number; pct_max: number }[];
+  dificuldade: number; descricao: string; guia: Guia; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
 export interface Plano { inicio: string; fim: string; semanas: Semana[] }

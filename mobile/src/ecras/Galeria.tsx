@@ -5,6 +5,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { api, Hoje as HojeJ, TreinoGaleria } from '../api';
 import { Blocos, Botao, Cartao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
 import { AvisoErro, estiloCampo } from '../componentes/formulario';
+import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, coresZonas, letra, sombra } from '../tema';
 
 const TIPOS: [string, string, string][] = [
@@ -106,7 +107,8 @@ export function Galeria({ atleta, escolher, estado, voltar }:
                 </View>
                 {ab ? (
                   <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 10 }}>
-                    {t.descricao ? <T estilo={{ fontSize: 13, lineHeight: 19 }}>{t.descricao}</T> : null}
+                    <GuiaTreino guia={t.guia} />
+                    {escolher ? null : <T estilo={{ fontSize: 11.5, color: cor.tinta2 }}>Alvos em % do FTP: no dia, a app mostra-os em watts para ti.</T>}
                     {escolher ? (bloqueado
                       ? <T estilo={{ fontSize: 12.5, color: cor.perigoTexto }}>Hoje não: a app recomenda um treino leve.</T>
                       : <Botao icone="check" texto={aEscolher ? 'A trocar…' : 'Treinar isto hoje'} aoTocar={() => treinarHoje(t)} desativado={aEscolher} />)

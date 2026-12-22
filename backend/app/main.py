@@ -41,6 +41,7 @@ from ww.perfil import (Atleta, FTPInvalido, PerfilInvalido, Prova, ambientes, ag
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
 from ww.quality.clean import limpar
 from ww.recuperacao import MedicaoVFC, fc_repouso, vfc
+from ww.guia_treino import guiar
 from ww.treinos import Treino, carregar as carregar_lib, dificuldade_objetiva
 
 VERSAO_CONSENTIMENTO = "1.0"
@@ -316,6 +317,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             "passos": [{"segundos": p.segundos, "pct_min": p.pct_min, "pct_max": p.pct_max, "rampa": p.rampa,
                         "cadencia": p.cadencia, "alvo": descrever(p, ftp=ftp, fc_limiar=fcl, potencia=pot, cfg=cfg)}
                        for p in t.passos],
+            "guia": guiar(t, ftp=ftp, fc_limiar=fcl, potencia=pot, cfg=cfg),
         }
 
     def tp_json(tp: TreinoPlaneado | None, atleta: Atleta) -> dict[str, Any] | None:
@@ -582,6 +584,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "prioridade": None, "escolhido": True, "opcoes": [treino_json(t, atleta)]}
 
     dificuldades = {k: dificuldade_objetiva(t.passos, t.tipo) for k, t in lib.items()}
+    guias = {k: guiar(t, ftp=None, fc_limiar=None, potencia=True, cfg=cfg) for k, t in lib.items()}   # galeria: em % do FTP
 
     @app.get("/treinos")
     def galeria(tipo: str | None = None, ambiente: str | None = Query(None, pattern="^(indoor|outdoor)$"),
@@ -593,7 +596,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 continue
             out.append({"id": t.id, "nome": t.nome, "subtitulo": t.subtitulo, "tipo": t.tipo, "ambiente": t.ambiente,
                         "minutos": round(t.minutos), "carga": round(t.carga), "dificuldade": dificuldades[t.id],
-                        "descricao": t.descricao,
+                        "descricao": t.descricao, "guia": guias[t.id],
                         "passos": [{"segundos": p.segundos, "pct_min": p.pct_min, "pct_max": p.pct_max} for p in t.passos]})
         return out
 

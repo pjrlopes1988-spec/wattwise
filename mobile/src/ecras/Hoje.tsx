@@ -5,6 +5,7 @@ import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
 import { api, ComCache, Hoje as HojeJ, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, T } from '../componentes/base';
+import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, letra, sombra } from '../tema';
 
 const ESTADOS = {
@@ -160,6 +161,10 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       {sel && h.treino?.papel !== 'prova' ? (
         <Botao icone="descarregar" texto={sel.ambiente === 'indoor' ? 'Enviar para o rolo (ZWO)' : 'Descarregar o treino (ZWO)'}
           aoTocar={() => api.descarregarTreino(atleta, h.data, 'zwo', sel.ambiente).catch((e) => setErro((e as Error).message))} />
+      ) : null}
+
+      {sel?.guia && h.estado !== 'bloqueado' ? (
+        <Cartao><EtiquetaSecao>O TREINO DE HOJE</EtiquetaSecao><GuiaTreino guia={sel.guia} /></Cartao>
       ) : null}
 
       {h.frescura_pct !== null ? (

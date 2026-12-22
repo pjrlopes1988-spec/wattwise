@@ -514,3 +514,14 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Se o estado piorar depois da troca (por exemplo, com o questionário respondido mais tarde), a troca é anulada e o atleta vê um aviso.
 - **Exportar o ZWO** envia o treino que o Hoje mostra: o que o atleta escolheu ou o que o motor decidiu (já adaptado).
 - O plano dos dias seguintes ajusta-se pela carga real que o atleta fizer, através da reorganização da semana que já existia. A troca não altera o plano guardado.
+
+## D-082 — Guia de cada treino: o que é e no que ajuda (22/12/2026)
+- **Pedido:** "quero que descrevas o treino e digas no que o vai ajudar".
+- `ww.guia_treino.guiar()` gera o guia com regras fixas, sem LLM, a partir do tipo e dos passos. O guia tem:
+  - **objetivo:** uma frase;
+  - **no que te vai ajudar:** por tipo, mais extras detetados na estrutura (cadência baixa ou alta, sprints, sobe e desce à volta do limiar, duração ≥ 2h30);
+  - **como se faz:** aquecimento, blocos agrupados ("5 × 4 min a … com … fácil entre cada"; "3 séries de: …") e arrefecimento, com os watts do atleta, FC ou esforço percebido (os mesmos de `ww.alvos`), ou em % do FTP na galeria;
+  - **como te deves sentir:** escala 1–10 e o teste da fala;
+  - **dicas:** ventoinha e ERG no rolo; estrada segura lá fora; 30–60 g de hidratos por hora a partir de 90 min; não começar forte demais nos VO2máx e anaeróbios.
+- Aparece no Hoje (cartão "O treino de hoje"), na Galeria e no Calendário (sem as dicas).
+- Os textos são de fisiologia geral do treino, sem conselho médico. **A rever pelo Paulo**, como treinador.

@@ -68,3 +68,14 @@ def test_exportar_envia_o_treino_trocado(cliente, atleta):
     cliente.post(f"/atletas/{atleta}/hoje/trocar", json={"treino_id": novo["id"]})
     r = cliente.get(f"/atletas/{atleta}/treinos/{date.today().isoformat()}/exportar", params={"formato": "zwo", "ambiente": "indoor"})
     assert r.status_code == 200 and novo["nome"] in r.text
+
+
+def test_guia_do_treino(cliente, atleta):
+    g = cliente.get("/treinos").json()[0]["guia"]
+    assert g["objetivo"] and g["ajuda"] and g["como"] and g["sensacao"]
+    tid = cliente.get("/treinos", params={"tipo": "limiar", "ambiente": "indoor"}).json()[0]["id"]
+    d = cliente.get(f"/atletas/{atleta}/treinos/{tid}").json()
+    assert any(" W" in l for l in d["guia"]["como"])           # com o FTP do atleta: em watts
+    h = cliente.get(f"/atletas/{atleta}/hoje").json()
+    if h["treino"]:
+        assert "guia" in h["treino"]["opcoes"][0]
