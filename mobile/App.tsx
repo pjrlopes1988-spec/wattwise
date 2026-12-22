@@ -22,7 +22,7 @@ import { cor, letra } from './src/tema';
 
 type Separador = 'atletas' | 'hoje' | 'semana' | 'progresso' | 'perfil';
 const SEPARADORES: [Separador, string, 'grupo' | 'relogio' | 'calendario' | 'grafico' | 'pessoa'][] = [
-  ['atletas', 'Atletas', 'grupo'], ['hoje', 'Hoje', 'relogio'], ['semana', 'Semana', 'calendario'],
+  ['atletas', 'Atletas', 'grupo'], ['hoje', 'Hoje', 'relogio'], ['semana', 'Calendário', 'calendario'],
   ['progresso', 'Progresso', 'grafico'], ['perfil', 'Perfil', 'pessoa'],
 ];
 
