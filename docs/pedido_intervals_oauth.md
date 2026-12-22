@@ -12,8 +12,8 @@ Fonte: instruções oficiais do Intervals.icu, forum.intervals.icu/t/2759 (OAuth
      calendário do Intervals.icu do atleta, para seguirem para o rolo ou o ciclocomputador. Só escreve treinos planeados
      criados pela própria app; ao desligar, retira os treinos futuros que criou.
    - **Site:** https://wattwise-exb4.onrender.com (ou o domínio próprio, quando houver)
-   - **Âmbitos (scopes):** `ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE` (o CALENDAR:WRITE é para pôr os treinos no calendário do atleta, D-083)
-   - **Redirect URI:** `https://wattwise-exb4.onrender.com/intervals/oauth/retorno`
+   - **Âmbitos (scopes), se o formulário perguntar:** `ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE`. Segundo as instruções oficiais, os âmbitos são pedidos pela app no momento de ligar (já está programado), e o atleta confirma-os no ecrã do Intervals (o CALENDAR:WRITE é para pôr os treinos no calendário do atleta, D-083)
+   - **Redirect URI:** `https://wattwise-exb4.onrender.com/intervals/oauth/retorno`. Se não estiver no formulário, regista-se depois em Settings → Apps → Manage App (ver passo 4)
    - **Política de privacidade:** quando estiver publicada (rascunho em docs/legal/privacidade.md, por rever).
 3. A app fica "Pending" até ser aprovada; recebes um aviso por email e na app do Intervals.
 4. Em **Settings → Apps → Manage App** copia o **client_id** e o **client secret**. Confirma que o Redirect URI está lá registado.
