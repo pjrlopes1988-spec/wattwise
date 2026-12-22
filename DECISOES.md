@@ -487,5 +487,11 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Primeiro perfil:** feito pelo próprio atleta (nome, nascimento, sexo, peso, nível, disciplina, tempo por dia, equipamento, FTP/FC máx. opcionais) com o seu próprio consentimento de dados de saúde; menores de 14 anos: autorização do responsável legal (regras de D-045, sem mudança).
 - **RGPD:** apagar a conta (DELETE /eu) apaga conta, sessões e todos os dados do atleta. Ao sair, a app apaga do telemóvel as cópias guardadas.
 - **Inscrição fechada por defeito:** com `WATTWISE_CODIGO_CONVITE` pede o código; só abre a todos com `WATTWISE_INSCRICAO_ABERTA=1`, depois da política de privacidade e dos termos revistos pelo jurista.
-- **Por fazer:** ligação de cada atleta ao Intervals por OAuth (a API oficial tem "AccessToken: bearer token for an athlete from OAuth flow"; a app tem de ser registada no Intervals pelo Paulo); recuperação de palavra-passe por email (precisa de serviço de envio de emails); limite de tentativas de entrada.
+- **Por fazer:** ligação de cada atleta ao Intervals por OAuth (a API oficial tem "AccessToken: bearer token for an athlete from OAuth flow"; a app tem de ser registada no Intervals pelo Paulo). Recuperação de palavra-passe e limite de tentativas: D-079.
+- **Estado:** Provisória.
+
+### D-079 — Recuperar a palavra-passe, limite de tentativas e rascunho legal
+- **Recuperar a palavra-passe:** "Esqueci-me da palavra-passe" envia por email uma ligação (`/?recuperar=…`) de uso único, válida 60 minutos (config `contas.recuperacao_min`), guardada só como resumo. A resposta é sempre a mesma, exista ou não a conta. Ao escolher a nova, todas as sessões abertas terminam. Envio por SMTP com STARTTLS (biblioteca padrão), para não depender de um fornecedor; dados SMTP nas variáveis do Render. Sem SMTP configurado responde 503. O envio real por SMTP não foi testado nesta sessão (sem servidor de email); o percurso completo foi testado com um envio simulado.
+- **Limite de tentativas:** 5 palavras-passe erradas seguidas para o mesmo email bloqueiam a entrada nesse email 15 minutos (config). Contagem em memória (um só servidor); quem souber o email de alguém pode bloqueá-lo 15 minutos, aceite nesta fase.
+- **Rascunho legal:** `docs/legal/privacidade.md` e `docs/legal/termos.md`, escritos a partir do que a app faz hoje, com campos por preencher e pontos marcados para o jurista (idades, garantias da Render como empresa dos EUA, cópias de segurança, contas inativas). Não publicar antes de revistos.
 - **Estado:** Provisória.

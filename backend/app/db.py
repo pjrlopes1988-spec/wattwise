@@ -41,6 +41,14 @@ class SessaoDB(Base):
     expira: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class RecuperacaoDB(Base):
+    """Pedido de nova palavra-passe por email: código de uso único, guardado só como resumo."""
+    __tablename__ = "recuperacoes"
+    codigo_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id", ondelete="CASCADE"), index=True)
+    expira: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class ConsentimentoDB(Base):
     """Consentimento explícito e separado para dados de saúde (spec 9)."""
     __tablename__ = "consentimentos"

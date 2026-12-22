@@ -19,9 +19,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from app.contas import confirmar_senha, email_valido, normalizar_email, novo_token, resumir_senha, resumir_token
+from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
+                        resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
-                    SessaoDB, criar_sessoes)
+                    RecuperacaoDB, SessaoDB, criar_sessoes)
 from app.intervals import (ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo, medicoes_do_dia,
                            perfil_para_wattwise)
 from app.serial import atleta_de_json, atleta_para_json
@@ -49,7 +50,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               origens: tuple[str, ...] = ("http://localhost:8081", "http://127.0.0.1:8081"),
               intervals: FonteIntervals | None = None, sinc_auto: bool | None = None,
               relogio: Any = None, admins: tuple[str, ...] | None = None,
-              codigo_convite: str | None = None, inscricao_aberta: bool | None = None) -> FastAPI:
+              codigo_convite: str | None = None, inscricao_aberta: bool | None = None,
+              enviar_email: Any = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
@@ -171,11 +173,21 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         return r
 
+    falhas: dict[str, list[datetime]] = {}   # email → tentativas erradas recentes (em memória; basta um servidor)
+
     @app.post("/sessoes")
     def entrar(body: Entrada, s: Session = Depends(bd)) -> dict[str, str]:
-        conta = s.scalar(select(ContaDB).where(ContaDB.email == normalizar_email(body.email)))
+        email = normalizar_email(body.email)
+        agora_ = datetime.now(timezone.utc)
+        janela = timedelta(minutes=cfg.contas.bloqueio_min)
+        recentes = [t for t in falhas.get(email, []) if agora_ - t < janela]
+        if len(recentes) >= cfg.contas.tentativas_max:
+            raise HTTPException(429, f"demasiadas tentativas: espera {cfg.contas.bloqueio_min} minutos e tenta outra vez")
+        conta = s.scalar(select(ContaDB).where(ContaDB.email == email))
         if conta is None or not confirmar_senha(body.senha, conta.senha_hash):
+            falhas[email] = recentes + [agora_]
             raise HTTPException(401, "email ou palavra-passe errados")
+        falhas.pop(email, None)
         r = abrir_sessao(s, conta)
         s.commit()
         return r
@@ -185,6 +197,55 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
              s: Session = Depends(bd)) -> None:
         s.execute(delete(SessaoDB).where(SessaoDB.token_hash == resumir_token((authorization or "")[7:].strip())))
         s.commit()
+
+    enviar = enviar_email if enviar_email is not None else enviador_smtp()
+    url_site = os.environ.get("WATTWISE_URL_SITE", "").rstrip("/")
+
+    class PedidoRecuperacao(BaseModel):
+        email: str = Field(max_length=254)
+
+    class NovaSenha(BaseModel):
+        codigo: str = Field(max_length=100)
+        senha: str = Field(max_length=200)
+
+    @app.post("/senha/recuperar", status_code=202)
+    def recuperar_senha(body: PedidoRecuperacao, s: Session = Depends(bd)) -> dict[str, str]:
+        """Envia uma ligação para escolher nova palavra-passe. A resposta é sempre igual: não revela se o email existe."""
+        if enviar is None:
+            raise HTTPException(503, "a recuperação por email ainda não está ativa: contacta o suporte")
+        resposta = {"mensagem": "se houver uma conta com este email, enviámos uma ligação para escolheres nova palavra-passe"}
+        conta = s.scalar(select(ContaDB).where(ContaDB.email == normalizar_email(body.email)))
+        if conta is None:
+            return resposta
+        codigo, resumo = novo_token()
+        s.add(RecuperacaoDB(codigo_hash=resumo, conta_id=conta.id,
+                            expira=datetime.now(timezone.utc) + timedelta(minutes=cfg.contas.recuperacao_min)))
+        s.commit()
+        try:
+            enviar(conta.email, "Wattwise: nova palavra-passe",
+                   f"Olá,\n\nPediste para mudar a palavra-passe da Wattwise. Abre esta ligação para escolheres uma nova "
+                   f"(vale {cfg.contas.recuperacao_min} minutos e só pode ser usada uma vez):\n\n"
+                   f"{url_site}/?recuperar={codigo}\n\nSe não foste tu, ignora este email: a tua palavra-passe não muda.\n")
+        except Exception:
+            logging.getLogger("wattwise").exception("falha a enviar o email de recuperação")
+        return resposta
+
+    @app.post("/senha/nova")
+    def nova_senha(body: NovaSenha, s: Session = Depends(bd)) -> dict[str, str]:
+        rec = s.get(RecuperacaoDB, resumir_token(body.codigo.strip()))
+        if rec is None or utc(rec.expira) < datetime.now(timezone.utc):
+            raise HTTPException(400, "esta ligação já não é válida: pede outra")
+        if len(body.senha) < cfg.contas.senha_min_caracteres:
+            raise HTTPException(422, f"a palavra-passe precisa de pelo menos {cfg.contas.senha_min_caracteres} caracteres")
+        conta = s.get(ContaDB, rec.conta_id)
+        assert conta is not None
+        conta.senha_hash = resumir_senha(body.senha)
+        s.execute(delete(RecuperacaoDB).where(RecuperacaoDB.conta_id == conta.id))
+        s.execute(delete(SessaoDB).where(SessaoDB.conta_id == conta.id))    # termina as sessões abertas noutros sítios
+        falhas.pop(conta.email, None)
+        r = abrir_sessao(s, conta)
+        s.commit()
+        return r
 
     @app.get("/eu")
     def eu(conta: ContaDB = Depends(conta_atual)) -> dict[str, Any]:
@@ -828,6 +889,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if conta.atleta_id is not None:
             apagar_atleta(s, conta.atleta_id)
         s.execute(delete(SessaoDB).where(SessaoDB.conta_id == conta.id))
+        s.execute(delete(RecuperacaoDB).where(RecuperacaoDB.conta_id == conta.id))
         s.execute(delete(ContaDB).where(ContaDB.id == conta.id))
         s.commit()
 

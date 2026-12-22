@@ -132,3 +132,37 @@ def test_inscricao_fechada_por_defeito():
     assert c.post("/contas", json={"email": "ana@exemplo.pt", "senha": SENHA}).status_code == 403
     c = app_novo(inscricao_aberta=False, codigo_convite="ciclismo2027")
     inscrever(c, "ana@exemplo.pt", codigo_convite="ciclismo2027")
+
+
+def test_bloqueio_depois_de_muitas_tentativas_erradas():
+    c = app_novo()
+    inscrever(c, "ana@exemplo.pt")
+    for _ in range(5):
+        assert c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": "errada-errada-1"}).status_code == 401
+    r = c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": SENHA})
+    assert r.status_code == 429               # nem a certa entra durante o bloqueio
+    assert c.post("/sessoes", json={"email": "rui@exemplo.pt", "senha": SENHA}).status_code == 401   # outros emails não
+
+
+def test_recuperar_palavra_passe_por_email():
+    enviados = []
+    c = app_novo(enviar_email=lambda para, assunto, texto: enviados.append((para, assunto, texto)))
+    antiga = inscrever(c, "ana@exemplo.pt")
+    assert c.post("/senha/recuperar", json={"email": "ninguem@exemplo.pt"}).status_code == 202   # não revela se existe
+    assert enviados == []
+    assert c.post("/senha/recuperar", json={"email": "ANA@exemplo.pt"}).status_code == 202
+    assert len(enviados) == 1 and enviados[0][0] == "ana@exemplo.pt"
+    import re
+    codigo = re.search(r"recuperar=([\w-]+)", enviados[0][2]).group(1)
+    assert c.post("/senha/nova", json={"codigo": codigo, "senha": "curta"}).status_code == 422
+    r = c.post("/senha/nova", json={"codigo": codigo, "senha": "nova-senha-boa-456"})
+    assert r.status_code == 200 and c.get("/eu", headers=cab(r.json()["token"])).status_code == 200
+    assert c.get("/eu", headers=cab(antiga)).status_code == 401          # sessões antigas terminam
+    assert c.post("/senha/nova", json={"codigo": codigo, "senha": "outra-senha-boa-7"}).status_code == 400   # só uma vez
+    assert c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": "nova-senha-boa-456"}).status_code == 200
+
+
+def test_recuperacao_sem_email_configurado():
+    c = app_novo()
+    inscrever(c, "ana@exemplo.pt")
+    assert c.post("/senha/recuperar", json={"email": "ana@exemplo.pt"}).status_code == 503

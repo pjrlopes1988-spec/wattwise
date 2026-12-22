@@ -39,6 +39,9 @@ export default function App() {
   const [nomeAtleta, setNomeAtleta] = useState<string | null>(null);
   const [sobreposto, setSobreposto] = useState<'manha' | 'ftp' | null>(null);
   const [versao, setVersao] = useState(0);   // força recarregar depois de guardar
+  // ligação do email de recuperação: https://…/?recuperar=CÓDIGO (só na versão web)
+  const [codigoRecuperar] = useState(() =>
+    typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('recuperar') : null);
 
   const sairDaConta = () => { setEu(null); setAtleta(null); setNomeAtleta(null); setSep('hoje'); setSobreposto(null); setFase('entrar'); };
   async function entrarNaApp() {
@@ -54,7 +57,7 @@ export default function App() {
   }
   useEffect(() => {
     quandoSessaoTerminar(sairDaConta);
-    carregarSessao().then((ha) => (ha ? entrarNaApp() : setFase('entrar')));
+    carregarSessao().then((ha) => (ha && !codigoRecuperar ? entrarNaApp() : setFase('entrar')));
   }, []);
 
   if (!fontes || fase === 'a_carregar') return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
@@ -70,7 +73,7 @@ export default function App() {
         <SafeAreaView style={{ flex: 1, backgroundColor: cor.fundo }}>
           <StatusBar style="dark" />
           <View style={coluna}>
-            {fase === 'entrar' ? <Entrar aoEntrar={entrarNaApp} />
+            {fase === 'entrar' ? <Entrar aoEntrar={entrarNaApp} codigoRecuperar={codigoRecuperar} />
               : <Inscricao aoCriar={entrarNaApp} sair={() => api.sair().then(sairDaConta)} />}
           </View>
         </SafeAreaView>

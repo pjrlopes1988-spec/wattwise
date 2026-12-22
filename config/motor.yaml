@@ -241,3 +241,6 @@ intervals:
 contas:
   senha_min_caracteres: 10           # palavra-passe com pelo menos 10 caracteres
   sessao_dias: 30                    # depois de entrar, a sessão dura 30 dias sem pedir a palavra-passe
+  tentativas_max: 5                  # 5 palavras-passe erradas seguidas para o mesmo email...
+  bloqueio_min: 15                   # ...bloqueiam a entrada nesse email durante 15 minutos
+  recuperacao_min: 60                # a ligação para escolher nova palavra-passe vale 60 minutos e só uma vez

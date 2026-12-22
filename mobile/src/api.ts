@@ -110,6 +110,11 @@ export const api = {
   },
   sair: async () => { await pedir('/sessoes', { method: 'DELETE' }).catch(() => {}); await guardarSessao(null); },
   eu: () => pedir<Eu>('/eu'),
+  recuperarSenha: (email: string) => pedir<{ mensagem: string }>('/senha/recuperar', { method: 'POST', body: JSON.stringify({ email }) }),
+  novaSenha: async (codigo: string, senha: string) => {
+    const r = await pedir<{ token: string }>('/senha/nova', { method: 'POST', body: JSON.stringify({ codigo, senha }) });
+    await guardarSessao(r.token);
+  },
   apagarConta: async () => { await pedir('/eu', { method: 'DELETE' }); await guardarSessao(null); },
   atleta: (id: number) => pedir<AtletaJ>(`/atletas/${id}`),
   hoje: (id: number, data?: string) => pedir<Hoje>(`/atletas/${id}/hoje${data ? `?data=${data}` : ''}`),

@@ -17,6 +17,17 @@ services:
         sync: false
       - key: WATTWISE_ADMINS           # emails com acesso à área do treinador, separados por vírgulas
         sync: false
+      - key: WATTWISE_URL_SITE         # endereço usado nas ligações dos emails
+        value: https://wattwise-exb4.onrender.com
+      # Envio de emails (recuperar palavra-passe), D-079: dados SMTP do fornecedor de email, postos no painel do Render
+      - key: WATTWISE_SMTP_HOST
+        sync: false
+      - key: WATTWISE_SMTP_UTILIZADOR
+        sync: false
+      - key: WATTWISE_SMTP_SENHA
+        sync: false
+      - key: WATTWISE_EMAIL_DE         # remetente, ex.: Wattwise <nao-responder@o-teu-dominio>
+        sync: false
       - key: WATTWISE_INTERVALS_KEY   # chave de API do treinador no Intervals.icu: colada no painel do Render
         sync: false
 

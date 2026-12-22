@@ -44,3 +44,27 @@ def normalizar_email(email: str) -> str:
 
 def email_valido(email: str) -> bool:
     return len(email) <= 254 and bool(EMAIL.match(email))
+
+
+def enviador_smtp():  # type: ignore[no-untyped-def]
+    """Envio por SMTP com STARTTLS, configurado por variáveis de ambiente. Sem configuração devolve None."""
+    import os
+    host, de = os.environ.get("WATTWISE_SMTP_HOST"), os.environ.get("WATTWISE_EMAIL_DE")
+    if not host or not de:
+        return None
+    porta = int(os.environ.get("WATTWISE_SMTP_PORTA", "587"))
+    utilizador, senha = os.environ.get("WATTWISE_SMTP_UTILIZADOR"), os.environ.get("WATTWISE_SMTP_SENHA")
+
+    def enviar(para: str, assunto: str, texto: str) -> None:
+        import smtplib
+        import ssl
+        from email.message import EmailMessage
+        m = EmailMessage()
+        m["From"], m["To"], m["Subject"] = de, para, assunto
+        m.set_content(texto)
+        with smtplib.SMTP(host, porta, timeout=20) as srv:
+            srv.starttls(context=ssl.create_default_context())
+            if utilizador and senha:
+                srv.login(utilizador, senha)
+            srv.send_message(m)
+    return enviar

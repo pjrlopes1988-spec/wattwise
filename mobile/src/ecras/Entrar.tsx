@@ -7,8 +7,9 @@ import { Botao, Cartao, Heroi, T } from '../componentes/base';
 import { AvisoErro, Campo } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
-export function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
-  const [modo, setModo] = useState<'criar' | 'entrar'>('criar');
+export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; codigoRecuperar?: string | null }) {
+  const [modo, setModo] = useState<'criar' | 'entrar' | 'recuperar' | 'nova'>(codigoRecuperar ? 'nova' : 'criar');
+  const [info, setInfo] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [codigo, setCodigo] = useState('');
@@ -19,7 +20,11 @@ export function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
   async function enviar() {
     setErro(null); setAEnviar(true);
     try {
-      if (modo === 'criar') await api.inscrever(email, senha, codigo);
+      if (modo === 'recuperar') { setInfo((await api.recuperarSenha(email)).mensagem); return; }
+      if (modo === 'nova') {
+        await api.novaSenha(codigoRecuperar ?? '', senha);
+        if (typeof window !== 'undefined' && window.history) window.history.replaceState(null, '', '/');
+      } else if (modo === 'criar') await api.inscrever(email, senha, codigo);
       else await api.entrar(email, senha);
       aoEntrar();
     } catch (e) {
@@ -29,6 +34,29 @@ export function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
   }
 
   const criar = modo === 'criar';
+  const voltar = () => { setModo('entrar'); setErro(null); setInfo(null); };
+  if (modo === 'recuperar' || modo === 'nova') {
+    const nova = modo === 'nova';
+    return (
+      <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 28, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <Cartao estilo={{ gap: 14, padding: 18 }}>
+          <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>{nova ? 'Escolhe uma nova palavra-passe' : 'Esqueceste-te da palavra-passe?'}</T>
+          <T estilo={{ color: cor.tinta2, lineHeight: 20 }}>
+            {nova ? 'Depois de guardares, entras logo e as sessões abertas noutros aparelhos terminam.'
+              : 'Escreve o email da tua conta. Enviamos-te uma ligação para escolheres uma nova.'}
+          </T>
+          {nova ? <Campo rotulo="Nova palavra-passe" value={senha} onChangeText={setSenha} secureTextEntry autoComplete="new-password"
+            ajuda="Pelo menos 10 caracteres." onSubmitEditing={enviar} />
+            : <Campo rotulo="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="nome@exemplo.pt" />}
+          {info ? <T estilo={{ backgroundColor: cor.avisoFundo, color: cor.avisoTexto, padding: 10, borderRadius: 12, fontSize: 13 }}>{info}</T> : null}
+          <AvisoErro texto={erro} />
+          {!info ? <Botao texto={aEnviar ? 'Um momento…' : nova ? 'Guardar e entrar' : 'Enviar ligação'} aoTocar={enviar}
+            desativado={aEnviar || (nova ? !senha : !email)} /> : null}
+          <Botao secundario texto="Voltar à entrada" aoTocar={voltar} />
+        </Cartao>
+      </ScrollView>
+    );
+  }
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 28, gap: 16 }} keyboardShouldPersistTaps="handled">
       <Heroi estilo={{ gap: 8 }}>
@@ -54,6 +82,11 @@ export function Entrar({ aoEntrar }: { aoEntrar: () => void }) {
           ajuda="Nesta fase de testes, a inscrição pede um código de convite." /> : null}
         <AvisoErro texto={erro} />
         <Botao texto={aEnviar ? 'Um momento…' : criar ? 'Criar conta' : 'Entrar'} aoTocar={enviar} desativado={aEnviar || !email || !senha} />
+        {!criar ? (
+          <Pressable accessibilityRole="button" onPress={() => { setModo('recuperar'); setErro(null); }} style={{ minHeight: 40, alignItems: 'center', justifyContent: 'center' }}>
+            <T estilo={{ color: cor.tinta2, fontFamily: letra.semi, textDecorationLine: 'underline' }}>Esqueci-me da palavra-passe</T>
+          </Pressable>
+        ) : null}
       </Cartao>
       <T estilo={{ fontSize: 12, color: cor.tinta2, textAlign: 'center', lineHeight: 18 }}>
         Os teus dados ficam em servidores na União Europeia e só tu os vês. Podes apagar a conta e todos os dados quando quiseres.
