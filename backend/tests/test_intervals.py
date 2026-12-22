@@ -46,6 +46,19 @@ class IntervalsFalso:
         self.pedidos.append(("ficheiro", atividade_id))
         return self.ficheiros[atividade_id]
 
+    def forma(self, atleta_id, dia):
+        self.pedidos.append(("forma", atleta_id, dia))
+        return {"ctl": 60.0, "atl": 70.0}
+
+    def perfil(self, atleta_id):
+        base = {"id": atleta_id, "name": "Rita Sousa", "sex": "F", "icu_date_of_birth": "1992-04-10",
+                "icu_weight": 58.5, "icu_resting_hr": 47, "email": "nao-copiar@exemplo.pt", "city": "Braga",
+                "sportSettings": [{"types": ["Run"], "ftp": None, "lthr": 175, "max_hr": 195},
+                                  {"types": ["Ride", "VirtualRide"], "ftp": 215, "lthr": 165, "max_hr": 188}]}
+        if atleta_id == "i600":      # perfil incompleto no Intervals
+            base = {"id": "i600", "name": "Sem Dados", "sportSettings": []}
+        return base
+
 
 @pytest.fixture
 def falso():
@@ -138,3 +151,77 @@ def test_sincronizacao_automatica_usa_a_mesma_rotina(falso):
     c.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
     assert app.state.sincronizar_agora() == {str(aid): {"importadas": 2, "erro": None}}
     assert app.state.sincronizar_agora() == {str(aid): {"importadas": 0, "erro": None}}
+
+
+# ------------------------------------------------------------ área do treinador
+
+def test_adicionar_atleta_do_intervals_preenche_o_perfil(cli, falso):
+    corpo = {"consentimento_confirmado": True, "nivel": "intermedio", "disciplina": "estrada"}
+    r = cli.post("/intervals/atletas/i500/adicionar", json=corpo)
+    assert r.status_code == 201, r.text
+    j = r.json()
+    assert j["sincronizacao"]["importadas"] == 2
+    p = cli.get(f"/atletas/{j['id']}").json()
+    assert p["intervals"]["atleta_intervals"] == "i500"
+    perf = p["perfil"]
+    assert (perf["nome"], perf["sexo"], perf["data_nascimento"], perf["peso_kg"]) == ("Rita Sousa", "F", "1992-04-10", 58.5)
+    assert (perf["ftp"]["valor"], perf["fc_limiar"]["valor"], perf["fc_max"]["valor"], perf["fc_repouso"]["valor"]) == (215, 165, 188, 47)
+    assert "nao-copiar" not in str(cli.get(f"/atletas/{j['id']}/exportar").json())       # minimização: nada de email/cidade
+    # não se adiciona duas vezes o mesmo atleta
+    assert cli.post("/intervals/atletas/i500/adicionar", json=corpo).status_code == 409
+
+
+def test_adicionar_exige_consentimento(cli):
+    r = cli.post("/intervals/atletas/i500/adicionar", json={"consentimento_confirmado": False, "nivel": "intermedio", "disciplina": "estrada"})
+    assert r.status_code == 400
+
+
+def test_adicionar_diz_o_que_falta(cli):
+    corpo = {"consentimento_confirmado": True, "nivel": "iniciante", "disciplina": "estrada"}
+    r = cli.post("/intervals/atletas/i600/adicionar", json=corpo)
+    assert r.status_code == 422
+    assert set(r.json()["detail"]["faltam"]) == {"data_nascimento", "sexo", "peso_kg"}
+    r = cli.post("/intervals/atletas/i600/adicionar", json={**corpo, "data_nascimento": "2000-01-01", "sexo": "M", "peso_kg": 70})
+    assert r.status_code == 201, r.text
+
+
+def test_painel_do_treinador(cli, falso):
+    corpo = {"consentimento_confirmado": True, "nivel": "intermedio", "disciplina": "estrada"}
+    aid = cli.post("/intervals/atletas/i500/adicionar", json=corpo).json()["id"]
+    demo = cli.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
+    r = cli.get("/treinador/atletas", params={"data": "2026-12-04"})
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["aviso"] is None
+    por = {(x["intervals_id"], x["wattwise_id"]): x for x in j["atletas"]}
+    rita = por[("i500", aid)]
+    assert rita["estado"] in ("verde", "amarelo", "vermelho", "bloqueado")
+    assert rita["ultima_volta"] == "2026-12-03"
+    assert round(rita["carga_7d"]) == 178            # FTP dela 215 W: 1 h a 250 W = 135; 30 min a 200 W = 43
+    assert por[("i74116", None)]["estado"] is None                # está no Intervals, ainda não na Wattwise
+    assert por[(None, demo)]["nome"] == "Atleta de Teste"         # está na Wattwise, sem Intervals
+
+
+def test_painel_funciona_sem_intervals(cli, falso):
+    cli.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True})
+    falso.atletas = lambda: (_ for _ in ()).throw(ErroIntervals("sem ligação ao Intervals.icu"))
+    j = cli.get("/treinador/atletas").json()
+    assert "Intervals" in j["aviso"]
+    assert len(j["atletas"]) == 1
+
+
+def test_primeira_ligacao_comeca_com_a_condicao_do_intervals(falso):
+    """Sem isto a Condição começaria em 0 há 90 dias e ficaria muito abaixo da real (D-075)."""
+    from datetime import date
+    cli = TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date(2026, 12, 5)))
+    aid = cli.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
+    cli.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
+    cli.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 30})
+    pedidos_forma = [p for p in falso.pedidos if p[0] == "forma"]
+    assert pedidos_forma == [("forma", "i500", date(2026, 11, 4))]       # véspera do 1.º dia importado (5/12 − 30 dias)
+    h = cli.get(f"/atletas/{aid}/hoje", params={"data": "2026-12-04"}).json()
+    # partindo de 60 a 4/11, com só 2 voltas em 30 dias desce para ~33; a partir de 0 daria ~3
+    assert 30 < h["condicao"] < 36
+    # segunda sincronização não volta a pedir a forma inicial
+    cli.post(f"/atletas/{aid}/intervals/sincronizar")
+    assert len([p for p in falso.pedidos if p[0] == "forma"]) == 1

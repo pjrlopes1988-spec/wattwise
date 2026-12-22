@@ -453,3 +453,11 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Desligar:** apaga a ligação; as voltas já importadas ficam (são dados do atleta na Wattwise e apagam-se com o pedido RGPD).
 - **Validação com as voltas reais do Paulo (30 dias, 19 voltas):** potência normalizada e carga iguais às do Intervals, diferenças de 0 a 2 pontos.
 - **Estado:** Provisória.
+
+### D-075 — Área do treinador: os atletas que o Paulo treina
+- **Na app, separador "Atletas"**: todos os atletas, com o estado de hoje (pronto / atenção / recuperar / não treinar), o treino do dia, Condição, Frescura, carga dos últimos 7 dias e há quanto tempo foi a última volta. Tocar num atleta abre o dia, a semana e o progresso dele.
+- **Atletas do Intervals ainda não adicionados** aparecem numa lista à parte com o botão "Adicionar". Do perfil do Intervals copiam-se **só** nome, sexo, data de nascimento, peso, FTP, FC limiar, FC máxima e FC de repouso (minimização, RGPD) — nunca email, cidade ou contas ligadas. O treinador escolhe o nível e a disciplina; se faltar algum dado obrigatório, a app pede-o.
+- **Consentimento**: o treinador confirma que o atleta lhe deu consentimento para tratar dados de saúde; fica registado como `dados_saude_confirmado_pelo_treinador`. Provisório: quando o atleta tiver conta própria na app, passa a dar ele o consentimento (Fase 6) — confirmar com o parecer jurídico (D-016).
+- **Forma de partida**: na primeira ligação lê-se do Intervals a Condição e a Fadiga da véspera do primeiro dia importado; daí em diante tudo é calculado pelo motor da Wattwise. Sem isto a Condição começava em zero 90 dias atrás e ficava baixa demais (no Paulo: 48 em vez de 58). Validado: no fim de 21/12, Wattwise 58,4 / Frescura +6,7 %; Intervals 58,4 / +7 %.
+- O atleta de demonstração automático deixou de ser criado: o atleta escolhe-se na lista.
+- **Estado:** Provisória.

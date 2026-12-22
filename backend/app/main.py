@@ -19,7 +19,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, DecisaoDB, LigacaoIntervalsDB, criar_sessoes
-from app.intervals import ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo
+from app.intervals import ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo, perfil_para_wattwise
 from app.serial import atleta_de_json, atleta_para_json
 from ww.alvos import descrever
 from ww.analise import Fisiologia, analisar
@@ -43,7 +43,8 @@ VERSAO_CONSENTIMENTO = "1.0"
 
 def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               origens: tuple[str, ...] = ("http://localhost:8081", "http://127.0.0.1:8081"),
-              intervals: FonteIntervals | None = None, sinc_auto: bool | None = None) -> FastAPI:
+              intervals: FonteIntervals | None = None, sinc_auto: bool | None = None,
+              relogio: Any = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
@@ -90,7 +91,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return r
 
     def hoje_utc() -> date:
-        return datetime.now(timezone.utc).date()
+        return relogio() if relogio else datetime.now(timezone.utc).date()
 
     # ------------------------------------------------------------ cargas, forma e eFTP a partir das atividades
 
@@ -105,11 +106,17 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         cargas: dict[date, float] = {}
         for a in atividades(s, aid):
             cargas[a.data] = cargas.get(a.data, 0.0) + (a.carga or 0.0)
-        if not cargas:
+        lig = s.get(LigacaoIntervalsDB, aid)
+        partida = lig and lig.forma_dia and lig.forma_dia < ate and (not cargas or lig.forma_dia < min(cargas))
+        if not cargas and not partida:
             return 0.0, 0.0, {}
         ctl = atl = 0.0
         por_dia: dict[date, float] = {}
-        d = min(cargas)
+        d = min(cargas) if cargas else ate
+        if partida:   # D-075: começa na forma do Intervals da véspera do 1.º dia importado
+            ctl, atl = lig.forma_condicao or 0.0, lig.forma_fadiga or 0.0
+            por_dia[lig.forma_dia] = ctl
+            d = lig.forma_dia + timedelta(days=1)
         while d < ate:
             x = cargas.get(d, 0.0)
             ctl += (x - ctl) * f_c
@@ -465,7 +472,16 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if dias is None:   # primeira vez: histórico para a Condição começar certa; depois, uma margem de 3 dias
             dias = cfg.intervals.dias_historico if lig.ultima_sincronizacao is None else \
                 max(3, (h - lig.ultima_sincronizacao.date()).days + 3)
-        lista = fonte.atividades(lig.atleta_intervals, h - timedelta(days=dias), h)
+        inicio = h - timedelta(days=dias)
+        if lig.ultima_sincronizacao is None and lig.forma_dia is None:
+            try:
+                w = fonte.forma(lig.atleta_intervals, inicio - timedelta(days=1))
+                if w.get("ctl") is not None:
+                    lig.forma_dia = inicio - timedelta(days=1)
+                    lig.forma_condicao, lig.forma_fadiga = float(w["ctl"]), float(w.get("atl") or 0.0)
+            except ErroIntervals:
+                pass      # sem forma de partida: começa em zero, como antes
+        lista = fonte.atividades(lig.atleta_intervals, inicio, h)
         ja = set(s.scalars(select(AtividadeDB.id_externo).where(AtividadeDB.atleta_id == reg.id,
                                                                  AtividadeDB.id_externo.is_not(None))))
         importadas, ignoradas, erros = [], [], []
@@ -512,6 +528,87 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 s.rollback()
                 out[str(lig.atleta_id)] = {"importadas": 0, "erro": str(e)}
         return out
+
+    # ------------------------------------------------------------ área do treinador
+
+    class AdicionarDoIntervals(BaseModel):
+        consentimento_confirmado: bool = Field(description="O treinador confirma que o atleta deu o consentimento (RGPD)")
+        nivel: str
+        disciplina: str
+        disponibilidade: list[int] = [60, 90, 0, 90, 60, 180, 240]
+        dia_longo: int = 6
+        equipamento: dict[str, bool] = {"potenciometro": True, "rolo_inteligente": False, "cinta_fc": True}
+        objetivo: dict[str, Any] = {"tipo": "ftp"}
+        data_nascimento: date | None = None
+        sexo: str | None = None
+        peso_kg: float | None = None
+
+    @app.post("/intervals/atletas/{iid}/adicionar", status_code=201)
+    def adicionar_do_intervals(iid: str, body: AdicionarDoIntervals, s: Session = Depends(bd)) -> dict[str, Any]:
+        """Cria o atleta na Wattwise com o perfil do Intervals.icu, liga-o e importa o histórico."""
+        if not body.consentimento_confirmado:
+            raise HTTPException(400, "é preciso confirmar o consentimento do atleta para tratar dados de saúde")
+        if s.scalars(select(LigacaoIntervalsDB).where(LigacaoIntervalsDB.atleta_intervals == iid)).first():
+            raise HTTPException(409, "este atleta do Intervals já está na Wattwise")
+        try:
+            base = perfil_para_wattwise(cliente_intervals().perfil(iid))
+        except ErroIntervals as e:
+            raise HTTPException(502, str(e))
+        extra = {k: v for k, v in {"data_nascimento": body.data_nascimento and body.data_nascimento.isoformat(),
+                                   "sexo": body.sexo, "peso_kg": body.peso_kg}.items() if v is not None}
+        perfil = {**base, **extra, "nivel": body.nivel, "disciplina": body.disciplina,
+                  "disponibilidade": body.disponibilidade, "dia_longo": body.dia_longo,
+                  "equipamento": body.equipamento, "objetivo": body.objetivo}
+        perfil.setdefault("nome", iid)
+        faltam = [k for k in ("data_nascimento", "sexo", "peso_kg") if not perfil.get(k)]
+        if faltam:
+            raise HTTPException(422, {"mensagem": "faltam dados que o Intervals não tem", "faltam": faltam})
+        try:
+            atleta = atleta_de_json(perfil)
+            validar(atleta, hoje_utc(), cfg)
+        except (PerfilInvalido, KeyError, ValueError, TypeError) as e:
+            raise HTTPException(422, str(e))
+        reg = AtletaDB(perfil=atleta_para_json(atleta))
+        s.add(reg)
+        s.flush()
+        s.add(ConsentimentoDB(atleta_id=reg.id, tipo="dados_saude_confirmado_pelo_treinador", versao_texto=VERSAO_CONSENTIMENTO))
+        s.add(LigacaoIntervalsDB(atleta_id=reg.id, atleta_intervals=iid, ligado_em=datetime.now(timezone.utc)))
+        replanear(reg, s)
+        s.commit()
+        try:
+            sinc: dict[str, Any] = sincronizar(s, reg, None)
+        except ErroIntervals as e:
+            s.rollback()
+            sinc = {"importadas": 0, "erro": str(e)}
+        return {"id": reg.id, "sincronizacao": {"importadas": sinc["importadas"], "erro": sinc.get("erro")}}
+
+    @app.get("/treinador/atletas")
+    def painel_treinador(data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
+        """Todos os atletas: os da Wattwise (com o estado do dia) e os do Intervals ainda por adicionar."""
+        d = data or hoje_utc()
+        aviso = None
+        try:
+            do_intervals = {str(a.get("id")): a.get("name") for a in cliente_intervals().atletas()}
+        except ErroIntervals as e:
+            do_intervals, aviso = {}, f"Intervals.icu indisponível: {e}"
+        ligacoes = {lig.atleta_id: lig.atleta_intervals for lig in s.scalars(select(LigacaoIntervalsDB))}
+        linhas = []
+        for reg in s.scalars(select(AtletaDB).order_by(AtletaDB.id)):
+            dia = decidir_dia(s, reg.id, d)
+            atvs = [a for a in atividades(s, reg.id) if a.data <= d]
+            semana = [a for a in atvs if a.data > d - timedelta(days=7)]
+            treino = (dia.get("treino") or {}).get("opcoes") or []
+            linhas.append({"wattwise_id": reg.id, "intervals_id": ligacoes.get(reg.id), "nome": reg.perfil.get("nome"),
+                           "estado": dia["estado"], "explicacao": dia["explicacao"], "condicao": dia["condicao"],
+                           "frescura_pct": dia["frescura_pct"], "treino_hoje": treino[0]["nome"] if treino else None,
+                           "ultima_volta": atvs[-1].data.isoformat() if atvs else None,
+                           "carga_7d": round(sum(a.carga or 0 for a in semana), 1)})
+        ja = set(ligacoes.values())
+        for iid, nome in do_intervals.items():
+            if iid not in ja:
+                linhas.append({"wattwise_id": None, "intervals_id": iid, "nome": nome, "estado": None, "explicacao": None,
+                               "condicao": None, "frescura_pct": None, "treino_hoje": None, "ultima_volta": None, "carga_7d": None})
+        return {"data": d.isoformat(), "aviso": aviso, "atletas": linhas}
 
     def sincronizar_agora() -> dict[str, Any]:
         with Sessao() as s:

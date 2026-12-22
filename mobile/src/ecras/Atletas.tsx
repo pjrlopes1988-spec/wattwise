@@ -1,0 +1,205 @@
+/** Área do treinador: os atletas que treinas no Intervals.icu e o estado de cada um hoje (D-075). */
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
+
+import { api, ComCache, ErroApi, LinhaPainel, Painel } from '../api';
+import { Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
+import { cor, letra, sombra } from '../tema';
+
+const ESTADO = {
+  verde: { palavra: 'Pronto', fundo: '#22C55E' },
+  amarelo: { palavra: 'Atenção', fundo: cor.aviso },
+  vermelho: { palavra: 'Recuperar', fundo: '#F87171' },
+  bloqueado: { palavra: 'Não treinar', fundo: '#F87171' },
+};
+const NIVEIS = ['iniciante', 'intermedio', 'avancado', 'competicao'];
+const ROT_NIVEL = { iniciante: 'Inic.', intermedio: 'Interm.', avancado: 'Avanç.', competicao: 'Compet.' };
+const DISCIPLINAS = ['estrada', 'gravel', 'btt_xco', 'btt_maratona', 'contrarrelogio'];
+const ROT_DISC = { estrada: 'Estrada', gravel: 'Gravel', btt_xco: 'XCO', btt_maratona: 'Maratona', contrarrelogio: 'CR' };
+
+function haQuanto(iso: string | null, hoje: string): string {
+  if (!iso) return 'sem voltas';
+  const d = Math.round((new Date(hoje + 'T12:00:00').getTime() - new Date(iso + 'T12:00:00').getTime()) / 86400000);
+  return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`;
+}
+
+function Selo({ estado }: { estado: LinhaPainel['estado'] }) {
+  if (!estado) return null;
+  const e = ESTADO[estado];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 12, backgroundColor: e.fundo }}>
+      <T estilo={{ fontFamily: letra.negrito, fontSize: 11.5 }}>{e.palavra}</T>
+    </View>
+  );
+}
+
+function Adicionar({ linha, aoAdicionar }: { linha: LinhaPainel; aoAdicionar: (id: number, n: number) => void }) {
+  const [nivel, setNivel] = useState('intermedio');
+  const [disc, setDisc] = useState('estrada');
+  const [consent, setConsent] = useState(false);
+  const [faltam, setFaltam] = useState<string[]>([]);
+  const [nasc, setNasc] = useState('');
+  const [sexo, setSexo] = useState<string | null>(null);
+  const [peso, setPeso] = useState('');
+  const [aEnviar, setAEnviar] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function enviar() {
+    setErro(null); setAEnviar(true);
+    const corpo: Record<string, unknown> = { consentimento_confirmado: consent, nivel, disciplina: disc };
+    if (nasc) corpo.data_nascimento = nasc;
+    if (sexo) corpo.sexo = sexo;
+    if (peso) corpo.peso_kg = Number(peso.replace(',', '.'));
+    try {
+      const r = await api.adicionarDoIntervals(linha.intervals_id!, corpo);
+      aoAdicionar(r.id, r.sincronizacao.importadas);
+    } catch (e) {
+      const d = e instanceof ErroApi ? (e.detalhe as { faltam?: string[] } | undefined) : undefined;
+      if (d?.faltam) setFaltam(d.faltam);
+      setErro((e as Error).message);
+    } finally { setAEnviar(false); }
+  }
+
+  const campo = { minHeight: 44, borderRadius: 12, backgroundColor: cor.fundo, paddingHorizontal: 12, fontFamily: letra.corpo, fontSize: 15, color: cor.tinta };
+  return (
+    <View style={{ gap: 12, borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 12 }}>
+      <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>
+        Nome, sexo, data de nascimento, peso, FTP e FC vêm do Intervals. Só falta isto:
+      </T>
+      <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Nível</T>
+        <Opcoes rotulo="Nível" valores={NIVEIS} valor={nivel} aoMudar={setNivel} rotulos={ROT_NIVEL} /></View>
+      <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Disciplina principal</T>
+        <Opcoes rotulo="Disciplina" valores={DISCIPLINAS} valor={disc} aoMudar={setDisc} rotulos={ROT_DISC} /></View>
+      {faltam.includes('data_nascimento') ? (
+        <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Data de nascimento</T>
+          <TextInput accessibilityLabel="Data de nascimento" placeholder="AAAA-MM-DD" value={nasc} onChangeText={setNasc} style={campo} /></View>
+      ) : null}
+      {faltam.includes('sexo') ? (
+        <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Sexo</T>
+          <Opcoes rotulo="Sexo" valores={['M', 'F']} valor={sexo} aoMudar={setSexo} rotulos={{ M: 'Masculino', F: 'Feminino' }} /></View>
+      ) : null}
+      {faltam.includes('peso_kg') ? (
+        <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Peso (kg)</T>
+          <TextInput accessibilityLabel="Peso em kg" keyboardType="decimal-pad" placeholder="70" value={peso} onChangeText={setPeso} style={campo} /></View>
+      ) : null}
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent(!consent)}
+        style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', minHeight: 44 }}>
+        <View style={{ width: 24, height: 24, borderRadius: 7, marginTop: 1, alignItems: 'center', justifyContent: 'center',
+          backgroundColor: consent ? cor.tinta : 'transparent', borderWidth: consent ? 0 : 1.5, borderColor: '#9CA3AF' }}>
+          {consent ? <Icone nome="check" cor={cor.lima} tamanho={14} espessura={3.2} /> : null}
+        </View>
+        <T estilo={{ flex: 1, fontSize: 13, lineHeight: 19 }}>
+          O atleta deu-me consentimento para a Wattwise tratar os seus dados de treino e de saúde.
+        </T>
+      </Pressable>
+      {erro ? <T estilo={{ backgroundColor: cor.perigoFundo, color: cor.perigoTexto, padding: 10, borderRadius: 12, fontSize: 13 }}>{erro}</T> : null}
+      <Botao icone="mais" texto={aEnviar ? 'A importar as voltas…' : 'Adicionar e importar voltas'} aoTocar={enviar} desativado={!consent || aEnviar} />
+    </View>
+  );
+}
+
+export function Atletas({ abrir }: { abrir: (id: number, nome: string) => void }) {
+  const [p, setP] = useState<ComCache<Painel> | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const carregar = useCallback(async () => {
+    try { setErro(null); setP(await api.painelComCache()); } catch (e) { setErro((e as Error).message); }
+  }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  if (erro) return <View style={{ padding: 20, gap: 12 }}><T>Não foi possível carregar os atletas.</T><T estilo={{ color: cor.tinta2 }}>{erro}</T><Botao texto="Tentar outra vez" aoTocar={carregar} /></View>;
+  if (!p) return <View style={{ padding: 20, gap: 14 }}><Esqueleto altura={44} /><Esqueleto altura={120} escuro /><Esqueleto altura={90} /><Esqueleto altura={90} /></View>;
+
+  const { atletas, data, aviso } = p.dados;
+  const naWattwise = atletas.filter((a) => a.wattwise_id !== null);
+  const porAdicionar = atletas.filter((a) => a.wattwise_id === null);
+  const conta = (e: string) => naWattwise.filter((a) => a.estado === e).length;
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 14 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
+        <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>Os meus atletas</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Atualizar" onPress={carregar}
+          style={[{ width: 44, height: 44, borderRadius: 22, backgroundColor: cor.superficie, alignItems: 'center', justifyContent: 'center' }, sombra]}>
+          <Icone nome="sinc" tamanho={19} espessura={2.2} />
+        </Pressable>
+      </View>
+
+      {p.offline ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>Sem rede: a mostrar a última lista guardada.</T> : null}
+      {aviso ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>{aviso}</T> : null}
+      {msg ? <T estilo={{ fontSize: 12.5, color: cor.okTexto, backgroundColor: cor.okFundo, padding: 10, borderRadius: 12 }}>{msg}</T> : null}
+
+      <Heroi>
+        <EtiquetaSecao claro>HOJE</EtiquetaSecao>
+        <View style={{ flexDirection: 'row' }}>
+          {([['verde', 'prontos'], ['amarelo', 'atenção'], ['vermelho', 'recuperar']] as const).map(([e, rot]) => (
+            <View key={e} style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ESTADO[e].fundo }} />
+                <T estilo={{ fontFamily: letra.titulo, fontSize: 28, color: '#FFFFFF' }}>{conta(e) + (e === 'vermelho' ? conta('bloqueado') : 0)}</T>
+              </View>
+              <T estilo={{ fontSize: 12.5, color: cor.heroiSuave }}>{rot}</T>
+            </View>
+          ))}
+        </View>
+      </Heroi>
+
+      {naWattwise.length ? <EtiquetaSecao>NA WATTWISE · {naWattwise.length}</EtiquetaSecao> : null}
+      {naWattwise.map((a) => (
+        <Pressable key={`w${a.wattwise_id}`} accessibilityRole="button" accessibilityLabel={`Abrir ${a.nome}`} onPress={() => abrir(a.wattwise_id!, a.nome ?? '')}>
+          <Cartao estilo={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <T estilo={{ flex: 1, fontFamily: letra.negrito, fontSize: 15.5 }} numberOfLines={1}>{a.nome}</T>
+              <Selo estado={a.estado} />
+              <Icone nome="seta" cor="#9CA3AF" tamanho={16} espessura={2.2} />
+            </View>
+            <T estilo={{ fontSize: 13, color: cor.tinta2 }} numberOfLines={1}>
+              {a.treino_hoje ? `Hoje: ${a.treino_hoje}` : 'Hoje: descanso'}{a.intervals_id ? '' : ' · sem Intervals'}
+            </T>
+            <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 8, marginTop: 2 }}>
+              {[['CONDIÇÃO', a.condicao !== null ? String(Math.round(a.condicao)) : '—'],
+                ['FRESCURA', a.frescura_pct !== null ? `${a.frescura_pct > 0 ? '+' : ''}${Math.round(a.frescura_pct)}%` : '—'],
+                ['CARGA 7 DIAS', a.carga_7d !== null ? String(Math.round(a.carga_7d)) : '—'],
+                ['ÚLTIMA VOLTA', haQuanto(a.ultima_volta, data)]].map(([k, v]) => (
+                <View key={k} style={{ flex: 1, gap: 1 }}>
+                  <T estilo={{ fontFamily: letra.negrito, fontSize: 9.5, letterSpacing: 0.6, color: cor.tinta2 }}>{k}</T>
+                  <T estilo={{ fontFamily: letra.tituloBold, fontSize: 14.5 }} numberOfLines={1}>{v}</T>
+                </View>
+              ))}
+            </View>
+          </Cartao>
+        </Pressable>
+      ))}
+
+      {porAdicionar.length ? <EtiquetaSecao>NO INTERVALS, POR ADICIONAR · {porAdicionar.length}</EtiquetaSecao> : null}
+      {porAdicionar.map((a) => (
+        <Cartao key={`i${a.intervals_id}`}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <T estilo={{ fontFamily: letra.negrito, fontSize: 15.5 }}>{a.nome}</T>
+              <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>Autorizou-te no Intervals · {a.intervals_id}</T>
+            </View>
+            {aberto !== a.intervals_id ? (
+              <Pressable accessibilityRole="button" onPress={() => setAberto(a.intervals_id)}
+                style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: cor.tinta, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6 }}>
+                <Icone nome="mais" cor={cor.lima} tamanho={16} espessura={2.4} />
+                <T estilo={{ color: '#FFFFFF', fontFamily: letra.negrito, fontSize: 13 }}>Adicionar</T>
+              </Pressable>
+            ) : null}
+          </View>
+          {aberto === a.intervals_id ? (
+            <Adicionar linha={a} aoAdicionar={(_, n) => { setAberto(null); setMsg(`${a.nome} adicionado. Importadas ${n} voltas.`); carregar(); }} />
+          ) : null}
+        </Cartao>
+      ))}
+
+      {!atletas.length ? (
+        <Cartao><T estilo={{ color: cor.tinta2, lineHeight: 20 }}>
+          Ainda não há atletas. Cada atleta, no Intervals, adiciona-te como treinador e autoriza as apps do treinador em Settings → Apps.
+        </T></Cartao>
+      ) : null}
+    </ScrollView>
+  );
+}

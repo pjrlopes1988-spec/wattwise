@@ -7,7 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export const BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8000';
 
 export class ErroApi extends Error {
-  constructor(public estado: number, mensagem: string) { super(mensagem); }
+  constructor(public estado: number, mensagem: string, public detalhe?: unknown) { super(mensagem); }
 }
 
 async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
@@ -16,8 +16,12 @@ async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   });
   if (!r.ok) {
     let msg = `Erro ${r.status}`;
-    try { const j = await r.json(); msg = typeof j.detail === 'string' ? j.detail : msg; } catch { /* sem corpo */ }
-    throw new ErroApi(r.status, msg);
+    let detalhe: unknown;
+    try {
+      const j = await r.json(); detalhe = j.detail;
+      msg = typeof j.detail === 'string' ? j.detail : (j.detail?.mensagem ?? msg);
+    } catch { /* sem corpo */ }
+    throw new ErroApi(r.status, msg, detalhe);
   }
   return r.status === 204 ? (undefined as T) : r.json();
 }
@@ -57,7 +61,14 @@ export interface PerfilJ {
   fc_limiar: { valor: number } | null; provas: ProvaJ[]; onde_treina: string | null; ciclo: string | null;
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
 }
-export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number }
+export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number;
+  intervals: { atleta_intervals: string; ultima_sincronizacao: string | null } | null }
+export interface LinhaPainel {
+  wattwise_id: number | null; intervals_id: string | null; nome: string | null;
+  estado: Hoje['estado'] | null; explicacao: string | null; condicao: number | null; frescura_pct: number | null;
+  treino_hoje: string | null; ultima_volta: string | null; carga_7d: number | null;
+}
+export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 
 // ------------------------------------------------------------ rotas
 export const api = {
@@ -73,6 +84,12 @@ export const api = {
     pedir<{ guardado: boolean; avisos: string[] }>(`/atletas/${id}/ftp`, { method: 'PUT', body: JSON.stringify({ valor, confirmar }) }),
   criar: (perfil: Record<string, unknown>) =>
     pedir<{ id: number }>(`/atletas`, { method: 'POST', body: JSON.stringify({ perfil, consentimento_dados_saude: true }) }),
+  painel: () => pedir<Painel>(`/treinador/atletas`),
+  adicionarDoIntervals: (iid: string, corpo: Record<string, unknown>) =>
+    pedir<{ id: number; sincronizacao: { importadas: number; erro: string | null } }>(
+      `/intervals/atletas/${iid}/adicionar`, { method: 'POST', body: JSON.stringify(corpo) }),
+  sincronizar: (id: number) => pedir<{ importadas: number }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
+  painelComCache: () => comCache('painel', () => api.painel()),
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),

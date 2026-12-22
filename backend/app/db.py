@@ -55,6 +55,10 @@ class LigacaoIntervalsDB(Base):
     atleta_intervals: Mapped[str] = mapped_column(String(20))
     ligado_em: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ultima_sincronizacao: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # forma de partida (D-075): Condição e Fadiga do Intervals na véspera do primeiro dia importado
+    forma_dia: Mapped[date | None] = mapped_column(Date, nullable=True)
+    forma_condicao: Mapped[float | None] = mapped_column(Float, nullable=True)
+    forma_fadiga: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 class BemEstarDB(Base):

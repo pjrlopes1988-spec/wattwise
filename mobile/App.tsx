@@ -9,6 +9,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { api } from './src/api';
 import { Icone, T } from './src/componentes/base';
+import { Atletas } from './src/ecras/Atletas';
 import { FTP } from './src/ecras/FTP';
 import { Hoje } from './src/ecras/Hoje';
 import { Manha } from './src/ecras/Manha';
@@ -17,25 +18,18 @@ import { Progresso } from './src/ecras/Progresso';
 import { Semana } from './src/ecras/Semana';
 import { cor, letra } from './src/tema';
 
-type Separador = 'hoje' | 'semana' | 'progresso' | 'perfil';
-const SEPARADORES: [Separador, string, 'relogio' | 'calendario' | 'grafico' | 'pessoa'][] = [
-  ['hoje', 'Hoje', 'relogio'], ['semana', 'Semana', 'calendario'], ['progresso', 'Progresso', 'grafico'], ['perfil', 'Perfil', 'pessoa'],
+type Separador = 'atletas' | 'hoje' | 'semana' | 'progresso' | 'perfil';
+const SEPARADORES: [Separador, string, 'grupo' | 'relogio' | 'calendario' | 'grafico' | 'pessoa'][] = [
+  ['atletas', 'Atletas', 'grupo'], ['hoje', 'Hoje', 'relogio'], ['semana', 'Semana', 'calendario'],
+  ['progresso', 'Progresso', 'grafico'], ['perfil', 'Perfil', 'pessoa'],
 ];
-
-// Até haver o registo inicial (onboarding), a app cria um atleta de demonstração no servidor de desenvolvimento.
-const PERFIL_DEMO = {
-  nome: 'Bruno Matos', data_nascimento: '1985-06-02', sexo: 'M', peso_kg: 74, nivel: 'intermedio', disciplina: 'estrada',
-  objetivo: { tipo: 'ftp' }, disponibilidade: [60, 90, 0, 90, 60, 180, 240], dia_longo: 6,
-  equipamento: { potenciometro: true, rolo_inteligente: true, cinta_fc: true },
-  ftp: { valor: 258, fonte: 'atleta' }, fc_limiar: { valor: 168, fonte: 'atleta' }, fc_max: { valor: 186, fonte: 'atleta' },
-  fc_repouso: { valor: 48, fonte: 'atleta' },
-};
 
 export default function App() {
   const [fontes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, InterTight_700Bold, InterTight_800ExtraBold });
   const [atleta, setAtleta] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [sep, setSep] = useState<Separador>('hoje');
+  const [sep, setSep] = useState<Separador>('atletas');
+  const [nomeAtleta, setNomeAtleta] = useState<string | null>(null);
   const [sobreposto, setSobreposto] = useState<'manha' | 'ftp' | null>(null);
   const [versao, setVersao] = useState(0);   // força recarregar depois de guardar
 
@@ -43,16 +37,21 @@ export default function App() {
     (async () => {
       try {
         const guardado = await AsyncStorage.getItem('wattwise:atleta').catch(() => null);
-        if (guardado) { setAtleta(Number(guardado)); return; }
-        const { id } = await api.criar(PERFIL_DEMO);
-        await AsyncStorage.setItem('wattwise:atleta', String(id)).catch(() => {});
-        setAtleta(id);
+        if (guardado) {
+          setAtleta(Number(guardado));
+          api.atleta(Number(guardado)).then((a) => setNomeAtleta(a.perfil.nome)).catch(() => {});
+          return;
+        }
       } catch (e) { setErro((e as Error).message); }
     })();
   }, []);
 
   if (!fontes) return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
   const fechar = () => { setSobreposto(null); setVersao((v) => v + 1); };
+  const abrirAtleta = (id: number, nome: string) => {
+    setAtleta(id); setNomeAtleta(nome); setSep('hoje'); setVersao((v) => v + 1);
+    AsyncStorage.setItem('wattwise:atleta', String(id)).catch(() => {});
+  };
 
   return (
     <SafeAreaProvider>
@@ -62,7 +61,22 @@ export default function App() {
           {erro ? <T estilo={{ padding: 20 }}>Sem ligação ao servidor: {erro}</T> : null}
           {atleta !== null && sobreposto === 'manha' ? <Manha atleta={atleta} voltar={fechar} /> : null}
           {atleta !== null && sobreposto === 'ftp' ? <FTP atleta={atleta} voltar={fechar} /> : null}
-          {atleta !== null && !sobreposto ? (
+          {sep === 'atletas' && !sobreposto ? <View style={{ flex: 1 }} key={`atletas-${versao}`}><Atletas abrir={abrirAtleta} /></View> : null}
+          {atleta !== null && !sobreposto && sep !== 'atletas' && nomeAtleta ? (
+            <Pressable accessibilityRole="button" onPress={() => setSep('atletas')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 20, backgroundColor: cor.tinta }}>
+              <Icone nome="voltar" cor={cor.lima} tamanho={16} espessura={2.4} />
+              <T estilo={{ color: '#FFFFFF', fontSize: 13, fontFamily: letra.semi, flex: 1 }} numberOfLines={1}>A ver: {nomeAtleta}</T>
+              <T estilo={{ color: cor.heroiMuted, fontSize: 12 }}>todos os atletas</T>
+            </Pressable>
+          ) : null}
+          {atleta === null && sep !== 'atletas' ? (
+            <View style={{ padding: 20, gap: 12 }}>
+              <T estilo={{ fontFamily: letra.titulo, fontSize: 20 }}>Escolhe um atleta</T>
+              <T estilo={{ color: cor.tinta2, lineHeight: 20 }}>No separador Atletas, toca num atleta para veres o dia, a semana e o progresso dele.</T>
+            </View>
+          ) : null}
+          {atleta !== null && !sobreposto && sep !== 'atletas' ? (
             <View style={{ flex: 1 }} key={`${sep}-${versao}`}>
               {sep === 'hoje' ? <Hoje atleta={atleta} abrirManha={() => setSobreposto('manha')} /> : null}
               {sep === 'semana' ? <Semana atleta={atleta} /> : null}

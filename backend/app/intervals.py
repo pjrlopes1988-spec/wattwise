@@ -3,6 +3,9 @@
 - GET /api/v1/athletes                          atletas que o treinador treina ou segue
 - GET /api/v1/athlete/{id}/activities           lista de atividades entre duas datas
 - GET /api/v1/activity/{id}/file                ficheiro original (FIT; pode vir comprimido em gzip)
+- GET /api/v1/athlete/{id}                      perfil (só se copiam nome, sexo, nascimento, peso, FTP e FC)
+- GET /api/v1/athlete/{id}/wellness/{dia}       só na 1.ª ligação: Condição e Fadiga (ctl/atl) da véspera do
+                                                primeiro dia importado, para o cálculo não começar em zero
 
 Autenticação: chave do treinador por "Basic" com utilizador "API_KEY". A chave vem da variável
 WATTWISE_INTERVALS_KEY; sem ela, o pedido segue sem credenciais (num ambiente em que um proxy as
@@ -35,6 +38,28 @@ class FonteIntervals(Protocol):
     def atletas(self) -> list[dict[str, Any]]: ...
     def atividades(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]: ...
     def ficheiro(self, atividade_id: str) -> bytes: ...
+    def perfil(self, atleta_id: str) -> dict[str, Any]: ...
+    def forma(self, atleta_id: str, dia: date) -> dict[str, Any]: ...
+
+
+def perfil_para_wattwise(p: dict[str, Any]) -> dict[str, Any]:
+    """Só os campos de que a Wattwise precisa (minimização, RGPD): nunca email, cidade, contas ligadas, etc."""
+    bike = next((x for x in p.get("sportSettings") or [] if "Ride" in (x.get("types") or [])), {})
+    out: dict[str, Any] = {}
+    if p.get("name"):
+        out["nome"] = p["name"].strip()
+    if p.get("sex") in ("M", "F"):
+        out["sexo"] = p["sex"]
+    if p.get("icu_date_of_birth"):
+        out["data_nascimento"] = str(p["icu_date_of_birth"])[:10]
+    if p.get("icu_weight"):
+        out["peso_kg"] = float(p["icu_weight"])
+    for campo, chave in (("ftp", "ftp"), ("fc_limiar", "lthr"), ("fc_max", "max_hr")):
+        if bike.get(chave):
+            out[campo] = {"valor": bike[chave], "fonte": "atleta"}
+    if p.get("icu_resting_hr"):
+        out["fc_repouso"] = {"valor": p["icu_resting_hr"], "fonte": "atleta"}
+    return out
 
 
 def descomprimir(dados: bytes) -> bytes:
@@ -67,3 +92,9 @@ class ClienteIntervals:
 
     def ficheiro(self, atividade_id: str) -> bytes:
         return self._get(f"/activity/{atividade_id}/file").content
+
+    def perfil(self, atleta_id: str) -> dict[str, Any]:
+        return self._get(f"/athlete/{atleta_id}").json()
+
+    def forma(self, atleta_id: str, dia: date) -> dict[str, Any]:
+        return self._get(f"/athlete/{atleta_id}/wellness/{dia.isoformat()}").json()
