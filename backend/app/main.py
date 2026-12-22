@@ -45,7 +45,7 @@ VERSAO_CONSENTIMENTO = "1.0"
 def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               origens: tuple[str, ...] = ("http://localhost:8081", "http://127.0.0.1:8081"),
               intervals: FonteIntervals | None = None, sinc_auto: bool | None = None,
-              relogio: Any = None) -> FastAPI:
+              relogio: Any = None, senha_acesso: str | None = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
@@ -78,6 +78,30 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if fonte_intervals[0] is None:
             fonte_intervals[0] = ClienteIntervals()
         return fonte_intervals[0]
+    # Proteção provisória até haver contas (Fase 6): com WATTWISE_SENHA definida, todos os pedidos
+    # (exceto /saude) pedem utilizador e palavra-passe ao navegador. A palavra-passe é a de WATTWISE_SENHA.
+    senha = os.environ.get("WATTWISE_SENHA") if senha_acesso is None else senha_acesso
+    if senha:
+        import base64
+        import secrets
+
+        from fastapi import Request
+        from fastapi.responses import Response
+
+        @app.middleware("http")
+        async def exigir_senha(pedido: Request, seguinte):  # type: ignore[no-untyped-def]
+            if pedido.url.path == "/saude" or pedido.method == "OPTIONS":
+                return await seguinte(pedido)
+            cab = pedido.headers.get("authorization", "")
+            if cab.startswith("Basic "):
+                try:
+                    _, _, dada = base64.b64decode(cab[6:]).decode().partition(":")
+                    if secrets.compare_digest(dada.encode(), senha.encode()):
+                        return await seguinte(pedido)
+                except (ValueError, UnicodeDecodeError):
+                    pass
+            return Response("Acesso reservado", status_code=401, headers={"WWW-Authenticate": 'Basic realm="Wattwise"'})
+
     # só para a versão web da app em desenvolvimento; a app nativa não precisa de CORS
     app.add_middleware(CORSMiddleware, allow_origins=list(origens), allow_methods=["*"], allow_headers=["*"])
 

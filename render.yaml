@@ -1,0 +1,27 @@
+# Instalação no Render (região de Frankfurt). Referência: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    runtime: docker
+    name: wattwise
+    region: frankfurt
+    plan: 0.5c-512mb            # 7 $/mês: sempre ligado (o plano free adormece e a sincronização parava)
+    healthCheckPath: /saude
+    envVars:
+      - key: WATTWISE_BD
+        fromDatabase:
+          name: wattwise-bd
+          property: connectionString
+      - key: WATTWISE_SINC_AUTO
+        value: "1"
+      - key: WATTWISE_SENHA      # palavra-passe de acesso provisória (até haver contas): escolhida no painel do Render
+        sync: false
+      - key: WATTWISE_INTERVALS_KEY   # chave de API do treinador no Intervals.icu: colada no painel do Render
+        sync: false
+
+databases:
+  - name: wattwise-bd
+    region: frankfurt
+    plan: 0.1c-256mb            # 6 $/mês (o plano free é apagado ao fim de 30 dias)
+    databaseName: wattwise
+    user: wattwise
+    ipAllowList: []             # só o servidor da Wattwise chega à base de dados

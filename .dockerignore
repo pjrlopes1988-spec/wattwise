@@ -1,0 +1,9 @@
+.git
+**/.venv
+**/__pycache__
+**/node_modules
+mobile/dist
+mobile/.expo
+**/*.db
+core/tests/fixtures/fit/*.fit
+Wattwise_biblioteca_*.zip

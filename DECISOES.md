@@ -471,3 +471,11 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - No painel do treinador cada atleta mostra "VFC ✓", "VFC a calibrar" ou "sem VFC".
 - Conta do Paulo: o relógio não envia VFC/sono para o Intervals, por isso não há dados para validar com valores reais; testado com dados de teste.
 - **Estado:** Provisória.
+
+### D-077 — Primeira instalação num servidor (Render, Frankfurt) para o Paulo testar
+- **Onde:** Render, região de Frankfurt (UE): servidor `0.5c-512mb` (7 $/mês, sempre ligado: o plano gratuito adormece ao fim de 15 minutos sem visitas e a sincronização parava) e PostgreSQL `0.1c-256mb` (6 $/mês: a base de dados gratuita é apagada ao fim de 30 dias). Preços e nomes dos planos lidos na documentação oficial do Render.
+- **Como:** `render.yaml` (Blueprint) + `Dockerfile` que compila a versão web da app e a serve no mesmo endereço da API. A base de dados só aceita ligações do próprio servidor (`ipAllowList: []`).
+- **Proteção provisória:** até haver contas (Fase 6), todo o acesso pede uma palavra-passe (`WATTWISE_SENHA`), exceto `/saude`. Chave do Intervals e palavra-passe ficam só nas variáveis do Render.
+- **Verificado:** servidor contra PostgreSQL real (criar atleta, importar do Intervals, decisão do dia, questionário, painel, plano, apagar); passos da imagem repetidos numa pasta limpa; app web aberta com palavra-passe. A imagem Docker completa não foi compilada nesta sessão (o Docker Hub recusou o download das imagens base); o Render compila-a na instalação.
+- **A confirmar com o jurista:** Render é uma empresa dos EUA com servidores na UE; alternativa europeia: Scaleway (Paris).
+- **Estado:** Provisória.

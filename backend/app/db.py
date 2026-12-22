@@ -80,7 +80,16 @@ class DecisaoDB(Base):
     quando: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
+def normalizar_url(url: str) -> str:
+    """Os serviços de alojamento dão "postgres://…"; o SQLAlchemy com psycopg 3 quer "postgresql+psycopg://…"."""
+    for prefixo in ("postgres://", "postgresql://"):
+        if url.startswith(prefixo):
+            return "postgresql+psycopg://" + url[len(prefixo):]
+    return url
+
+
 def criar_sessoes(url: str = "sqlite:///:memory:"):  # type: ignore[no-untyped-def]
+    url = normalizar_url(url)
     kw = {"connect_args": {"check_same_thread": False}} if url.startswith("sqlite") else {}
     if url == "sqlite:///:memory:":
         from sqlalchemy.pool import StaticPool
