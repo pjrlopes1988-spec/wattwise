@@ -46,6 +46,12 @@ class IntervalsFalso:
         self.pedidos.append(("ficheiro", atividade_id))
         return self.ficheiros[atividade_id]
 
+    def bem_estar(self, atleta_id, oldest, newest):
+        self.pedidos.append(("bem_estar", atleta_id, oldest, newest))
+        if getattr(self, "falhar_bem_estar", False):
+            raise ErroIntervals("Intervals.icu respondeu 500")
+        return getattr(self, "dias_bem_estar", [])
+
     def forma(self, atleta_id, dia):
         self.pedidos.append(("forma", atleta_id, dia))
         return {"ctl": 60.0, "atl": 70.0}
@@ -197,6 +203,7 @@ def test_painel_do_treinador(cli, falso):
     rita = por[("i500", aid)]
     assert rita["estado"] in ("verde", "amarelo", "vermelho", "bloqueado")
     assert rita["ultima_volta"] == "2026-12-03"
+    assert rita["vfc"] == "sem"                                 # o falso não tem bem-estar
     assert round(rita["carga_7d"]) == 178            # FTP dela 215 W: 1 h a 250 W = 135; 30 min a 200 W = 43
     assert por[("i74116", None)]["estado"] is None                # está no Intervals, ainda não na Wattwise
     assert por[(None, demo)]["nome"] == "Atleta de Teste"         # está na Wattwise, sem Intervals
@@ -225,3 +232,64 @@ def test_primeira_ligacao_comeca_com_a_condicao_do_intervals(falso):
     # segunda sincronização não volta a pedir a forma inicial
     cli.post(f"/atletas/{aid}/intervals/sincronizar")
     assert len([p for p in falso.pedidos if p[0] == "forma"]) == 1
+
+
+# ------------------------------------------------------------ VFC, FC de repouso e sono (D-076)
+
+def _bem(dia, hrv=None, fcr=None, sono_s=None, **outros):
+    return {"id": dia, "hrv": hrv, "restingHR": fcr, "sleepSecs": sono_s, "ctl": 50.0, "atl": 50.0, **outros}
+
+
+def _app_fixa(falso, dia):
+    from datetime import date
+    c = TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date.fromisoformat(dia)))
+    aid = c.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
+    c.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
+    return c, aid
+
+
+def test_importa_so_medicoes_vfc_fc_repouso_e_sono(falso):
+    falso.dias_bem_estar = [_bem("2026-12-03", hrv=62.5, fcr=48, sono_s=7 * 3600 + 1800, soreness=3, mood=2),
+                            _bem("2026-12-04")]                       # dia sem medições: não cria nada
+    c, aid = _app_fixa(falso, "2026-12-05")
+    j = c.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 30}).json()
+    assert j["dias_bem_estar"] == 1
+    be = c.get(f"/atletas/{aid}/exportar").json()["bem_estar"]
+    assert be == [{"data": "2026-12-03", "rmssd": 62.5, "fonte_vfc": "intervals", "fc_repouso": 48, "sono_h": 7.5,
+                   "origem": {"rmssd": "intervals", "fc_repouso": "intervals", "sono_h": "intervals"}}]
+    # as escalas subjetivas do Intervals (dores, humor…) não se copiam: o questionário é o da Wattwise
+
+
+def test_questionario_da_manha_nao_apaga_o_que_veio_do_intervals(falso):
+    falso.dias_bem_estar = [_bem("2026-12-05", hrv=62.5, fcr=48, sono_s=8 * 3600)]
+    c, aid = _app_fixa(falso, "2026-12-05")
+    c.post(f"/atletas/{aid}/intervals/sincronizar")
+    c.post(f"/atletas/{aid}/manha", json={"data": "2026-12-05", "cansaco": 4, "sono_h": 6})   # o atleta corrige o sono
+    d = c.get(f"/atletas/{aid}/exportar").json()["bem_estar"][0]
+    assert (d["rmssd"], d["fc_repouso"], d["cansaco"], d["sono_h"]) == (62.5, 48, 4, 6)
+    assert d["origem"] == {"rmssd": "intervals", "fc_repouso": "intervals"}           # o sono passou a ser do atleta
+    # nova sincronização não sobrepõe o que o atleta escreveu
+    c.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 3})
+    assert c.get(f"/atletas/{aid}/exportar").json()["bem_estar"][0]["sono_h"] == 6
+
+
+def test_vfc_do_intervals_entra_na_decisao_do_dia(falso):
+    from datetime import date, timedelta
+    d0 = date(2026, 11, 1)
+    # 30 noites normais e depois 5 noites seguidas com VFC baixa (uma noite má sozinha não chega: média de 7 dias, D-026)
+    dias = [_bem((d0 + timedelta(days=k)).isoformat(), hrv=(60 + k % 3) if k < 30 else 40, fcr=48, sono_s=8 * 3600)
+            for k in range(35)]
+    falso.dias_bem_estar = dias
+    c, aid = _app_fixa(falso, "2026-12-05")
+    c.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 40})
+    h = c.get(f"/atletas/{aid}/hoje").json()
+    assert "vfc" not in h["dados_em_falta"]
+    assert any(x["codigo"] == "vfc_abaixo" for x in h["sinais"]), h["sinais"]
+
+
+def test_falha_no_bem_estar_nao_impede_as_voltas(falso):
+    falso.falhar_bem_estar = True
+    c, aid = _app_fixa(falso, "2026-12-05")
+    j = c.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 30}).json()
+    assert j["importadas"] == 2
+    assert "500" in j["aviso_bem_estar"]

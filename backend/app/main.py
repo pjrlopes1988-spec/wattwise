@@ -19,7 +19,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, DecisaoDB, LigacaoIntervalsDB, criar_sessoes
-from app.intervals import ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo, perfil_para_wattwise
+from app.intervals import (ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo, medicoes_do_dia,
+                           perfil_para_wattwise)
 from app.serial import atleta_de_json, atleta_para_json
 from ww.alvos import descrever
 from ww.analise import Fisiologia, analisar
@@ -300,8 +301,27 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def manha(aid: int, body: Manha, s: Session = Depends(bd)) -> dict[str, Any]:
         obter(s, aid)
         d = body.data or hoje_utc()
-        s.execute(delete(BemEstarDB).where(BemEstarDB.atleta_id == aid, BemEstarDB.data == d))
-        s.add(BemEstarDB(atleta_id=aid, data=d, dados=body.model_dump(mode="json", exclude={"data"})))
+        reg_b = s.scalars(select(BemEstarDB).where(BemEstarDB.atleta_id == aid, BemEstarDB.data == d)).first()
+        dados = dict(reg_b.dados) if reg_b else {}
+        origem = dict(dados.get("origem", {}))
+        novo = body.model_dump(mode="json", exclude={"data"})
+        for k in ("sono_h", "rmssd", "fc_repouso"):       # medições: o que o atleta escreve prevalece (D-076)
+            v = novo.pop(k)
+            if v is not None:
+                dados[k] = v
+                origem.pop(k, None)
+        fonte = novo.pop("fonte_vfc")
+        if body.rmssd is not None:
+            dados["fonte_vfc"] = fonte
+        dados.update(novo)                                  # questionário
+        if origem:
+            dados["origem"] = origem
+        else:
+            dados.pop("origem", None)
+        if reg_b:
+            reg_b.dados = dados
+        else:
+            s.add(BemEstarDB(atleta_id=aid, data=d, dados=dados))
         s.commit()
         return {"ok": True, "alarme": bool(set(body.alarmes) & set(cfg.motor.alarmes))}
 
@@ -463,6 +483,35 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.execute(delete(LigacaoIntervalsDB).where(LigacaoIntervalsDB.atleta_id == aid))
         s.commit()
 
+    def importar_bem_estar(s: Session, aid: int, lista: list[dict[str, Any]]) -> int:
+        """VFC, FC de repouso e sono do Intervals. Não sobrepõe o que o atleta escreveu (D-076)."""
+        n = 0
+        for w in lista:
+            med = medicoes_do_dia(w)
+            if not med or not w.get("id"):
+                continue
+            d = date.fromisoformat(str(w["id"])[:10])
+            reg_b = s.scalars(select(BemEstarDB).where(BemEstarDB.atleta_id == aid, BemEstarDB.data == d)).first()
+            dados = dict(reg_b.dados) if reg_b else {}
+            origem = dict(dados.get("origem", {}))
+            mudou = False
+            for k, v in med.items():
+                if k in dados and origem.get(k) != "intervals":
+                    continue                     # escrito pelo atleta: fica
+                if dados.get(k) != v:
+                    dados[k], mudou = v, True
+                origem[k] = "intervals"
+            if "rmssd" in med and origem.get("rmssd") == "intervals":
+                dados["fonte_vfc"] = "intervals"
+            dados["origem"] = origem
+            if reg_b is None:
+                s.add(BemEstarDB(atleta_id=aid, data=d, dados=dados))
+                n += 1
+            elif mudou or reg_b.dados != dados:
+                reg_b.dados = dados
+                n += 1
+        return n
+
     def sincronizar(s: Session, reg: AtletaDB, dias: int | None) -> dict[str, Any]:
         lig = s.get(LigacaoIntervalsDB, reg.id)
         if lig is None:
@@ -502,11 +551,17 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                                        "duplicado_de": int(dup.id) if dup else None})
                 except ErroFIT as e:
                     erros.append({"id": iid, "erro": str(e)})
+        dias_be, aviso_be = 0, None
+        try:
+            dias_be = importar_bem_estar(s, reg.id, fonte.bem_estar(lig.atleta_intervals, inicio, h))
+        except ErroIntervals as e:
+            aviso_be = str(e)                 # as voltas entram na mesma
         lig.ultima_sincronizacao = datetime.now(timezone.utc)
         if importadas:
             replanear(reg, s)
         s.commit()
-        return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros}
+        return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,
+                "dias_bem_estar": dias_be, "aviso_bem_estar": aviso_be}
 
     @app.post("/atletas/{aid}/intervals/sincronizar")
     def sincronizar_atleta(aid: int, dias: int | None = Query(None, ge=1, le=365), s: Session = Depends(bd)) -> dict[str, Any]:
@@ -601,12 +656,14 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             linhas.append({"wattwise_id": reg.id, "intervals_id": ligacoes.get(reg.id), "nome": reg.perfil.get("nome"),
                            "estado": dia["estado"], "explicacao": dia["explicacao"], "condicao": dia["condicao"],
                            "frescura_pct": dia["frescura_pct"], "treino_hoje": treino[0]["nome"] if treino else None,
+                           "vfc": "a_calibrar" if "vfc_a_calibrar" in dia["dados_em_falta"]
+                           else "sem" if "vfc" in dia["dados_em_falta"] else "ok",
                            "ultima_volta": atvs[-1].data.isoformat() if atvs else None,
                            "carga_7d": round(sum(a.carga or 0 for a in semana), 1)})
         ja = set(ligacoes.values())
         for iid, nome in do_intervals.items():
             if iid not in ja:
-                linhas.append({"wattwise_id": None, "intervals_id": iid, "nome": nome, "estado": None, "explicacao": None,
+                linhas.append({"wattwise_id": None, "intervals_id": iid, "nome": nome, "estado": None, "explicacao": None, "vfc": None,
                                "condicao": None, "frescura_pct": None, "treino_hoje": None, "ultima_volta": None, "carga_7d": None})
         return {"data": d.isoformat(), "aviso": aviso, "atletas": linhas}
 

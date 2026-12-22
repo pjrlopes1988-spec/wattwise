@@ -4,6 +4,8 @@
 - GET /api/v1/athlete/{id}/activities           lista de atividades entre duas datas
 - GET /api/v1/activity/{id}/file                ficheiro original (FIT; pode vir comprimido em gzip)
 - GET /api/v1/athlete/{id}                      perfil (só se copiam nome, sexo, nascimento, peso, FTP e FC)
+- GET /api/v1/athlete/{id}/wellness             bem-estar por dia: só as medições hrv (rMSSD), restingHR e
+                                                sleepSecs (D-076); as escalas subjetivas não se copiam
 - GET /api/v1/athlete/{id}/wellness/{dia}       só na 1.ª ligação: Condição e Fadiga (ctl/atl) da véspera do
                                                 primeiro dia importado, para o cálculo não começar em zero
 
@@ -40,6 +42,19 @@ class FonteIntervals(Protocol):
     def ficheiro(self, atividade_id: str) -> bytes: ...
     def perfil(self, atleta_id: str) -> dict[str, Any]: ...
     def forma(self, atleta_id: str, dia: date) -> dict[str, Any]: ...
+    def bem_estar(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]: ...
+
+
+def medicoes_do_dia(w: dict[str, Any]) -> dict[str, float]:
+    """Do registo de bem-estar do Intervals, só as medições que o motor usa (nomes da Wattwise)."""
+    out: dict[str, float] = {}
+    if w.get("hrv"):
+        out["rmssd"] = float(w["hrv"])
+    if w.get("restingHR"):
+        out["fc_repouso"] = w["restingHR"]
+    if w.get("sleepSecs"):
+        out["sono_h"] = round(w["sleepSecs"] / 3600, 1)
+    return out
 
 
 def perfil_para_wattwise(p: dict[str, Any]) -> dict[str, Any]:
@@ -98,3 +113,6 @@ class ClienteIntervals:
 
     def forma(self, atleta_id: str, dia: date) -> dict[str, Any]:
         return self._get(f"/athlete/{atleta_id}/wellness/{dia.isoformat()}").json()
+
+    def bem_estar(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]:
+        return self._get(f"/athlete/{atleta_id}/wellness", oldest=oldest.isoformat(), newest=newest.isoformat()).json()

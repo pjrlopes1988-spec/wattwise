@@ -66,7 +66,7 @@ export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; amb
 export interface LinhaPainel {
   wattwise_id: number | null; intervals_id: string | null; nome: string | null;
   estado: Hoje['estado'] | null; explicacao: string | null; condicao: number | null; frescura_pct: number | null;
-  treino_hoje: string | null; ultima_volta: string | null; carga_7d: number | null;
+  treino_hoje: string | null; ultima_volta: string | null; carga_7d: number | null; vfc: 'ok' | 'a_calibrar' | 'sem' | null;
 }
 export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 

@@ -461,3 +461,13 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Forma de partida**: na primeira ligação lê-se do Intervals a Condição e a Fadiga da véspera do primeiro dia importado; daí em diante tudo é calculado pelo motor da Wattwise. Sem isto a Condição começava em zero 90 dias atrás e ficava baixa demais (no Paulo: 48 em vez de 58). Validado: no fim de 21/12, Wattwise 58,4 / Frescura +6,7 %; Intervals 58,4 / +7 %.
 - O atleta de demonstração automático deixou de ser criado: o atleta escolhe-se na lista.
 - **Estado:** Provisória.
+
+### D-076 — VFC, FC de repouso e sono vindos do Intervals.icu
+- Em cada sincronização (a mesma das voltas) lê-se o bem-estar diário do Intervals e copiam-se **só as medições**: `hrv` (rMSSD) → VFC, `restingHR` → FC de repouso, `sleepSecs` → horas de sono. Nomes confirmados na especificação oficial da API (`/api/v1/docs`).
+- **Não se copiam** as escalas subjetivas do Intervals (dores, cansaço, stress, humor, motivação): a especificação não documenta a escala e o questionário da manhã é o da Wattwise.
+- A VFC do Intervals tem a sua própria linha de base (fonte "intervals"), como qualquer outra fonte (D-026): 14 dias a calibrar antes de contar.
+- **O que o atleta escreve prevalece**: se corrigir o sono no questionário, a sincronização seguinte não o sobrepõe. O questionário da manhã deixou de apagar o registo do dia: junta-se ao que já lá estava.
+- Uma falha no bem-estar não impede a importação das voltas (fica um aviso).
+- No painel do treinador cada atleta mostra "VFC ✓", "VFC a calibrar" ou "sem VFC".
+- Conta do Paulo: o relógio não envia VFC/sono para o Intervals, por isso não há dados para validar com valores reais; testado com dados de teste.
+- **Estado:** Provisória.

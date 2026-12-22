@@ -157,6 +157,7 @@ export function Atletas({ abrir }: { abrir: (id: number, nome: string) => void }
             </View>
             <T estilo={{ fontSize: 13, color: cor.tinta2 }} numberOfLines={1}>
               {a.treino_hoje ? `Hoje: ${a.treino_hoje}` : 'Hoje: descanso'}{a.intervals_id ? '' : ' · sem Intervals'}
+              {a.vfc === 'ok' ? ' · VFC ✓' : a.vfc === 'a_calibrar' ? ' · VFC a calibrar' : ' · sem VFC'}
             </T>
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 8, marginTop: 2 }}>
               {[['CONDIÇÃO', a.condicao !== null ? String(Math.round(a.condicao)) : '—'],
