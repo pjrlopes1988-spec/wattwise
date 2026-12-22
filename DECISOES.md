@@ -503,3 +503,14 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Comportamento:** depois de autorizar, o atleta volta logo à app e as voltas dos últimos 90 dias são importadas em segundo plano; daí em diante, a sincronização automática de 15 em 15 minutos usa o token de cada atleta. Desligar ou apagar a conta revoga o token no Intervals. Os atletas ligados pela chave do treinador (D-074) continuam a funcionar.
 - **Testado:** percurso completo com o Intervals simulado (testes e navegador). A troca real do código só pode ser testada depois de a app ser aprovada pelo Intervals.
 - **Estado:** Provisória.
+
+## D-081 — O atleta pode mudar o treino do dia e ver a galeria de treinos (22/12/2026)
+- **Pedido:** "os atletas também deverão poder alterar o treino do dia e ir à galeria de treinos".
+- **Galeria:** `GET /treinos` (com sessão) mostra os 240 treinos da biblioteca, com filtros de tipo, ambiente e duração, a dificuldade de 1 a 5 e os blocos. Os alvos em watts do atleta estão em `GET /atletas/{id}/treinos/{tid}`.
+- **Troca:** `POST /atletas/{id}/hoje/trocar {treino_id, data?}` serve para hoje ou dias seguintes (não para dias passados). Fica guardada na tabela `trocas`, que é nova e por isso não precisa de migração. `DELETE` volta ao treino proposto. O `/hoje` passa a devolver `treino` (o que vai fazer), `treino_proposto`, `trocado` e `aviso_troca`, e a decisão guardada inclui `troca_atleta`.
+- **O motor continua a mandar na segurança:**
+  - Em dia **bloqueado** (não treinar) não é possível trocar.
+  - Em dia **vermelho** (recuperar) só se pode trocar por recuperação ou resistência.
+  - Se o estado piorar depois da troca (por exemplo, com o questionário respondido mais tarde), a troca é anulada e o atleta vê um aviso.
+- **Exportar o ZWO** envia o treino que o Hoje mostra: o que o atleta escolheu ou o que o motor decidiu (já adaptado).
+- O plano dos dias seguintes ajusta-se pela carga real que o atleta fizer, através da reorganização da semana que já existia. A troca não altera o plano guardado.

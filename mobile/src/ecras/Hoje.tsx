@@ -26,7 +26,8 @@ function alvoPrincipal(t: Treino): string {
   return (trab[0] ?? t.passos[Math.floor(t.passos.length / 2)])?.alvo.split(' (')[0] ?? '';
 }
 
-export function Hoje({ atleta, data, abrirManha }: { atleta: number; data?: string; abrirManha: () => void }) {
+export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
+  { atleta: number; data?: string; abrirManha: () => void; abrirGaleria: (estado: HojeJ['estado']) => void }) {
   const [r, setR] = useState<ComCache<HojeJ> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [escolha, setEscolha] = useState<'outdoor' | 'indoor'>('outdoor');
@@ -109,6 +110,20 @@ export function Hoje({ atleta, data, abrirManha }: { atleta: number; data?: stri
         )}
       </Heroi>
 
+      {h.aviso_troca ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>{h.aviso_troca}</T> : null}
+      {h.trocado ? (
+        <Cartao estilo={{ gap: 8 }}>
+          <EtiquetaSecao>ESCOLHESTE ESTE TREINO</EtiquetaSecao>
+          <T estilo={{ fontSize: 13, color: cor.tinta2, lineHeight: 19 }}>
+            A app tinha proposto {h.treino_proposto?.opcoes[0] ? `${h.treino_proposto.opcoes[0].nome} (${h.treino_proposto.opcoes[0].subtitulo || h.treino_proposto.opcoes[0].tipo}, ${h.treino_proposto.opcoes[0].minutos} min)` : 'descanso'}.
+            O plano dos próximos dias ajusta-se ao que fizeres.
+          </T>
+          <Botao secundario texto="Voltar ao treino proposto" aoTocar={async () => {
+            try { await api.desfazerTroca(atleta); await carregar(); } catch (e) { setErro((e as Error).message); }
+          }} />
+        </Cartao>
+      ) : null}
+
       {opcoes.length > 1 ? (
         <View style={{ gap: 8 }}>
           <EtiquetaSecao>ESCOLHE A VERSÃO</EtiquetaSecao>
@@ -136,6 +151,10 @@ export function Hoje({ atleta, data, abrirManha }: { atleta: number; data?: stri
             })}
           </View>
         </View>
+      ) : null}
+
+      {h.estado !== 'bloqueado' && h.treino?.papel !== 'prova' ? (
+        <Botao secundario icone="sinc" texto={h.trocado ? 'Escolher outro treino' : 'Mudar treino'} aoTocar={() => abrirGaleria(h.estado)} />
       ) : null}
 
       {sel && h.treino?.papel !== 'prova' ? (

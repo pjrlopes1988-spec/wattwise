@@ -12,6 +12,7 @@ import { Icone, T } from './src/componentes/base';
 import { Atletas } from './src/ecras/Atletas';
 import { Entrar } from './src/ecras/Entrar';
 import { FTP } from './src/ecras/FTP';
+import { Galeria } from './src/ecras/Galeria';
 import { Hoje } from './src/ecras/Hoje';
 import { Inscricao } from './src/ecras/Inscricao';
 import { Manha } from './src/ecras/Manha';
@@ -44,7 +45,8 @@ export default function App() {
   const [erro, setErro] = useState<string | null>(null);
   const [sep, setSep] = useState<Separador>('hoje');
   const [nomeAtleta, setNomeAtleta] = useState<string | null>(null);
-  const [sobreposto, setSobreposto] = useState<'manha' | 'ftp' | null>(null);
+  const [sobreposto, setSobreposto] = useState<'manha' | 'ftp' | 'galeria' | null>(null);
+  const [galeria, setGaleria] = useState<{ escolher: boolean; estado?: 'verde' | 'amarelo' | 'vermelho' | 'bloqueado' }>({ escolher: false });
   const [versao, setVersao] = useState(0);   // força recarregar depois de guardar
   // ligação do email de recuperação: https://…/?recuperar=CÓDIGO (só na versão web)
   // regresso do Intervals.icu depois de "Ligar com Intervals": /?intervals=ligado|recusado|erro|ja_ligado
@@ -108,6 +110,8 @@ export default function App() {
           ) : null}
           {atleta !== null && sobreposto === 'manha' ? <Manha atleta={atleta} voltar={fechar} /> : null}
           {atleta !== null && sobreposto === 'ftp' ? <FTP atleta={atleta} voltar={fechar} /> : null}
+          {atleta !== null && sobreposto === 'galeria' ? <Galeria atleta={atleta} escolher={galeria.escolher} estado={galeria.estado}
+            voltar={(trocou) => { fechar(); if (trocou) setSep('hoje'); }} /> : null}
           {sep === 'atletas' && !sobreposto ? <View style={{ flex: 1 }} key={`atletas-${versao}`}><Atletas abrir={abrirAtleta} /></View> : null}
           {atleta !== null && !sobreposto && sep !== 'atletas' && nomeAtleta && eu?.admin ? (
             <Pressable accessibilityRole="button" onPress={() => setSep('atletas')}
@@ -125,8 +129,9 @@ export default function App() {
           ) : null}
           {atleta !== null && !sobreposto && sep !== 'atletas' ? (
             <View style={{ flex: 1 }} key={`${sep}-${versao}`}>
-              {sep === 'hoje' ? <Hoje atleta={atleta} abrirManha={() => setSobreposto('manha')} /> : null}
-              {sep === 'semana' ? <Semana atleta={atleta} /> : null}
+              {sep === 'hoje' ? <Hoje atleta={atleta} abrirManha={() => setSobreposto('manha')}
+                abrirGaleria={(estado) => { setGaleria({ escolher: true, estado }); setSobreposto('galeria'); }} /> : null}
+              {sep === 'semana' ? <Semana atleta={atleta} abrirGaleria={() => { setGaleria({ escolher: false }); setSobreposto('galeria'); }} /> : null}
               {sep === 'progresso' ? <Progresso atleta={atleta} /> : null}
               {sep === 'perfil' ? <Perfil atleta={atleta} abrirFTP={() => setSobreposto('ftp')}
                 sair={() => api.sair().then(sairDaConta)} apagarConta={() => api.apagarConta().then(sairDaConta)}

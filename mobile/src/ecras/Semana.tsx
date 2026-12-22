@@ -27,7 +27,7 @@ const diaSem = (iso: string) => new Date(iso + 'T12:00:00Z').getUTCDay();
 const curta = (iso: string) => `${Number(iso.slice(8))} ${MESES[Number(iso.slice(5, 7)) - 1].slice(0, 3)}`;
 const principal = (t: TreinoDia | undefined) => t?.opcoes[0];
 
-export function Semana({ atleta }: { atleta: number }) {
+export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria: () => void }) {
   const [r, setR] = useState<ComCache<Plano> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [vista, setVista] = useState<Vista>('semana');
@@ -55,7 +55,13 @@ export function Semana({ atleta }: { atleta: number }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 14 }}>
       <View style={{ minHeight: 44, justifyContent: 'flex-end' }}>
-        <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>Calendário</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>Calendário</T>
+          <Pressable accessibilityRole="button" onPress={abrirGaleria}
+            style={[{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, backgroundColor: cor.superficie, justifyContent: 'center' }, sombra]}>
+            <T estilo={{ fontFamily: letra.semi, fontSize: 12.5 }}>Galeria de treinos</T>
+          </Pressable>
+        </View>
         <T estilo={{ fontSize: 12, color: cor.tinta2 }}>
           Plano de {curta(r.dados.inicio)} a {curta(r.dados.fim)} · {semanas.length} semanas
           {provas.length ? ` · próxima prova: ${principal(provas[0])?.nome ?? ''} (${curta(provas[0].data)})` : ''}

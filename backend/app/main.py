@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
-                    RecuperacaoDB, SessaoDB, TokenIntervalsDB, criar_sessoes)
+                    RecuperacaoDB, SessaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.intervals import (URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
                            medicoes_do_dia, perfil_para_wattwise, trocar_codigo)
 from app.serial import atleta_de_json, atleta_para_json
@@ -41,7 +41,7 @@ from ww.perfil import (Atleta, FTPInvalido, PerfilInvalido, Prova, ambientes, ag
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
 from ww.quality.clean import limpar
 from ww.recuperacao import MedicaoVFC, fc_repouso, vfc
-from ww.treinos import Treino, carregar as carregar_lib
+from ww.treinos import Treino, carregar as carregar_lib, dificuldade_objetiva
 
 VERSAO_CONSENTIMENTO = "1.0"
 
@@ -502,6 +502,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         return {"ok": True, "alarme": bool(set(body.alarmes) & set(cfg.motor.alarmes))}
 
+    finais: dict[tuple[int, date], TreinoPlaneado | None] = {}   # último treino decidido pelo motor, por atleta e dia
+
     def decidir_dia(s: Session, aid: int, d: date) -> dict[str, Any]:
         reg = obter(s, aid)
         atleta = completar(atleta_de_json(reg.perfil), d, cfg)
@@ -541,14 +543,93 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         rampa = cfg.plano.rampa_condicao_semana[nivel_regras(atleta, d, cfg)]
         dec = guarda_rampa(dec, ctl, cond_dia.get(d - timedelta(days=7), 0.0), rampa, lib, cfg)
         registo = dec.registo()
+        finais[(aid, d)] = dec.treino_final
+        proposto = tp_json(dec.treino_final, atleta)
+        treino, trocado, aviso_troca = proposto, False, None
+        troca = s.scalars(select(TrocaDB).where(TrocaDB.atleta_id == aid, TrocaDB.data == d)).first()
+        if troca is not None:
+            escolhido = lib.get(troca.treino_id)
+            motivo = troca_proibida(dec.estado, escolhido) if escolhido else "treino já não existe"
+            if motivo:
+                aviso_troca = f"A tua troca para hoje foi anulada: {motivo}"
+            else:
+                treino, trocado = escolha_json(escolhido, d, atleta), True
+                registo = {**registo, "troca_atleta": {"treino_id": escolhido.id, "tipo": escolhido.tipo,
+                                                       "minutos": round(escolhido.minutos)}}
         s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data == d))
         s.add(DecisaoDB(atleta_id=aid, data=d, registo=registo))
         s.commit()
-        return {"data": d.isoformat(), "estado": dec.estado, "explicacao": explicar(registo),
+        return {"data": d.isoformat(), "estado": dec.estado, "explicacao": explicar(dec.registo()),
                 "procurar_medico": dec.procurar_medico, "sinais": registo["sinais"],
                 "dados_em_falta": registo["dados_em_falta"], "regras": registo["regras"],
-                "treino_original": tp_json(dec.treino_original, atleta), "treino": tp_json(dec.treino_final, atleta),
+                "treino_original": tp_json(dec.treino_original, atleta), "treino": treino,
+                "treino_proposto": proposto, "trocado": trocado, "aviso_troca": aviso_troca,
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1)}
+
+    # ---------- galeria e troca do treino do dia (D-081) ----------
+    LEVES = ("recuperacao", "resistencia")
+
+    def troca_proibida(estado: str, t: Treino) -> str | None:
+        """O motor manda: em dia de não treinar não há troca; em dia de recuperar, só treinos leves."""
+        if estado == "bloqueado":
+            return "hoje a indicação é não treinar"
+        if estado == "vermelho" and t.tipo not in LEVES:
+            return "hoje é dia de recuperar: escolhe um treino de recuperação ou de resistência"
+        return None
+
+    def escolha_json(t: Treino, d: date, atleta: Atleta) -> dict[str, Any]:
+        return {"data": d.isoformat(), "papel": "escolha_atleta", "alta_intensidade": t.tipo not in LEVES + ("tempo",),
+                "prioridade": None, "escolhido": True, "opcoes": [treino_json(t, atleta)]}
+
+    dificuldades = {k: dificuldade_objetiva(t.passos, t.tipo) for k, t in lib.items()}
+
+    @app.get("/treinos")
+    def galeria(tipo: str | None = None, ambiente: str | None = Query(None, pattern="^(indoor|outdoor)$"),
+                minutos_max: int | None = Query(None, ge=10), conta: ContaDB = Depends(conta_atual)) -> list[dict[str, Any]]:
+        """Toda a biblioteca, sem alvos em watts (dependem do atleta: ver /atletas/{id}/treinos/{tid})."""
+        out = []
+        for t in sorted(lib.values(), key=lambda x: (x.tipo, x.minutos, x.nome)):
+            if (tipo and t.tipo != tipo) or (ambiente and t.ambiente != ambiente) or (minutos_max and t.minutos > minutos_max):
+                continue
+            out.append({"id": t.id, "nome": t.nome, "subtitulo": t.subtitulo, "tipo": t.tipo, "ambiente": t.ambiente,
+                        "minutos": round(t.minutos), "carga": round(t.carga), "dificuldade": dificuldades[t.id],
+                        "descricao": t.descricao,
+                        "passos": [{"segundos": p.segundos, "pct_min": p.pct_min, "pct_max": p.pct_max} for p in t.passos]})
+        return out
+
+    @app.get("/atletas/{aid}/treinos/{tid}", dependencies=[Depends(dono)])
+    def treino_do_atleta(aid: int, tid: str, s: Session = Depends(bd)) -> dict[str, Any]:
+        t = lib.get(tid)
+        if t is None:
+            raise HTTPException(404, "treino não encontrado")
+        atleta = completar(atleta_de_json(obter(s, aid).perfil), hoje_utc(), cfg)
+        return {**treino_json(t, atleta), "dificuldade": dificuldades[tid]}
+
+    class Troca(BaseModel):
+        treino_id: str
+        data: date | None = None
+
+    @app.post("/atletas/{aid}/hoje/trocar", dependencies=[Depends(dono)])
+    def trocar_treino(aid: int, body: Troca, s: Session = Depends(bd)) -> dict[str, Any]:
+        d = body.data or hoje_utc()
+        if d < hoje_utc():
+            raise HTTPException(422, "só se pode trocar o treino de hoje ou de dias seguintes")
+        t = lib.get(body.treino_id)
+        if t is None:
+            raise HTTPException(404, "treino não encontrado")
+        estado = decidir_dia(s, aid, d)["estado"]
+        motivo = troca_proibida(estado, t)
+        if motivo:
+            raise HTTPException(409, motivo)
+        s.execute(delete(TrocaDB).where(TrocaDB.atleta_id == aid, TrocaDB.data == d))
+        s.add(TrocaDB(atleta_id=aid, data=d, treino_id=t.id))
+        s.commit()
+        return decidir_dia(s, aid, d)
+
+    @app.delete("/atletas/{aid}/hoje/trocar", status_code=204, dependencies=[Depends(dono)])
+    def desfazer_troca(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> None:
+        s.execute(delete(TrocaDB).where(TrocaDB.atleta_id == aid, TrocaDB.data == (data or hoje_utc())))
+        s.commit()
 
     @app.get("/atletas/{aid}/hoje", dependencies=[Depends(dono)])
     def hoje(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
@@ -958,10 +1039,15 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def exportar_treino(aid: int, dia: date, formato: str = Query("zwo", pattern="^(zwo|erg|mrc)$"),
                         ambiente: str = Query("indoor"), s: Session = Depends(bd)) -> PlainTextResponse:
         reg = obter(s, aid)
-        tp = {t.data: t for t in plano_de(reg, s).treinos()}.get(dia)
-        if tp is None or tp.papel == "prova":
-            raise HTTPException(404, "não há treino para exportar neste dia")
-        t = tp.opcoes().get(ambiente) or tp.treino
+        # o mesmo treino que o ecrã Hoje mostra: a troca do atleta ou o que o motor decidiu (já adaptado)
+        r = decidir_dia(s, aid, dia)
+        if r["trocado"]:
+            t = lib[r["treino"]["opcoes"][0]["id"]]
+        else:
+            tp = finais.get((aid, dia))
+            if tp is None or tp.papel == "prova":
+                raise HTTPException(404, "não há treino para exportar neste dia")
+            t = tp.opcoes().get(ambiente) or tp.treino
         atleta = atleta_de_json(reg.perfil)
         if formato == "erg":
             ftp = ftp_em_vigor(atleta, dia)
@@ -998,7 +1084,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def apagar_atleta(s: Session, aid: int) -> None:
         revogar(s, aid)
         s.execute(update(ContaDB).where(ContaDB.atleta_id == aid).values(atleta_id=None))
-        for m in (DecisaoDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
+        for m in (DecisaoDB, TrocaDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
             s.execute(delete(m).where(m.atleta_id == aid))
         s.execute(delete(AtletaDB).where(AtletaDB.id == aid))
 

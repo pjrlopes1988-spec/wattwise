@@ -103,6 +103,16 @@ class BemEstarDB(Base):
     dados: Mapped[dict] = mapped_column(JSON)       # sono, VFC, FC repouso, questionário
 
 
+class TrocaDB(Base):
+    """O atleta trocou o treino proposto de um dia por outro da galeria (D-081)."""
+    __tablename__ = "trocas"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), index=True)
+    data: Mapped[date] = mapped_column(Date, index=True)
+    treino_id: Mapped[str] = mapped_column(String(60))
+    quando: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
 class DecisaoDB(Base):
     """Registo de auditoria de todas as decisões do motor (spec 7.1, 7.6)."""
     __tablename__ = "decisoes"

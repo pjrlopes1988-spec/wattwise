@@ -78,6 +78,11 @@ export interface Hoje {
   data: string; estado: 'verde' | 'amarelo' | 'vermelho' | 'bloqueado'; explicacao: string; procurar_medico: boolean;
   sinais: Sinal[]; dados_em_falta: string[]; regras: string[]; treino_original: TreinoDia | null; treino: TreinoDia | null;
   frescura_pct: number | null; condicao: number;
+  treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
+}
+export interface TreinoGaleria {
+  id: string; nome: string; subtitulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number;
+  dificuldade: number; descricao: string; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
 export interface Plano { inicio: string; fim: string; semanas: Semana[] }
@@ -132,6 +137,9 @@ export const api = {
   adicionarDoIntervals: (iid: string, corpo: Record<string, unknown>) =>
     pedir<{ id: number; sincronizacao: { importadas: number; erro: string | null } }>(
       `/intervals/atletas/${iid}/adicionar`, { method: 'POST', body: JSON.stringify(corpo) }),
+  galeria: () => comCache('galeria', () => pedir<TreinoGaleria[]>('/treinos')),
+  trocar: (id: number, treino_id: string) => pedir<Hoje>(`/atletas/${id}/hoje/trocar`, { method: 'POST', body: JSON.stringify({ treino_id }) }),
+  desfazerTroca: (id: number) => pedir(`/atletas/${id}/hoje/trocar`, { method: 'DELETE' }),
   novaProva: (id: number, prova: Record<string, unknown>) =>
     pedir(`/atletas/${id}/provas`, { method: 'POST', body: JSON.stringify(prova) }),
   apagarProva: (id: number, nome: string, data: string) =>
