@@ -236,6 +236,7 @@ motor:
 intervals:
   dias_historico: 90                 # primeira ligação: voltas dos últimos 90 dias, para a Condição começar certa
   intervalo_sincronizacao_min: 15    # de quanto em quanto tempo o servidor procura voltas novas
+  dias_calendario: 7                 # a app põe no calendário do Intervals os treinos de hoje e dos 6 dias seguintes (D-083)
 
 # Contas de utilizador: cada pessoa inscreve-se no site e vê só os seus dados (D-078)
 contas:

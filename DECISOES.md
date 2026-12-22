@@ -525,3 +525,26 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - **dicas:** ventoinha e ERG no rolo; estrada segura lá fora; 30–60 g de hidratos por hora a partir de 90 min; não começar forte demais nos VO2máx e anaeróbios.
 - Aparece no Hoje (cartão "O treino de hoje"), na Galeria e no Calendário (sem as dicas).
 - Os textos são de fisiologia geral do treino, sem conselho médico. **A rever pelo Paulo**, como treinador.
+
+## D-083 — A app põe os treinos no calendário do Intervals.icu de cada atleta (22/12/2026)
+- **Pedido:** "quero ser independente e cada atleta deverá ser independente; os treinos seguem diretos para o Intervals; o próprio treinador é a aplicação".
+- **Fonte oficial** (openapi do Intervals.icu e forum.intervals.icu/t/2759):
+  - Âmbito `CALENDAR:WRITE` (inclui a leitura).
+  - `POST /api/v1/athlete/0/events/bulk?upsert=true`, com `EventEx` (category WORKOUT ou RACE_A/B/C, start_date_local, type, name, external_id, file_contents + filename .zwo). O upsert atualiza pelo external_id criado pela mesma app OAuth.
+  - `PUT /api/v1/athlete/0/events/bulk-delete` com `[{external_id}]`.
+- **Independência:** só com o token do próprio atleta (OAuth). Nada passa pela chave do treinador.
+- **O que vai para o calendário:**
+  - os treinos de hoje e dos dias seguintes (`intervals.dias_calendario: 7`);
+  - **hoje** vai já adaptado pelo motor, ou com a troca do atleta;
+  - os dias seguintes vão como no plano;
+  - provas como RACE_A/B/C (as D vão como C);
+  - num dia de descanso, ou se o dia ficar bloqueado, apaga-se o treino que lá estava.
+- O ficheiro é um ZWO em % do FTP. A descrição leva o guia do treino (D-082). O tipo é VirtualRide (indoor) ou Ride (outdoor), conforme a versão principal.
+- external_id = `wattwise-AAAA-MM-DD` (um treino da app por dia).
+- **Quando se envia:**
+  - depois de qualquer pedido que mude o plano ou o dia (troca, questionário da manhã, provas, perfil, FTP, sincronização), através do middleware `EnviarDepois`;
+  - em cada ciclo de sincronização automática (15 min). Se nada mudou, não se envia (resumo SHA-256).
+- **Falhas:** nunca estragam o pedido do atleta. Ficam no Perfil ("erro_envio") e tenta-se de novo no ciclo seguinte.
+- **Desligar:** retira do calendário os treinos futuros criados pela app e revoga o token.
+- **Ligações antigas** sem `CALENDAR:WRITE`: o Perfil pede para desligar e voltar a ligar.
+- O que o Intervals faz depois (enviar para Garmin, Zwift, Wahoo…) depende do que o atleta lá ligar. Isso não foi verificado aqui.

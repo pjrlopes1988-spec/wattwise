@@ -32,9 +32,22 @@ class IntervalsFalso:
         ]
         self.pedidos: list[tuple] = []
         self.falhar = False
+        self.calendario: dict[str, dict] = {}     # partilhado pelos clientes criados por token
 
     def atletas(self):
         return [{"id": "i74116", "name": "Treinador"}, {"id": "i500", "name": "Atleta"}]
+
+    def enviar_eventos(self, eventos):
+        if getattr(self, "falhar_envio", False):
+            raise ErroIntervals("Intervals.icu respondeu 503 ao escrever no calendário")
+        for e in eventos:
+            self.calendario[e["external_id"]] = e
+        self.pedidos.append(("enviar", len(eventos)))
+
+    def apagar_eventos(self, ids_externos):
+        for x in ids_externos:
+            self.calendario.pop(x, None)
+        self.pedidos.append(("apagar", len(ids_externos)))
 
     def atividades(self, atleta_id, oldest, newest):
         self.pedidos.append(("atividades", atleta_id, oldest, newest))

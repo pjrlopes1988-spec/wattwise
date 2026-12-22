@@ -94,7 +94,8 @@ export interface PerfilJ {
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
 }
 export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number;
-  intervals: { atleta_intervals: string; ultima_sincronizacao: string | null; modo: 'atleta' | 'treinador' } | null }
+  intervals: { atleta_intervals: string; ultima_sincronizacao: string | null; modo: 'atleta' | 'treinador';
+    envia_treinos: boolean; ultimo_envio: string | null; erro_envio: string | null } | null }
 export interface LinhaPainel {
   wattwise_id: number | null; intervals_id: string | null; nome: string | null;
   estado: Hoje['estado'] | null; explicacao: string | null; condicao: number | null; frescura_pct: number | null;

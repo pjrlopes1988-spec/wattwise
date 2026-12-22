@@ -8,9 +8,11 @@ Fonte: instruções oficiais do Intervals.icu, forum.intervals.icu/t/2759 (OAuth
 2. Abre **https://intervals.icu/oauth/apply** com a tua conta e preenche o formulário. Texto sugerido (adapta ao que o formulário pedir):
    - **Nome da app:** Wattwise
    - **Descrição:** Treinador de ciclismo adaptativo. Lê as atividades de ciclismo e os dados de bem-estar (VFC, FC de repouso,
-     sono) do próprio atleta para ajustar o treino de cada dia. Só leitura; não escreve nada no Intervals.icu.
+     sono) do próprio atleta para ajustar o treino de cada dia, e põe os treinos planeados (hoje e os 6 dias seguintes) no
+     calendário do Intervals.icu do atleta, para seguirem para o rolo ou o ciclocomputador. Só escreve treinos planeados
+     criados pela própria app; ao desligar, retira os treinos futuros que criou.
    - **Site:** https://wattwise-exb4.onrender.com (ou o domínio próprio, quando houver)
-   - **Âmbitos (scopes):** `ACTIVITY:READ,WELLNESS:READ`
+   - **Âmbitos (scopes):** `ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE` (o CALENDAR:WRITE é para pôr os treinos no calendário do atleta, D-083)
    - **Redirect URI:** `https://wattwise-exb4.onrender.com/intervals/oauth/retorno`
    - **Política de privacidade:** quando estiver publicada (rascunho em docs/legal/privacidade.md, por rever).
 3. A app fica "Pending" até ser aprovada; recebes um aviso por email e na app do Intervals.
@@ -21,6 +23,8 @@ Fonte: instruções oficiais do Intervals.icu, forum.intervals.icu/t/2759 (OAuth
    para a página de gestão da app.
 
 ## Notas
+
+- Quem ligou antes de a app pedir `CALENDAR:WRITE` tem de desligar e voltar a ligar para receber os treinos no calendário (o Perfil avisa).
 
 - Não é preciso o atleta ter a app listada publicamente: basta ele carregar no botão.
 - Atividades vindas do Strava não estão disponíveis pela API (regras do Strava).

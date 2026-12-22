@@ -289,6 +289,7 @@ class Seiler(_Base):
 class IntervalsIcu(_Base):
     dias_historico: int = Field(ge=1, le=365)
     intervalo_sincronizacao_min: int = Field(ge=5)
+    dias_calendario: int = Field(ge=1, le=28)
 
 
 class Contas(_Base):

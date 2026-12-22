@@ -37,11 +37,11 @@ def _cadencia(el: ET.Element, p: Passo) -> None:
             el.set("CadenceHigh", str(hi))
 
 
-def para_zwo(t: Treino) -> str:
+def para_zwo(t: Treino, descricao: str | None = None) -> str:
     raiz = ET.Element("workout_file")
     ET.SubElement(raiz, "author").text = "Wattwise"
     ET.SubElement(raiz, "name").text = t.titulo
-    ET.SubElement(raiz, "description").text = t.descricao
+    ET.SubElement(raiz, "description").text = descricao if descricao is not None else t.descricao
     ET.SubElement(raiz, "sportType").text = "bike"
     tags = ET.SubElement(raiz, "tags")
     ET.SubElement(tags, "tag", name="Wattwise")

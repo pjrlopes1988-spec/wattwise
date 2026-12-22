@@ -145,6 +145,16 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
               Ligado. As voltas e os dados de bem-estar entram sozinhos.
               {a.intervals.ultima_sincronizacao ? ` Última atualização: ${new Date(a.intervals.ultima_sincronizacao).toLocaleString('pt-PT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.` : ' A importar as tuas voltas…'}
             </T>
+            {a.intervals.envia_treinos ? (
+              <T estilo={{ fontSize: 13, lineHeight: 19, color: a.intervals.erro_envio ? cor.avisoTexto : cor.ok }}>
+                {a.intervals.erro_envio ? `⚠ ${a.intervals.erro_envio}. Tentamos de novo daqui a pouco.`
+                  : '✓ Os teus treinos dos próximos 7 dias estão no teu calendário do Intervals.icu e atualizam-se sozinhos.'}
+              </T>
+            ) : a.intervals.modo === 'atleta' ? (
+              <T estilo={{ fontSize: 13, lineHeight: 19, color: cor.avisoTexto }}>
+                Para os treinos irem para o teu calendário do Intervals.icu, desliga e volta a ligar (é preciso uma autorização nova).
+              </T>
+            ) : null}
             {msgIntervals ? <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{msgIntervals}</T> : null}
             <Botao secundario icone="sinc" texto="Atualizar agora" aoTocar={async () => {
               try { const r = await api.sincronizar(atleta); setMsgIntervals(r.importadas ? `${r.importadas} voltas novas.` : 'Sem voltas novas.'); await carregar(); }
@@ -158,8 +168,8 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
         ) : oauthIntervals ? (
           <>
             <T estilo={{ lineHeight: 20, color: cor.tinta2 }}>
-              Liga a tua conta do Intervals.icu e as voltas que lá carregares (Garmin, Wahoo, Zwift…) entram sozinhas na Wattwise,
-              com a variabilidade cardíaca e o sono.
+              Liga a tua conta do Intervals.icu: as voltas que lá carregares (Garmin, Wahoo, Zwift…) entram sozinhas na Wattwise,
+              com a variabilidade cardíaca e o sono, e os teus treinos vão sozinhos para o teu calendário do Intervals.
             </T>
             {msgIntervals ? <T estilo={{ fontSize: 12.5, color: cor.perigoTexto }}>{msgIntervals}</T> : null}
             <Botao icone="sinc" texto="Ligar com Intervals.icu" aoTocar={async () => {

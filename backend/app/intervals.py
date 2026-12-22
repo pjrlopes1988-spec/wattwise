@@ -132,6 +132,24 @@ class ClienteIntervals:
     def atletas(self) -> list[dict[str, Any]]:
         return self._get("/athletes").json()
 
+    def _enviar(self, metodo: str, caminho: str, corpo: Any, **params: Any) -> httpx.Response:
+        try:
+            r = self._http.request(metodo, caminho, json=corpo, params=params or None)
+        except httpx.HTTPError as e:
+            raise ErroIntervals(f"sem ligação ao Intervals.icu ({type(e).__name__})") from e
+        if r.status_code >= 400:
+            raise ErroIntervals(f"Intervals.icu respondeu {r.status_code} ao escrever no calendário")
+        return r
+
+    def enviar_eventos(self, eventos: list[dict[str, Any]]) -> None:
+        """Cria ou atualiza (upsert por external_id da mesma app OAuth) treinos no calendário do atleta (D-083)."""
+        self._enviar("POST", "/athlete/0/events/bulk", eventos, upsert="true")
+
+    def apagar_eventos(self, ids_externos: list[str]) -> None:
+        """Apaga eventos criados por esta app (por external_id); os que não existem são ignorados."""
+        if ids_externos:
+            self._enviar("PUT", "/athlete/0/events/bulk-delete", [{"external_id": x} for x in ids_externos])
+
     def atividades(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]:
         return self._get(f"/athlete/{atleta_id}/activities", oldest=oldest.isoformat(), newest=newest.isoformat()).json()
 

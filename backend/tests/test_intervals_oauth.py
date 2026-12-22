@@ -75,7 +75,7 @@ def test_endereco_de_autorizacao_oficial_com_pkce():
     assert (u.scheme, u.netloc, u.path) == ("https", "intervals.icu", "/oauth/authorize")
     assert q["client_id"] == ["cliente-wattwise"]
     assert q["redirect_uri"] == ["https://wattwise.exemplo/intervals/oauth/retorno"]
-    assert q["scope"] == ["ACTIVITY:READ,WELLNESS:READ"]
+    assert q["scope"] == ["ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE"]
     assert q["code_challenge_method"] == ["S256"] and len(q["state"][0]) >= 32
 
 

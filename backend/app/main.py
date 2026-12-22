@@ -301,6 +301,10 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0))
 
     def replanear(reg: AtletaDB, s: Session) -> None:
+        pendentes.add(reg.id)
+        _replanear(reg, s)
+
+    def _replanear(reg: AtletaDB, s: Session) -> None:
         h = hoje_utc()
         ctl, atl, _ = forma_ate(s, reg.id, h)
         reg.perfil = {**reg.perfil, "_plano": {"inicio": h.isoformat(), "ctl": ctl, "atl": atl}}
@@ -478,6 +482,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     @app.post("/atletas/{aid}/manha", status_code=201, dependencies=[Depends(dono)])
     def manha(aid: int, body: Manha, s: Session = Depends(bd)) -> dict[str, Any]:
+        pendentes.add(aid)       # o questionário pode mudar o treino de hoje
         obter(s, aid)
         d = body.data or hoje_utc()
         reg_b = s.scalars(select(BemEstarDB).where(BemEstarDB.atleta_id == aid, BemEstarDB.data == d)).first()
@@ -627,12 +632,14 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.execute(delete(TrocaDB).where(TrocaDB.atleta_id == aid, TrocaDB.data == d))
         s.add(TrocaDB(atleta_id=aid, data=d, treino_id=t.id))
         s.commit()
+        pendentes.add(aid)
         return decidir_dia(s, aid, d)
 
     @app.delete("/atletas/{aid}/hoje/trocar", status_code=204, dependencies=[Depends(dono)])
     def desfazer_troca(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> None:
         s.execute(delete(TrocaDB).where(TrocaDB.atleta_id == aid, TrocaDB.data == (data or hoje_utc())))
         s.commit()
+        pendentes.add(aid)
 
     @app.get("/atletas/{aid}/hoje", dependencies=[Depends(dono)])
     def hoje(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
@@ -711,8 +718,12 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def ligacao_json(lig: LigacaoIntervalsDB | None, s: Session | None = None) -> dict[str, Any] | None:
         if lig is None:
             return None
-        modo = "atleta" if s is not None and s.get(TokenIntervalsDB, lig.atleta_id) else "treinador"
+        tok = s.get(TokenIntervalsDB, lig.atleta_id) if s is not None else None
+        modo = "atleta" if tok else "treinador"
+        envio = envios.get(lig.atleta_id)
         return {"atleta_intervals": lig.atleta_intervals, "ligado_em": lig.ligado_em.isoformat(), "modo": modo,
+                "envia_treinos": bool(tok and "CALENDAR:WRITE" in tok.ambitos),
+                "ultimo_envio": envio[1].isoformat() if envio and envio[1] else None, "erro_envio": envio[2] if envio else None,
                 "ultima_sincronizacao": lig.ultima_sincronizacao.isoformat() if lig.ultima_sincronizacao else None}
 
     # ---------- "Ligar com Intervals": OAuth de cada atleta (D-080) ----------
@@ -722,7 +733,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     trocar = trocar_codigo_oauth or (lambda codigo, verificador, redirect:
                                      trocar_codigo(oauth_id, oauth_segredo, codigo, verificador, redirect))
     fabrica = fabrica_intervals or (lambda token: ClienteIntervals(token=token))
-    AMBITOS = "ACTIVITY:READ,WELLNESS:READ"
+    AMBITOS = "ACTIVITY:READ,WELLNESS:READ,CALENDAR:WRITE"
     pedidos_oauth: dict[str, tuple[int, str, datetime]] = {}   # estado → (atleta, verificador PKCE, validade)
 
     def cifra():  # type: ignore[no-untyped-def]
@@ -748,10 +759,93 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         try:
             token = token_de(s, aid)
             if token:
-                fabrica(token).desligar_app()
+                cli = fabrica(token)
+                tok = s.get(TokenIntervalsDB, aid)
+                if tok is not None and "CALENDAR:WRITE" in tok.ambitos:
+                    h = hoje_utc()
+                    cli.apagar_eventos([id_evento(h + timedelta(days=k)) for k in range(cfg.intervals.dias_calendario + 1)])
+                envios.pop(aid, None)
+                cli.desligar_app()
         except Exception:   # revogar é cortesia: desligar na Wattwise acontece sempre
             logging.getLogger("wattwise").warning("não foi possível revogar o token do Intervals (atleta %s)", aid)
         s.execute(delete(TokenIntervalsDB).where(TokenIntervalsDB.atleta_id == aid))
+
+    # ---------- a app põe os treinos no calendário do Intervals de cada atleta (D-083) ----------
+    envios: dict[int, tuple[str, datetime | None, str | None]] = {}   # atleta → (resumo do último envio, quando, erro)
+    pendentes: set[int] = set()        # atletas cujo plano mudou neste pedido: envia-se no fim (EnviarDepois)
+
+    def id_evento(d: date) -> str:
+        return f"wattwise-{d.isoformat()}"
+
+    def texto_guia(g: dict[str, Any]) -> str:
+        partes = [g["objetivo"], "NO QUE TE VAI AJUDAR\n" + "\n".join(f"- {x}" for x in g["ajuda"]),
+                  "COMO SE FAZ\n" + "\n".join(f"{i + 1}. {x}" for i, x in enumerate(g["como"])),
+                  "COMO TE DEVES SENTIR\n" + g["sensacao"]]
+        if g["dicas"]:
+            partes.append("DICAS\n" + "\n".join(f"- {x}" for x in g["dicas"]))
+        return "\n\n".join(partes) + "\n\nPlaneado pela Wattwise."
+
+    def eventos_calendario(s: Session, aid: int) -> tuple[list[dict[str, Any]], list[str]]:
+        """Treinos de hoje e dos dias seguintes: hoje já adaptado (ou a troca do atleta); os outros como no plano."""
+        reg = obter(s, aid)
+        atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
+        agenda = {t.data: t for t in plano_de(reg, s).treinos()}
+        h = hoje_utc()
+        eventos, apagar = [], []
+        for k in range(cfg.intervals.dias_calendario):
+            d = h + timedelta(days=k)
+            t: Treino | None = None
+            tp = agenda.get(d)
+            if k == 0:
+                r = decidir_dia(s, aid, d)
+                tp = finais.get((aid, d))
+                if r["estado"] == "bloqueado":
+                    tp = None
+                elif r["trocado"]:
+                    t = lib[r["treino"]["opcoes"][0]["id"]]
+            if t is None and tp is not None and tp.papel == "prova":
+                eventos.append({"category": f"RACE_{tp.prioridade if tp.prioridade in ('A', 'B') else 'C'}",
+                                "start_date_local": f"{d.isoformat()}T00:00:00", "type": "Ride",
+                                "name": tp.treino.nome, "external_id": id_evento(d),
+                                "description": f"Prova {tp.prioridade or ''} planeada na Wattwise."})
+                continue
+            if t is None and tp is not None:
+                t = tp.treino
+            if t is None:
+                apagar.append(id_evento(d))
+                continue
+            pot = tem_potencia(atleta, t.ambiente)  # type: ignore[arg-type]
+            g = guiar(t, ftp=atleta.ftp.valor if atleta.ftp else None,
+                      fc_limiar=atleta.fc_limiar.valor if atleta.fc_limiar else None, potencia=pot, cfg=cfg)
+            eventos.append({"category": "WORKOUT", "start_date_local": f"{d.isoformat()}T00:00:00",
+                            "type": "VirtualRide" if t.ambiente == "indoor" else "Ride",
+                            "name": f"{t.nome} · {t.subtitulo}" if t.subtitulo else t.nome, "external_id": id_evento(d),
+                            "moving_time": int(t.segundos), "filename": nome_ficheiro(t, "zwo"),
+                            "file_contents": para_zwo(t, descricao=texto_guia(g))})
+        return eventos, apagar
+
+    def enviar_calendario(aid: int, forcar: bool = False) -> None:
+        """Nunca falha para fora: um erro fica registado e aparece no Perfil; tenta-se de novo na próxima vez."""
+        import hashlib
+        import json as _json
+        with Sessao() as s:
+            tok = s.get(TokenIntervalsDB, aid)
+            if tok is None or "CALENDAR:WRITE" not in tok.ambitos or s.get(AtletaDB, aid) is None:
+                return
+            try:
+                eventos, apagar = eventos_calendario(s, aid)
+                resumo = hashlib.sha256(_json.dumps([eventos, apagar], sort_keys=True).encode()).hexdigest()
+                if not forcar and aid in envios and envios[aid][0] == resumo and envios[aid][2] is None:
+                    return
+                cli = fabrica(token_de(s, aid) or "")
+                if eventos:
+                    cli.enviar_eventos(eventos)
+                cli.apagar_eventos(apagar)
+                envios[aid] = (resumo, datetime.now(timezone.utc), None)
+            except Exception as e:
+                logging.getLogger("wattwise").warning("envio do calendário falhou (atleta %s): %s", aid, e)
+                antes = envios.get(aid)
+                envios[aid] = ("", antes[1] if antes else None, "não foi possível atualizar o calendário do Intervals.icu")
 
     def redirecionar(estado: str) -> RedirectResponse:
         return RedirectResponse(f"{url_site}/?intervals={estado}", status_code=303)
@@ -920,6 +1014,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         except ErroIntervals as e:
             aviso_be = str(e)                 # as voltas entram na mesma
         lig.ultima_sincronizacao = datetime.now(timezone.utc)
+        pendentes.add(reg.id)             # novo dia ou voltas novas: o calendário acompanha
         if importadas:
             replanear(reg, s)
         s.commit()
@@ -1032,7 +1127,26 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     def sincronizar_agora() -> dict[str, Any]:
         with Sessao() as s:
-            return sincronizar_todos(s)
+            r = sincronizar_todos(s)
+        enviar_pendentes()
+        return r
+
+    def enviar_pendentes() -> None:
+        while pendentes:
+            enviar_calendario(pendentes.pop())
+
+    class EnviarDepois:
+        """Depois de cada pedido (e das tarefas em fundo dele), atualiza o calendário de quem mudou."""
+
+        def __init__(self, app_: Any) -> None:
+            self.app = app_
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            await self.app(scope, receive, send)
+            if scope["type"] == "http" and pendentes:
+                await asyncio.to_thread(enviar_pendentes)
+
+    app.add_middleware(EnviarDepois)
 
     app.state.sincronizar_agora = sincronizar_agora
 
