@@ -13,6 +13,7 @@ import { Atletas } from './src/ecras/Atletas';
 import { Entrar } from './src/ecras/Entrar';
 import { FTP } from './src/ecras/FTP';
 import { Galeria } from './src/ecras/Galeria';
+import { EcraSubscrever } from './src/componentes/Subscricao';
 import { Hoje } from './src/ecras/Hoje';
 import { Inscricao } from './src/ecras/Inscricao';
 import { Manha } from './src/ecras/Manha';
@@ -32,7 +33,10 @@ const AVISOS_INTERVALS: Record<string, string> = {
   recusado: 'A ligação ao Intervals.icu não foi autorizada.',
   ja_ligado: 'Essa conta do Intervals.icu já está ligada a outra conta da Wattwise.',
   erro: 'Não foi possível ligar ao Intervals.icu. Tenta outra vez a partir do Perfil.',
+  'pagamento:sucesso': 'Obrigado! A tua subscrição está a ser ativada (pode demorar alguns segundos).',
+  'pagamento:cancelado': 'O pagamento não foi concluído. Podes subscrever quando quiseres, no Perfil.',
 };
+const AVISOS_BONS = ['ligado', 'pagamento:sucesso'];
 
 // no computador, a app fica numa coluna centrada (como no telemóvel) em vez de esticada
 const LARGURA_MAX = 760;
@@ -50,8 +54,12 @@ export default function App() {
   const [versao, setVersao] = useState(0);   // força recarregar depois de guardar
   // ligação do email de recuperação: https://…/?recuperar=CÓDIGO (só na versão web)
   // regresso do Intervals.icu depois de "Ligar com Intervals": /?intervals=ligado|recusado|erro|ja_ligado
-  const [avisoIntervals, setAvisoIntervals] = useState(() =>
-    typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('intervals') : null);
+  // regresso do Stripe: /?pagamento=sucesso|cancelado
+  const [avisoIntervals, setAvisoIntervals] = useState(() => {
+    if (typeof window === 'undefined' || !window.location) return null;
+    const q = new URLSearchParams(window.location.search);
+    return q.get('intervals') ?? (q.get('pagamento') ? `pagamento:${q.get('pagamento')}` : null);
+  });
   const [codigoRecuperar] = useState(() =>
     typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('recuperar') : null);
 
@@ -71,7 +79,10 @@ export default function App() {
     if (avisoIntervals && typeof window !== 'undefined' && window.history) window.history.replaceState(null, '', '/');
     quandoSessaoTerminar(sairDaConta);
     carregarSessao().then((ha) => (ha && !codigoRecuperar ? entrarNaApp() : setFase('entrar')));
+    // o aviso do Stripe (webhook) chega uns segundos depois do regresso: volta a perguntar o estado
+    if (avisoIntervals === 'pagamento:sucesso') [4000, 12000].forEach((ms) => setTimeout(() => api.eu().then(setEu).catch(() => {}), ms));
   }, []);
+  const semAcesso = !!eu && eu.acesso.obrigatorio && eu.acesso.estado === 'expirada' && eu.atleta_id === atleta;
 
   if (!fontes || fase === 'a_carregar') return <View style={{ flex: 1, backgroundColor: cor.fundo }} />;
   const fechar = () => { setSobreposto(null); setVersao((v) => v + 1); };
@@ -102,8 +113,8 @@ export default function App() {
           {erro ? <T estilo={{ padding: 20 }}>Sem ligação ao servidor: {erro}</T> : null}
           {avisoIntervals ? (
             <Pressable accessibilityRole="button" onPress={() => setAvisoIntervals(null)}
-              style={{ margin: 16, marginBottom: 0, padding: 12, borderRadius: 12, backgroundColor: avisoIntervals === 'ligado' ? cor.lima : cor.avisoFundo }}>
-              <T estilo={{ fontFamily: letra.semi, color: avisoIntervals === 'ligado' ? cor.tinta : cor.avisoTexto }}>
+              style={{ margin: 16, marginBottom: 0, padding: 12, borderRadius: 12, backgroundColor: AVISOS_BONS.includes(avisoIntervals) ? cor.lima : cor.avisoFundo }}>
+              <T estilo={{ fontFamily: letra.semi, color: AVISOS_BONS.includes(avisoIntervals) ? cor.tinta : cor.avisoTexto }}>
                 {AVISOS_INTERVALS[avisoIntervals] ?? AVISOS_INTERVALS.erro}  ✕
               </T>
             </Pressable>
@@ -129,13 +140,15 @@ export default function App() {
           ) : null}
           {atleta !== null && !sobreposto && sep !== 'atletas' ? (
             <View style={{ flex: 1 }} key={`${sep}-${versao}`}>
-              {sep === 'hoje' ? <Hoje atleta={atleta} abrirManha={() => setSobreposto('manha')}
+              {semAcesso && (sep === 'hoje' || sep === 'semana') ? <EcraSubscrever /> : null}
+              {sep === 'hoje' && !semAcesso ? <Hoje atleta={atleta} abrirManha={() => setSobreposto('manha')}
                 abrirGaleria={(estado) => { setGaleria({ escolher: true, estado }); setSobreposto('galeria'); }} /> : null}
-              {sep === 'semana' ? <Semana atleta={atleta} abrirGaleria={() => { setGaleria({ escolher: false }); setSobreposto('galeria'); }} /> : null}
+              {sep === 'semana' && !semAcesso ? <Semana atleta={atleta} abrirGaleria={() => { setGaleria({ escolher: false }); setSobreposto('galeria'); }} /> : null}
               {sep === 'progresso' ? <Progresso atleta={atleta} /> : null}
               {sep === 'perfil' ? <Perfil atleta={atleta} abrirFTP={() => setSobreposto('ftp')}
                 sair={() => api.sair().then(sairDaConta)} apagarConta={() => api.apagarConta().then(sairDaConta)}
-                oauthIntervals={!!eu?.intervals_oauth} proprio={eu?.atleta_id === atleta} /> : null}
+                oauthIntervals={!!eu?.intervals_oauth} proprio={eu?.atleta_id === atleta}
+                acesso={eu?.atleta_id === atleta ? eu?.acesso : undefined} /> : null}
             </View>
           ) : null}
         </View>

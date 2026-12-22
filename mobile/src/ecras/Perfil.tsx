@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { api, AtletaJ } from '../api';
+import { Acesso, api, AtletaJ } from '../api';
+import { CartaoSubscricao } from '../componentes/Subscricao';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
 import { AvisoErro, Campo, dataISO, dataPT, LigacoesLegais } from '../componentes/formulario';
 import { cor, letra } from '../tema';
@@ -62,8 +63,8 @@ function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar:
 
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
 
-export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, proprio }:
-  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void>; oauthIntervals: boolean;
+export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, proprio, acesso }:
+  { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void>; oauthIntervals: boolean; acesso?: Acesso;
     proprio: boolean /* o perfil é da conta que entrou (um administrador pode estar a ver outro atleta) */ }) {
   const [msgIntervals, setMsgIntervals] = useState<string | null>(null);
   const [aAdicionar, setAAdicionar] = useState(false);
@@ -181,6 +182,8 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
           <T estilo={{ lineHeight: 20, color: cor.tinta2 }}>A ligação ao Intervals.icu chega em breve. Até lá podes usar a Wattwise com o plano.</T>
         )}
       </Cartao>
+
+      {acesso ? <CartaoSubscricao acesso={acesso} /> : null}
 
       <Cartao estilo={{ gap: 10 }}>
         <EtiquetaSecao>A MINHA CONTA</EtiquetaSecao>

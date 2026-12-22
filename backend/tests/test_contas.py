@@ -40,7 +40,8 @@ def test_inscricao_e_entrada():
     c = app_novo()
     t = inscrever(c, "Ana@Exemplo.pt ")
     eu = c.get("/eu", headers=cab(t)).json()
-    assert eu == {"email": "ana@exemplo.pt", "atleta_id": None, "admin": False, "intervals_oauth": False}
+    assert {k: v for k, v in eu.items() if k != "acesso"} == {"email": "ana@exemplo.pt", "atleta_id": None, "admin": False, "intervals_oauth": False}
+    assert eu["acesso"]["estado"] == "livre"
     r = c.post("/sessoes", json={"email": "ana@exemplo.pt", "senha": SENHA})
     assert r.status_code == 200 and r.json()["token"] != t
     assert c.get("/eu", headers=cab(r.json()["token"])).status_code == 200

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, create_engine
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, LargeBinary, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 
@@ -101,6 +101,18 @@ class BemEstarDB(Base):
     atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), index=True)
     data: Mapped[date] = mapped_column(Date, index=True)
     dados: Mapped[dict] = mapped_column(JSON)       # sono, VFC, FC repouso, questionário
+
+
+class SubscricaoDB(Base):
+    """Estado da subscrição Stripe de uma conta, atualizado pelos avisos (webhooks) do Stripe (D-085)."""
+    __tablename__ = "subscricoes"
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id", ondelete="CASCADE"), primary_key=True)
+    cliente: Mapped[str] = mapped_column(String(100))
+    subscricao: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    estado: Mapped[str] = mapped_column(String(30))
+    fim_periodo: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    renova: Mapped[bool] = mapped_column(Boolean, default=True)
+    atualizada: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
 class TrocaDB(Base):

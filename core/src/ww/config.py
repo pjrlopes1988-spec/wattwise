@@ -286,6 +286,13 @@ class Seiler(_Base):
     fc_ultima_zona: tuple[int, int]
 
 
+class Pagamentos(_Base):
+    dias_experiencia: int = Field(ge=0, le=90)
+    estados_com_acesso: list[str]
+    experiencia_minima_horas: int = Field(ge=0)
+    tolerancia_assinatura_s: int = Field(ge=60)
+
+
 class IntervalsIcu(_Base):
     dias_historico: int = Field(ge=1, le=365)
     intervalo_sincronizacao_min: int = Field(ge=5)
@@ -320,6 +327,7 @@ class Config(_Base):
     qualidade: Qualidade
     intervals: IntervalsIcu
     contas: Contas
+    pagamentos: Pagamentos
     versao: str = ""
 
 

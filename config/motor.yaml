@@ -245,3 +245,10 @@ contas:
   tentativas_max: 5                  # 5 palavras-passe erradas seguidas para o mesmo email...
   bloqueio_min: 15                   # ...bloqueiam a entrada nesse email durante 15 minutos
   recuperacao_min: 60                # a ligação para escolher nova palavra-passe vale 60 minutos e só uma vez
+
+# Subscrição paga com o Stripe (D-085). Só bloqueia quando WATTWISE_PAGAMENTOS=1 no alojamento.
+pagamentos:
+  dias_experiencia: 14               # 14 dias grátis a contar da criação da conta, sem cartão
+  estados_com_acesso: [active, trialing, past_due]   # past_due: pagamento falhou e o Stripe ainda está a tentar
+  experiencia_minima_horas: 48       # se faltarem menos de 48 h de experiência ao subscrever, paga logo (regra do Stripe para trial_end)
+  tolerancia_assinatura_s: 300       # avisos do Stripe com mais de 5 min são recusados

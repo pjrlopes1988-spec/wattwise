@@ -103,7 +103,12 @@ export interface LinhaPainel {
 }
 export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 
-export interface Eu { email: string; atleta_id: number | null; admin: boolean; intervals_oauth: boolean }
+export interface Acesso {
+  estado: 'livre' | 'isento' | 'experiencia' | 'ativa' | 'expirada'; obrigatorio: boolean; stripe: boolean;
+  fim: string | null; dias_restantes: number | null; renova: boolean | null;
+}
+export interface Plano$ { plano: 'mensal' | 'anual'; valor: number; moeda: string; intervalo: string }
+export interface Eu { email: string; atleta_id: number | null; admin: boolean; intervals_oauth: boolean; acesso: Acesso }
 
 // ------------------------------------------------------------ rotas
 export const api = {
@@ -146,6 +151,9 @@ export const api = {
     pedir(`/atletas/${id}/provas`, { method: 'POST', body: JSON.stringify(prova) }),
   apagarProva: (id: number, nome: string, data: string) =>
     pedir(`/atletas/${id}/provas?nome=${encodeURIComponent(nome)}&data=${data}`, { method: 'DELETE' }),
+  planos: () => pedir<Plano$[]>('/pagamentos/planos'),
+  subscrever: (plano: 'mensal' | 'anual') => pedir<{ url: string }>('/pagamentos/subscrever', { method: 'POST', body: JSON.stringify({ plano }) }),
+  gerirSubscricao: () => pedir<{ url: string }>('/pagamentos/gerir', { method: 'POST' }),
   ligarIntervals: () => pedir<{ url: string }>('/intervals/oauth/inicio'),
   desligarIntervals: (id: number) => pedir(`/atletas/${id}/intervals`, { method: 'DELETE' }),
   sincronizar: (id: number) => pedir<{ importadas: number }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),

@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
@@ -22,8 +22,9 @@ from sqlalchemy.orm import Session
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
-                    RecuperacaoDB, SessaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
+                    RecuperacaoDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
+from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
 from app.intervals import (URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
                            medicoes_do_dia, perfil_para_wattwise, trocar_codigo)
 from app.serial import atleta_de_json, atleta_para_json
@@ -55,7 +56,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               codigo_convite: str | None = None, inscricao_aberta: bool | None = None,
               enviar_email: Any = None, trocar_codigo_oauth: Any = None, fabrica_intervals: Any = None,
               intervals_oauth_cliente: str | None = None, chave_cifra: str | None = None,
-              url_site: str | None = None) -> FastAPI:
+              url_site: str | None = None, stripe: Any = None, stripe_segredo_webhook: str | None = None,
+              precos_stripe: dict[str, str] | None = None, pagamentos_obrigatorios: bool | None = None,
+              isentos: tuple[str, ...] | None = None, pagamentos_desde: datetime | None = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
@@ -135,6 +138,57 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         """Só a própria pessoa (ou um administrador) chega aos dados deste atleta."""
         if conta.atleta_id != aid and not e_admin(conta):
             raise HTTPException(403, "sem acesso a este atleta")
+        return conta
+
+    # ---------- subscrição (D-085) ----------
+    chave_stripe = env("WATTWISE_STRIPE_CHAVE", "")
+    stripe_cli = stripe if stripe is not None else (ClienteStripe(chave_stripe) if chave_stripe else None)
+    segredo_webhook = stripe_segredo_webhook if stripe_segredo_webhook is not None else env("WATTWISE_STRIPE_WEBHOOK_SEGREDO", "")
+    precos = precos_stripe if precos_stripe is not None else {
+        k: v for k, v in (("mensal", env("WATTWISE_STRIPE_PRECO_MENSAL", "")), ("anual", env("WATTWISE_STRIPE_PRECO_ANUAL", ""))) if v}
+    obrigatorio = (pagamentos_obrigatorios if pagamentos_obrigatorios is not None
+                   else env("WATTWISE_PAGAMENTOS") == "1") and stripe_cli is not None
+    lista_isentos = set(isentos if isentos is not None else
+                        (normalizar_email(e) for e in env("WATTWISE_ISENTOS", "").split(",") if e.strip()))
+    desde = pagamentos_desde
+    if desde is None and env("WATTWISE_PAGAMENTOS_DESDE"):
+        desde = datetime.fromisoformat(env("WATTWISE_PAGAMENTOS_DESDE", "")).replace(tzinfo=timezone.utc)
+    pg = cfg.pagamentos
+
+    def acesso(s: Session, conta: ContaDB) -> dict[str, Any]:
+        base = {"obrigatorio": obrigatorio, "stripe": stripe_cli is not None, "fim": None, "dias_restantes": None, "renova": None}
+        if stripe_cli is None:
+            return {**base, "estado": "livre"}
+        if e_admin(conta) or conta.email in lista_isentos:
+            return {**base, "estado": "isento"}
+        sub = s.get(SubscricaoDB, conta.id)
+        if sub is not None and sub.estado in pg.estados_com_acesso:
+            return {**base, "estado": "ativa", "fim": sub.fim_periodo.isoformat() if sub.fim_periodo else None, "renova": sub.renova}
+        fim = fim_experiencia(conta)
+        agora_ = datetime.now(timezone.utc)
+        if agora_ < fim:
+            return {**base, "estado": "experiencia", "fim": fim.isoformat(),
+                    "dias_restantes": max(1, -(-int((fim - agora_).total_seconds()) // 86400))}
+        return {**base, "estado": "expirada"}
+
+    def fim_experiencia(conta: ContaDB) -> datetime:
+        inicio = utc(conta.criada)
+        if desde is not None and desde > inicio:
+            inicio = desde
+        return inicio + timedelta(days=pg.dias_experiencia)
+
+    def tem_acesso(s: Session, conta: ContaDB) -> bool:
+        return not obrigatorio or acesso(s, conta)["estado"] != "expirada"
+
+    def pago(aid: int, conta: ContaDB = Depends(dono), s: Session = Depends(bd)) -> ContaDB:
+        """O treino (hoje, plano, galeria, exportar) precisa de subscrição ou dos dias grátis; os dados do atleta não."""
+        if not tem_acesso(s, conta):
+            raise HTTPException(402, "subscricao")
+        return conta
+
+    def conta_paga(conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> ContaDB:
+        if not tem_acesso(s, conta):
+            raise HTTPException(402, "subscricao")
         return conta
 
     def so_admin(conta: ContaDB = Depends(conta_atual)) -> ContaDB:
@@ -254,8 +308,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return r
 
     @app.get("/eu")
-    def eu(conta: ContaDB = Depends(conta_atual)) -> dict[str, Any]:
-        return {"email": conta.email, "atleta_id": conta.atleta_id, "admin": e_admin(conta), "intervals_oauth": bool(oauth_id)}
+    def eu(conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> dict[str, Any]:
+        return {"email": conta.email, "atleta_id": conta.atleta_id, "admin": e_admin(conta), "intervals_oauth": bool(oauth_id),
+                "acesso": acesso(s, conta)}
 
     # ------------------------------------------------------------ cargas, forma e eFTP a partir das atividades
 
@@ -451,7 +506,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ plano e semana
 
-    @app.get("/atletas/{aid}/plano", dependencies=[Depends(dono)])
+    @app.get("/atletas/{aid}/plano", dependencies=[Depends(pago)])
     def plano(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
         p = plano_de(reg, s)
@@ -594,7 +649,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     @app.get("/treinos")
     def galeria(tipo: str | None = None, ambiente: str | None = Query(None, pattern="^(indoor|outdoor)$"),
-                minutos_max: int | None = Query(None, ge=10), conta: ContaDB = Depends(conta_atual)) -> list[dict[str, Any]]:
+                minutos_max: int | None = Query(None, ge=10), conta: ContaDB = Depends(conta_paga)) -> list[dict[str, Any]]:
         """Toda a biblioteca, sem alvos em watts (dependem do atleta: ver /atletas/{id}/treinos/{tid})."""
         out = []
         for t in sorted(lib.values(), key=lambda x: (x.tipo, x.minutos, x.nome)):
@@ -606,7 +661,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                         "passos": [{"segundos": p.segundos, "pct_min": p.pct_min, "pct_max": p.pct_max} for p in t.passos]})
         return out
 
-    @app.get("/atletas/{aid}/treinos/{tid}", dependencies=[Depends(dono)])
+    @app.get("/atletas/{aid}/treinos/{tid}", dependencies=[Depends(pago)])
     def treino_do_atleta(aid: int, tid: str, s: Session = Depends(bd)) -> dict[str, Any]:
         t = lib.get(tid)
         if t is None:
@@ -618,7 +673,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         treino_id: str
         data: date | None = None
 
-    @app.post("/atletas/{aid}/hoje/trocar", dependencies=[Depends(dono)])
+    @app.post("/atletas/{aid}/hoje/trocar", dependencies=[Depends(pago)])
     def trocar_treino(aid: int, body: Troca, s: Session = Depends(bd)) -> dict[str, Any]:
         d = body.data or hoje_utc()
         if d < hoje_utc():
@@ -642,7 +697,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         pendentes.add(aid)
 
-    @app.get("/atletas/{aid}/hoje", dependencies=[Depends(dono)])
+    @app.get("/atletas/{aid}/hoje", dependencies=[Depends(pago)])
     def hoje(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
         return decidir_dia(s, aid, data or hoje_utc())
 
@@ -650,7 +705,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         ambiente: str
         data: date | None = None
 
-    @app.post("/atletas/{aid}/hoje/escolha", dependencies=[Depends(dono)])
+    @app.post("/atletas/{aid}/hoje/escolha", dependencies=[Depends(pago)])
     def escolha(aid: int, body: Escolha, s: Session = Depends(bd)) -> dict[str, Any]:
         d = body.data or hoje_utc()
         r = s.scalars(select(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data == d)).first()
@@ -833,6 +888,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             tok = s.get(TokenIntervalsDB, aid)
             if tok is None or "CALENDAR:WRITE" not in tok.ambitos or s.get(AtletaDB, aid) is None:
                 return
+            dona = s.scalars(select(ContaDB).where(ContaDB.atleta_id == aid)).first()
+            if dona is not None and not tem_acesso(s, dona):
+                return                      # sem subscrição: o calendário do Intervals deixa de receber treinos novos
             try:
                 eventos, apagar = eventos_calendario(s, aid)
                 resumo = hashlib.sha256(_json.dumps([eventos, apagar], sort_keys=True).encode()).hexdigest()
@@ -850,6 +908,89 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     def redirecionar(estado: str) -> RedirectResponse:
         return RedirectResponse(f"{url_site}/?intervals={estado}", status_code=303)
+
+    # ---------- pagamentos com o Stripe (D-085) ----------
+    planos_cache: list[dict[str, Any]] = []
+
+    def stripe_ou_503() -> Any:
+        if stripe_cli is None:
+            raise HTTPException(503, "os pagamentos ainda não estão ativos")
+        return stripe_cli
+
+    @app.get("/pagamentos/planos")
+    def planos(conta: ContaDB = Depends(conta_atual)) -> list[dict[str, Any]]:
+        cli = stripe_ou_503()
+        if not planos_cache:
+            try:
+                for nome, pid in precos.items():
+                    p = cli.preco(pid)
+                    planos_cache.append({"plano": nome, "valor": round(p["unit_amount"] / 100, 2), "moeda": p["currency"],
+                                         "intervalo": (p.get("recurring") or {}).get("interval")})
+            except ErroStripe as e:
+                planos_cache.clear()
+                raise HTTPException(502, str(e))
+        return planos_cache
+
+    class Subscrever(BaseModel):
+        plano: str = Field(pattern="^(mensal|anual)$")
+
+    @app.post("/pagamentos/subscrever")
+    def subscrever(body: Subscrever, conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> dict[str, str]:
+        cli = stripe_ou_503()
+        if body.plano not in precos:
+            raise HTTPException(503, f"o plano {body.plano} ainda não está configurado")
+        fim = fim_experiencia(conta)
+        restam_h = (fim - datetime.now(timezone.utc)).total_seconds() / 3600
+        try:
+            r = cli.criar_checkout(preco=precos[body.plano], conta_id=conta.id, email=conta.email,
+                                   sucesso=f"{url_site}/?pagamento=sucesso", cancelado=f"{url_site}/?pagamento=cancelado",
+                                   fim_experiencia=int(fim.timestamp()) if restam_h >= pg.experiencia_minima_horas else None)
+        except ErroStripe as e:
+            raise HTTPException(502, str(e))
+        return {"url": r["url"]}
+
+    @app.post("/pagamentos/gerir")
+    def gerir_subscricao(conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> dict[str, str]:
+        cli = stripe_ou_503()
+        sub = s.get(SubscricaoDB, conta.id)
+        if sub is None:
+            raise HTTPException(409, "ainda não tens subscrição")
+        try:
+            return {"url": cli.criar_portal(sub.cliente, f"{url_site}/")["url"]}
+        except ErroStripe as e:
+            raise HTTPException(502, str(e))
+
+    @app.post("/pagamentos/stripe/webhook", include_in_schema=False)
+    async def webhook_stripe(pedido: Request) -> dict[str, bool]:
+        corpo = await pedido.body()
+        try:
+            verificar_assinatura(corpo, pedido.headers.get("stripe-signature"), segredo_webhook, pg.tolerancia_assinatura_s)
+        except ErroStripe as e:
+            raise HTTPException(400, str(e))
+        import json as _json
+        ev = _json.loads(corpo)
+        obj = (ev.get("data") or {}).get("object") or {}
+        tipo = ev.get("type", "")
+        with Sessao() as s:
+            if tipo == "checkout.session.completed" and obj.get("client_reference_id") and obj.get("customer"):
+                cid = int(obj["client_reference_id"])
+                if s.get(ContaDB, cid) is not None and s.get(SubscricaoDB, cid) is None:
+                    s.add(SubscricaoDB(conta_id=cid, cliente=str(obj["customer"]), subscricao=obj.get("subscription"),
+                                       estado="incomplete"))
+            elif tipo.startswith("customer.subscription.") and (obj.get("metadata") or {}).get("conta_id"):
+                cid = int(obj["metadata"]["conta_id"])
+                if s.get(ContaDB, cid) is not None:
+                    itens = (obj.get("items") or {}).get("data") or [{}]
+                    fim = itens[0].get("current_period_end")
+                    sub = s.get(SubscricaoDB, cid) or SubscricaoDB(conta_id=cid, cliente=str(obj.get("customer")), estado="")
+                    sub.cliente, sub.subscricao = str(obj.get("customer") or sub.cliente), obj.get("id")
+                    sub.estado = "canceled" if tipo == "customer.subscription.deleted" else str(obj.get("status"))
+                    sub.fim_periodo = datetime.fromtimestamp(fim, timezone.utc) if fim else None
+                    sub.renova = not obj.get("cancel_at_period_end", False)
+                    sub.atualizada = datetime.now(timezone.utc)
+                    s.merge(sub)
+            s.commit()
+        return {"recebido": True}
 
     # ---------- páginas públicas: política de privacidade e termos (D-084) ----------
     @app.get("/privacidade", response_class=HTMLResponse, include_in_schema=False)
@@ -1162,7 +1303,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ exportação de treinos e RGPD
 
-    @app.get("/atletas/{aid}/treinos/{dia}/exportar", response_class=PlainTextResponse, dependencies=[Depends(dono)])
+    @app.get("/atletas/{aid}/treinos/{dia}/exportar", response_class=PlainTextResponse, dependencies=[Depends(pago)])
     def exportar_treino(aid: int, dia: date, formato: str = Query("zwo", pattern="^(zwo|erg|mrc)$"),
                         ambiente: str = Query("indoor"), s: Session = Depends(bd)) -> PlainTextResponse:
         reg = obter(s, aid)
@@ -1222,6 +1363,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             apagar_atleta(s, conta.atleta_id)
         s.execute(delete(SessaoDB).where(SessaoDB.conta_id == conta.id))
         s.execute(delete(RecuperacaoDB).where(RecuperacaoDB.conta_id == conta.id))
+        sub = s.get(SubscricaoDB, conta.id)
+        if sub is not None and sub.subscricao and sub.estado not in ("canceled", "incomplete_expired") and stripe_cli is not None:
+            try:
+                stripe_cli.cancelar(sub.subscricao)       # apagar a conta não pode deixar uma cobrança ativa
+            except ErroStripe:
+                logging.getLogger("wattwise").error("não foi possível cancelar a subscrição %s no Stripe", sub.subscricao)
+        s.execute(delete(SubscricaoDB).where(SubscricaoDB.conta_id == conta.id))
         s.execute(delete(ContaDB).where(ContaDB.id == conta.id))
         s.commit()
 

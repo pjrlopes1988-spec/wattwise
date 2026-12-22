@@ -17,6 +17,21 @@ services:
         sync: false
       - key: WATTWISE_ADMINS           # emails com acesso à área do treinador, separados por vírgulas
         sync: false
+      # Subscrição com o Stripe (D-085): ver docs/pagamentos_stripe.md. WATTWISE_PAGAMENTOS=1 liga a cobrança.
+      - key: WATTWISE_STRIPE_CHAVE
+        sync: false
+      - key: WATTWISE_STRIPE_WEBHOOK_SEGREDO
+        sync: false
+      - key: WATTWISE_STRIPE_PRECO_MENSAL
+        sync: false
+      - key: WATTWISE_STRIPE_PRECO_ANUAL
+        sync: false
+      - key: WATTWISE_PAGAMENTOS
+        sync: false
+      - key: WATTWISE_PAGAMENTOS_DESDE
+        sync: false
+      - key: WATTWISE_ISENTOS
+        sync: false
       # Política de privacidade e termos (D-084): nome/empresa, NIF e morada; email de privacidade; "1" depois da revisão jurídica
       - key: WATTWISE_RESPONSAVEL
         sync: false

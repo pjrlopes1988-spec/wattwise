@@ -564,3 +564,23 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - cópias de segurança guardadas até 30 dias;
   - serviço gratuito por agora;
   - litígios de consumo encaminhados para a lista do consumidor.gov.pt.
+
+## D-085 — Subscrição paga com o Stripe, preparada em modo de teste (22/12/2026)
+- **Pedido:** "prepara em modo de teste, 14 dias grátis".
+- **Fontes oficiais:** especificação da API do Stripe (github.com/stripe/openapi, spec3.json, versão 2026-09-30) e a biblioteca stripe-python (assinatura dos webhooks).
+  - Checkout `mode=subscription` com `client_reference_id`, `customer_email`, `locale=pt` e `subscription_data[trial_end|metadata]`.
+  - Portal do cliente com `/v1/billing_portal/sessions`.
+  - Webhook: HMAC-SHA256 de `t.corpo`, tolerância de 300 s.
+  - O fim do período está em `items.data[].current_period_end`.
+- **14 dias grátis sem cartão,** a contar da criação da conta (ou de `WATTWISE_PAGAMENTOS_DESDE`). Valor em `pagamentos.dias_experiencia`.
+  - Quem subscreve durante os dias grátis só paga quando acabam (`trial_end`).
+  - Se faltarem menos de 48 h, paga logo. A regra de mínimo de 48 h para o `trial_end` vem da documentação do Stripe e não está escrita na especificação: é conservadora.
+- **Acesso:** subscrição em `active`, `trialing` ou `past_due` (pagamento falhado que o Stripe ainda está a tentar cobrar).
+  - Administradores e `WATTWISE_ISENTOS` não pagam.
+  - Sem acesso (402), ficam bloqueados o Hoje, o plano, a galeria, a troca e a exportação de treinos, e deixa-se de enviar treinos para o calendário do Intervals.
+  - **Os dados nunca ficam presos:** o perfil, a exportação de dados (RGPD) e o apagar da conta funcionam sempre.
+- **Só bloqueia com `WATTWISE_PAGAMENTOS=1`.** Sem isso, a subscrição aparece, mas nada fica bloqueado.
+- O estado vem dos avisos do Stripe (`customer.subscription.*`, com `metadata.conta_id`) e fica na tabela nova `subscricoes`.
+- Apagar a conta cancela a subscrição no Stripe.
+- Os preços são lidos do Stripe (`GET /v1/prices/{id}`). O desconto do anual é calculado.
+- **Falta fazer** antes de cobrar a sério: faturação certificada (AT), IVA e termos com as condições de pagamento.
