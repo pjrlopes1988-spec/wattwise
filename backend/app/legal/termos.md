@@ -1,6 +1,6 @@
-# Termos de Utilização da Wattwise
+# Termos de Utilização, Wattwise
 
-Última atualização: 22 de dezembro de 2026
+Última atualização: 23/12/2026
 
 ## 1. O serviço
 

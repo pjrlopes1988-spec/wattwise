@@ -36,3 +36,15 @@ def test_markdown_tabelas_listas_e_escape():
     h = para_html("# T\n\n| a | b |\n| --- | --- |\n| **x** | <y> |\n\n- um\n- dois\n\ntexto www.cnpd.pt")
     assert "<h1>T</h1>" in h and "<td><strong>x</strong></td><td>&lt;y&gt;</td>" in h
     assert "<ul><li>um</li><li>dois</li></ul>" in h and 'href="https://www.cnpd.pt"' in h
+
+
+def test_contactos_com_icones_e_voltar():
+    h = pagina("privacidade", {"WATTWISE_EMAIL_PRIVACIDADE": "dados@exemplo.pt"})
+    assert 'class="contacto"' in h and 'href="mailto:dados@exemplo.pt"' in h and 'href="https://wattwise-exb4.onrender.com"' in h
+    assert 'class="voltar" href="/"' in h and "<h3>" in h and "@email" not in h
+
+
+def test_o_que_a_politica_promete_existe():
+    h = pagina("privacidade", {})
+    for tema in ("Stripe", "Exportar os meus dados", "Apagar a conta e todos os dados", "Não enviamos os teus dados a serviços de inteligência"):
+        assert tema in h, tema

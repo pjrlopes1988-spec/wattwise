@@ -584,3 +584,15 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - Apagar a conta cancela a subscrição no Stripe.
 - Os preços são lidos do Stripe (`GET /v1/prices/{id}`). O desconto do anual é calculado.
 - **Falta fazer** antes de cobrar a sério: faturação certificada (AT), IVA e termos com as condições de pagamento.
+
+## D-086 — Política de privacidade no estilo de puncheur.app/privacy (23/12/2026)
+- **Pedido:** "deves fazer tipo isto https://puncheur.app/privacy". Segui a estrutura e o estilo dessa página, com texto escrito de raiz (nada copiado):
+  - fundo escuro, "← Voltar" no topo e o email e o site com ícones;
+  - listas curtas por origem dos dados ("Quando crias a conta", "As tuas voltas", "Do Intervals.icu"…);
+  - uma lista do que a Wattwise **não** faz;
+  - passos para apagar os dados, uma secção de fase de testes e o contacto no fim.
+- **Mantém-se o que a lei portuguesa e o RGPD exigem** e o exemplo não tem: responsável, base legal, consentimento explícito para os dados de saúde, menores (10 e 14 anos), CNPD e transferências para fora da UE.
+- **Acrescentado o Stripe** (D-085): os dados do cartão não passam pela Wattwise; só guardamos o id de cliente, o estado e a data de renovação.
+- **Promessas novas:** confirmar um pedido de apagamento por email em 2 dias úteis e apagar em até 30 dias.
+- **Botão novo "Exportar os meus dados" no Perfil** (o ficheiro JSON de `/atletas/{id}/exportar`), para que o que a política promete exista na app.
+- Os termos usam o mesmo desenho.

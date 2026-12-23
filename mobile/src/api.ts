@@ -173,4 +173,12 @@ export const api = {
     a.href = URL.createObjectURL(new Blob([texto], { type: 'application/octet-stream' }));
     a.download = nome; a.click(); URL.revokeObjectURL(a.href);
   },
+  /** Todos os dados do atleta num ficheiro JSON (portabilidade, RGPD art. 20.º). */
+  exportarDados: async (id: number) => {
+    const dados = await pedir<unknown>(`/atletas/${id}/exportar`);
+    if (typeof document === 'undefined') throw new ErroApi(0, 'Exportar ainda só funciona na versão web.');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' }));
+    a.download = `wattwise-os-meus-dados-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href);
+  },
 };

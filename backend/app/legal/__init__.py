@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+from datetime import datetime
 from pathlib import Path
 
 PASTA = Path(__file__).parent
@@ -31,6 +32,15 @@ def para_html(md: str) -> str:
     while i < len(linhas):
         ln = linhas[i].rstrip()
         if not ln:
+            i += 1
+        elif ln.startswith("@email ") or ln.startswith("@site "):
+            tipo, valor = ln.split(" ", 1)
+            valor = valor.strip()
+            if tipo == "@site" and valor.startswith("http"):
+                ligacao = f'<a href="{html.escape(valor)}">{html.escape(valor)}</a>'
+            else:
+                ligacao = _inline(valor)
+            out.append(f'<p class="contacto">{ICONES[tipo[1:]]}{ligacao}</p>')
             i += 1
         elif ln.startswith("#"):
             n = len(ln) - len(ln.lstrip("#"))
@@ -56,19 +66,36 @@ def para_html(md: str) -> str:
             out.append("<ul>" + "".join(f"<li>{_inline(x)}</li>" for x in itens) + "</ul>")
         else:
             par = []
-            while i < len(linhas) and linhas[i].strip() and not linhas[i].startswith(("#", "|", "- ")):
+            while i < len(linhas) and linhas[i].strip() and not linhas[i].startswith(("#", "|", "- ", "@email ", "@site ")):
                 par.append(linhas[i].strip())
                 i += 1
             out.append(f"<p>{_inline(' '.join(par))}</p>")
     return "\n".join(out)
 
 
-ESTILO = """body{font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#111827;background:#F3F4F6;margin:0}
-main{max-width:760px;margin:0 auto;padding:28px 20px 60px;background:#fff;line-height:1.6;font-size:15px}
-h1{font-size:26px;line-height:1.25;margin:8px 0 4px}h2{font-size:18px;margin-top:28px}
-table{border-collapse:collapse;width:100%;font-size:13.5px;margin:12px 0}th,td{border:1px solid #E5E7EB;padding:8px;text-align:left;vertical-align:top}
-th{background:#F9FAFB}a{color:#1D4ED8}.aviso{background:#FEF3C7;color:#78350F;padding:10px 12px;border-radius:10px;font-size:13.5px}
-nav{display:flex;gap:16px;font-size:14px;margin-bottom:12px}nav a{text-decoration:none}"""
+_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+ICONES = {
+    "email": _SVG + '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+    "site": _SVG + '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
+}
+
+SETA = _SVG.replace('width="16" height="16"', 'width="18" height="18"') + '<path d="M19 12H5M12 19l-7-7 7-7"/></svg>'
+
+ESTILO = """:root{color-scheme:dark}
+body{margin:0;background:#111418;color:#C9CED6;font-family:Inter,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:28px 24px 72px;line-height:1.6;font-size:16px}
+.voltar{display:inline-flex;align-items:center;gap:8px;color:#F3F4F6;text-decoration:none;font-weight:600;font-size:15px;margin:12px 0 28px}
+h1{color:#FFFFFF;font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.5px}
+h1+p{color:#8B939E;margin-top:0}
+h2{color:#FFFFFF;font-size:21px;margin:40px 0 12px}
+h3{color:#FFFFFF;font-size:16.5px;margin:24px 0 6px}
+p{margin:10px 0}strong{color:#FFFFFF}
+ul{padding-left:22px;margin:8px 0}li{margin:5px 0}li::marker{color:#C6F432}
+a{color:#C6F432;text-decoration:none}a:hover{text-decoration:underline}
+.contacto{display:flex;align-items:center;gap:10px;margin:8px 0;color:#8B939E}
+.aviso{background:#3A2F0B;color:#FDE68A;padding:10px 14px;border-radius:12px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}th,td{border:1px solid #2A3038;padding:8px;text-align:left;vertical-align:top}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid #2A3038;font-size:14px;color:#8B939E;display:flex;gap:18px;flex-wrap:wrap}"""
 
 
 def pagina(nome: str, env: dict[str, str]) -> str:
@@ -87,5 +114,7 @@ def pagina(nome: str, env: dict[str, str]) -> str:
     return (f'<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(titulo)}</title>'
             f"<style>{ESTILO}</style></head><body><main>"
-            f'<nav><a href="/">← Wattwise</a><a href="/privacidade">Privacidade</a><a href="/termos">Termos</a></nav>'
-            f"{aviso}{para_html(md)}</main></body></html>")
+            f'<a class="voltar" href="/">{SETA}Voltar à Wattwise</a>'
+            f"{aviso}{para_html(md)}"
+            f'<footer><span>© {datetime.now().year} Wattwise</span><a href="/privacidade">Política de privacidade</a>'
+            f'<a href="/termos">Termos de utilização</a></footer></main></body></html>')

@@ -188,6 +188,8 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
       <Cartao estilo={{ gap: 10 }}>
         <EtiquetaSecao>A MINHA CONTA</EtiquetaSecao>
         <Botao secundario texto="Terminar sessão" aoTocar={sair} />
+        {proprio ? <Botao secundario icone="descarregar" texto="Exportar os meus dados"
+          aoTocar={() => api.exportarDados(atleta).catch((e) => setErro((e as Error).message))} /> : null}
         <LigacoesLegais />
         {!proprio ? null : !confirmarApagar ? (
           <Pressable accessibilityRole="button" onPress={() => setConfirmarApagar(true)} style={{ minHeight: 44, justifyContent: 'center', alignItems: 'center' }}>
