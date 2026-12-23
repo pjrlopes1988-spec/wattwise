@@ -5,7 +5,7 @@
 ## 1. O serviço
 
 A Wattwise é uma aplicação de treino de ciclismo que propõe um plano e um treino para cada dia, ajustados às tuas voltas,
-ao teu descanso e às tuas sensações. É prestada por {{RESPONSAVEL}}, contacto {{EMAIL}}.
+ao teu descanso e às tuas sensações. É prestada por {{IDENTIFICACAO}}, contacto {{EMAIL}}.
 
 ## 2. Conta
 

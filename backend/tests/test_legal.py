@@ -16,7 +16,7 @@ def test_paginas_publicas_sem_sessao(monkeypatch):
         assert "{{" not in r.text and "Versão provisória" in r.text
 
 
-def test_sem_dados_do_responsavel_fica_visivel_que_falta():
+def test_sem_email_fica_visivel_que_falta():
     h = pagina("privacidade", {})
     assert "[por preencher]" in h and "{{" not in h
 
@@ -48,3 +48,11 @@ def test_o_que_a_politica_promete_existe():
     h = pagina("privacidade", {})
     for tema in ("Stripe", "Exportar os meus dados", "Apagar a conta e todos os dados", "Não enviamos os teus dados a serviços de inteligência"):
         assert tema in h, tema
+
+
+def test_nome_e_nif_do_responsavel():
+    priv, termos = pagina("privacidade", {}), pagina("termos", {})
+    assert "O responsável pelos teus dados é Paulo Lopes." in priv and "241693020" not in priv
+    assert "Paulo Lopes, NIF 241693020, contacto" in termos
+    t2 = pagina("termos", {"WATTWISE_RESPONSAVEL": "Wattwise, Lda.", "WATTWISE_NIF": "500000000", "WATTWISE_MORADA": "Rua X, Porto"})
+    assert "Wattwise, Lda., NIF 500000000, Rua X, Porto, contacto" in t2

@@ -596,3 +596,12 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Promessas novas:** confirmar um pedido de apagamento por email em 2 dias úteis e apagar em até 30 dias.
 - **Botão novo "Exportar os meus dados" no Perfil** (o ficheiro JSON de `/atletas/{id}/exportar`), para que o que a política promete exista na app.
 - Os termos usam o mesmo desenho.
+
+## D-087 — Responsável pelo serviço: Paulo Lopes, NIF 241693020 (23/12/2026)
+- **Pedido:** "mete o meu nome paulo lopes nif 241693020".
+- O nome e o NIF são dados de identificação que a página publica (RGPD art. 13.º; DL 7/2004, art. 10.º). Ficam como valores por defeito em `backend/app/legal/__init__.py`:
+  - na política, só o nome;
+  - nos termos, o nome e o NIF.
+- `WATTWISE_RESPONSAVEL`, `WATTWISE_NIF` e `WATTWISE_MORADA` no Render substituem-nos, por exemplo quando houver empresa.
+- **O email de contacto não fica no repositório,** que é público: vai na variável `WATTWISE_EMAIL_PRIVACIDADE` do Render.
+- A morada só aparece se for definida em `WATTWISE_MORADA`. A lei do comércio eletrónico exige-a quando houver cobrança.

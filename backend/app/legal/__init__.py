@@ -1,7 +1,7 @@
 """Política de privacidade e termos, publicados em /privacidade e /termos (D-084).
 
-Os dados de identificação do responsável não estão no código: vêm de variáveis do alojamento
-(WATTWISE_RESPONSAVEL, WATTWISE_EMAIL_PRIVACIDADE, WATTWISE_EMAIL_FORNECEDOR[_ONDE]).
+Responsável por defeito: Paulo Lopes, NIF 241693020 (D-087). As variáveis do alojamento WATTWISE_RESPONSAVEL,
+WATTWISE_NIF e WATTWISE_MORADA substituem-nos; o email vem de WATTWISE_EMAIL_PRIVACIDADE.
 Enquanto WATTWISE_LEGAL_REVISTO != "1", a página mostra que é uma versão em revisão.
 """
 
@@ -14,6 +14,9 @@ from pathlib import Path
 
 PASTA = Path(__file__).parent
 FALTA = "[por preencher]"
+# Responsável pelo serviço (dados públicos de identificação, indicados pelo Paulo a 23/12/2026); o alojamento pode mudá-los
+RESPONSAVEL = "Paulo Lopes"
+NIF = "241693020"
 
 
 def _inline(t: str) -> str:
@@ -101,7 +104,9 @@ footer{margin-top:48px;padding-top:20px;border-top:1px solid #2A3038;font-size:1
 def pagina(nome: str, env: dict[str, str]) -> str:
     md = (PASTA / f"{nome}.md").read_text(encoding="utf-8")
     valores = {
-        "RESPONSAVEL": env.get("WATTWISE_RESPONSAVEL") or FALTA,
+        "RESPONSAVEL": env.get("WATTWISE_RESPONSAVEL") or RESPONSAVEL,
+        "IDENTIFICACAO": ", ".join(x for x in (env.get("WATTWISE_RESPONSAVEL") or RESPONSAVEL,
+                                                f"NIF {env.get('WATTWISE_NIF') or NIF}", env.get("WATTWISE_MORADA")) if x),
         "EMAIL": env.get("WATTWISE_EMAIL_PRIVACIDADE") or FALTA,
         "EMAIL_FORNECEDOR": env.get("WATTWISE_EMAIL_FORNECEDOR") or "Fornecedor de envio de emails (ainda não ativo)",
         "EMAIL_FORNECEDOR_ONDE": env.get("WATTWISE_EMAIL_FORNECEDOR_ONDE") or "a indicar quando for ativado",
