@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
 import { api, ComCache, Hoje as HojeJ, Treino } from '../api';
-import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, T } from '../componentes/base';
+import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, letra, sombra } from '../tema';
 
@@ -58,9 +58,7 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: cor.tinta, alignItems: 'center', justifyContent: 'center' }}>
-            <Icone nome="logo" cor={cor.lima} tamanho={18} espessura={2.6} />
-          </View>
+          <Logo tamanho={34} />
           <View>
             <T estilo={{ fontFamily: letra.titulo, fontSize: 17 }}>Hoje</T>
             <T estilo={{ fontSize: 12, color: cor.tinta2, fontFamily: letra.medio }}>{dataLonga(h.data)}</T>

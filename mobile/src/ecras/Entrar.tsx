@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { api, ErroApi } from '../api';
-import { Botao, Cartao, Heroi, T } from '../componentes/base';
+import { Botao, Cartao, Heroi, Logo, T } from '../componentes/base';
 import { AvisoErro, Campo, LigacoesLegais } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
@@ -60,7 +60,10 @@ export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; co
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 28, gap: 16 }} keyboardShouldPersistTaps="handled">
       <Heroi estilo={{ gap: 8 }}>
-        <T estilo={{ fontFamily: letra.titulo, fontSize: 30, color: '#FFFFFF' }}>watt<T estilo={{ fontFamily: letra.titulo, fontSize: 30, color: cor.lima }}>wise</T></T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Logo tamanho={40} fundo={null} />
+          <T estilo={{ fontFamily: letra.titulo, fontSize: 30, color: '#FFFFFF' }}>watt<T estilo={{ fontFamily: letra.titulo, fontSize: 30, color: cor.lima }}>wise</T></T>
+        </View>
         <T estilo={{ color: cor.heroiMuted, fontSize: 14.5, lineHeight: 21 }}>
           O teu treinador de ciclismo adaptativo. Todos os dias diz-te o treino certo, conforme o que fizeste, como dormiste e como te sentes.
         </T>

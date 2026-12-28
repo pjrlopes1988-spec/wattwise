@@ -84,9 +84,18 @@ ICONES = {
 
 SETA = _SVG.replace('width="16" height="16"', 'width="18" height="18"') + '<path d="M19 12H5M12 19l-7-7 7-7"/></svg>'
 
+# Marca (D-088): as mesmas barras do ícone da app (mobile/src/componentes/base.tsx, Logo)
+_BARRAS = "".join(f'<rect x="{x}" y="{y}" width="2.6" height="{17.5 - y:g}" rx=".8" fill="#CCFF33" opacity="{o:g}"/>'
+                  for x, y, o in ((3.5, 4.5, 1), (7.1, 10.5, 1), (10.7, 7.5, .55), (14.3, 10.5, 1), (17.9, 4.5, 1)))
+MARCA = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">'
+         '<rect width="24" height="24" rx="5.3" fill="#0E1116"/><g transform="translate(12 12) scale(.93) translate(-12 -12.2)">'
+         + _BARRAS + '<rect x="3.5" y="19.1" width="17" height=".8" rx=".4" fill="#CCFF33" opacity=".35"/></g></svg>')
+FAVICON = "data:image/svg+xml," + MARCA.replace('"', "'").replace("#", "%23").replace("<", "%3C").replace(">", "%3E")
+
 ESTILO = """:root{color-scheme:dark}
 body{margin:0;background:#111418;color:#C9CED6;font-family:Inter,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
 main{max-width:720px;margin:0 auto;padding:28px 24px 72px;line-height:1.6;font-size:16px}
+.marca{display:flex;align-items:center;gap:10px;color:#FFFFFF;font-weight:800;font-size:20px;letter-spacing:-.4px;text-decoration:none;margin-top:4px}.marca b{color:#CCFF33}
 .voltar{display:inline-flex;align-items:center;gap:8px;color:#F3F4F6;text-decoration:none;font-weight:600;font-size:15px;margin:12px 0 28px}
 h1{color:#FFFFFF;font-size:30px;line-height:1.2;margin:0 0 8px;letter-spacing:-.5px}
 h1+p{color:#8B939E;margin-top:0}
@@ -116,7 +125,9 @@ def pagina(nome: str, env: dict[str, str]) -> str:
         '<p class="aviso">Versão provisória, em revisão jurídica.</p>'
     return (f'<!DOCTYPE html><html lang="pt-PT"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(titulo)}</title>'
+            f'<link rel="icon" href="{FAVICON}">'
             f"<style>{ESTILO}</style></head><body><main>"
+            f'<a class="marca" href="/">{MARCA}<span>watt<b>wise</b></span></a>'
             f'<a class="voltar" href="/">{SETA}Voltar à Wattwise</a>'
             f"{aviso}{para_html(md)}"
             f'<footer><span>© {datetime.now().year} Wattwise</span><a href="/privacidade">Política de privacidade</a>'

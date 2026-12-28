@@ -605,3 +605,13 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - `WATTWISE_RESPONSAVEL`, `WATTWISE_NIF` e `WATTWISE_MORADA` no Render substituem-nos, por exemplo quando houver empresa.
 - **O email de contacto não fica no repositório,** que é público: vai na variável `WATTWISE_EMAIL_PRIVACIDADE` do Render.
 - A morada só aparece se for definida em `WATTWISE_MORADA`. A lei do comércio eletrónico exige-a quando houver cobrança.
+
+## D-088 — Logo da Wattwise: blocos de treino (28/12/2026)
+- **Pedido:** "faz um logo". Mostrei três propostas originais e o Paulo escolheu a **A**.
+- **A marca:** cinco barras de um treino de intervalos, a verde-lima `#CCFF33` sobre grafite `#0E1116`. As barras altas ficam nas pontas e a do meio é mais suave, formando um "W". Há uma linha de base por baixo.
+- **Desenho único:** a marca está num quadro 24×24 e é a mesma em todo o lado:
+  - na app, no componente `Logo` (`mobile/src/componentes/base.tsx`), usado no cabeçalho do "Hoje" e no ecrã de entrada;
+  - nas páginas legais, em `MARCA` (`backend/app/legal/__init__.py`), no cabeçalho e no ícone do separador.
+- **Ficheiros gerados a partir do desenho:** `icon.png` (1024, quadrado cheio, porque o sistema arredonda os cantos), `favicon.png`, `splash-icon.png` e os ícones adaptativos de Android (frente, fundo grafite e monocromático).
+- **app.json:** nome "Wattwise", fundo do ícone Android e ecrã de arranque em grafite.
+- Saiu o ícone antigo `logo` (o traço em "W").
