@@ -252,3 +252,13 @@ pagamentos:
   estados_com_acesso: [active, trialing, past_due]   # past_due: pagamento falhou e o Stripe ainda está a tentar
   experiencia_minima_horas: 48       # se faltarem menos de 48 h de experiência ao subscrever, paga logo (regra do Stripe para trial_end)
   tolerancia_assinatura_s: 300       # avisos do Stripe com mais de 5 min são recusados
+
+progresso:
+  # Ecrã Progresso (D-089): janelas dos gráficos e quadros
+  dias_forma: 90                     # condição, fadiga e frescura reais
+  semanas: 12                        # horas e carga por semana
+  janela_curva_dias: 90              # curva de potência: últimos 90 dias contra os 90 anteriores
+  duracoes_curva_s: [5, 15, 60, 300, 1200, 1800]   # têm de estar em eftp.duracoes_curva_s (as guardadas de cada volta)
+  dias_recordes: 28                  # recorde: melhor dos últimos 28 dias acima de todo o histórico anterior
+  dias_zonas: 28
+  dias_bem_estar: 28

@@ -52,6 +52,20 @@ async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   return r.status === 204 ? (undefined as T) : r.json();
 }
 
+/** Ecrã Progresso (D-089). */
+export type Faixa = 'a_calibrar' | 'transicao' | 'fresco' | 'neutra' | 'otima' | 'risco';
+export interface DiaForma { data: string; carga: number; condicao: number; fadiga: number; frescura: number; frescura_pct: number | null; faixa: Faixa }
+export interface Tendencia { media_7d: number | null; media_28d: number | null; serie: [string, number][] }
+export interface Progresso {
+  hoje: string; peso_kg: number; ftp: number | null; eftp: number | null;
+  forma: { agora: DiaForma | null; dias: DiaForma[] };
+  semanas: { inicio: string; horas: number; carga: number; voltas: number }[];
+  curva: { duracao_s: number; atual: number | null; anterior: number | null }[]; janela_curva_dias: number;
+  recordes: { duracao_s: number; potencia: number; anterior: number; data: string }[]; dias_recordes: number;
+  zonas: { segundos: number[]; baixa_s: number; limiar_s: number; alta_s: number; voltas: number; dias: number };
+  bem_estar: Record<'rmssd' | 'fc_repouso' | 'sono_h', Tendencia>;
+}
+
 export interface ComCache<T> { dados: T; offline: boolean; guardadoEm?: string }
 
 /** Lê do servidor e guarda; sem rede, devolve a última cópia guardada. */
@@ -161,6 +175,7 @@ export const api = {
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),
+  progressoComCache: (id: number) => comCache(`progresso:${id}`, () => pedir<Progresso>(`/atletas/${id}/progresso`)),
   /** Descarrega o treino (com a sessão). Na versão web abre a janela de guardar ficheiro. */
   descarregarTreino: async (id: number, data: string, formato: string, ambiente: string) => {
     const r = await fetch(`${BASE}/atletas/${id}/treinos/${data}/exportar?formato=${formato}&ambiente=${ambiente}`,

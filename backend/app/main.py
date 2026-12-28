@@ -36,11 +36,12 @@ from ww.eftp import EsforcoMax, esforcos_da_atividade, estimar
 from ww.explicacao import explicar
 from ww.exportar import nome_ficheiro, para_erg, para_mrc, para_zwo
 from ww.fit.reader import ErroFIT, ler_bytes
-from ww.metrics.load import fator
+from ww.metrics.load import faixa_frescura, fator, serie_forma
 from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, decidir, guarda_rampa, reorganizar_semana
 from ww.perfil import (Atleta, FTPInvalido, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
+from ww.progresso import Volta, bem_estar as tendencias, curva, recordes, semanas, zonas
 from ww.quality.clean import limpar
 from ww.recuperacao import MedicaoVFC, fc_repouso, vfc
 from ww.guia_treino import guiar
@@ -503,6 +504,56 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         reg.perfil = {**atleta_para_json(novo), **{k: v for k, v in reg.perfil.items() if k.startswith("_")}}
         s.commit()
         return {"guardado": True, "avisos": list(avisos), "ftp": body.valor, "desde": d.isoformat()}
+
+    # ------------------------------------------------------------ progresso (D-089)
+
+    @app.get("/atletas/{aid}/progresso", dependencies=[Depends(pago)])
+    def progresso(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        """O que o atleta fez: forma real, semanas, curva de potência, recordes, zonas e bem-estar (só agregação)."""
+        reg = obter(s, aid)
+        atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
+        h, pr = hoje_utc(), cfg.progresso
+        lista = atividades(s, aid)
+        voltas = [Volta(a.data, a.duracao_s, a.carga, tuple((int(d), float(p)) for d, p in a.resumo.get("esforcos", [])),
+                        a.resumo.get("tempo_zonas_potencia")) for a in lista]
+        # forma real, com o mesmo ponto de partida do Intervals que o motor usa (D-075)
+        cargas: dict[date, float] = {}
+        for a in lista:
+            cargas[a.data] = cargas.get(a.data, 0.0) + (a.carga or 0.0)
+        lig = s.get(LigacaoIntervalsDB, aid)
+        dias: list[Any] = []
+        if lig and lig.forma_dia and lig.forma_dia < h and (not cargas or lig.forma_dia < min(cargas)):
+            dias = serie_forma(cargas, cfg.carga_forma, inicio=lig.forma_dia + timedelta(days=1), fim=h,
+                               condicao_inicial=lig.forma_condicao or 0.0, fadiga_inicial=lig.forma_fadiga or 0.0)
+        elif cargas and min(cargas) <= h:
+            dias = serie_forma(cargas, cfg.carga_forma, inicio=min(cargas), fim=h)
+        dias = [x for x in dias if x.data > h - timedelta(days=pr.dias_forma)]
+
+        def dia_json(x: Any) -> dict[str, Any]:
+            return {"data": x.data.isoformat(), "carga": round(x.carga, 1), "condicao": round(x.condicao, 1),
+                    "fadiga": round(x.fadiga, 1), "frescura": round(x.frescura, 1),
+                    "frescura_pct": None if x.frescura_pct is None else round(x.frescura_pct, 1),
+                    "faixa": faixa_frescura(x.frescura_pct, cfg.carga_forma)}
+        bem = {b.data: b.dados for b in s.scalars(select(BemEstarDB).where(
+            BemEstarDB.atleta_id == aid, BemEstarDB.data > h - timedelta(days=pr.dias_bem_estar)))}
+        z = zonas(voltas, h, pr.dias_zonas, cfg.seiler.potencia_ultima_zona)
+        return {
+            "hoje": h.isoformat(), "peso_kg": atleta.peso_kg,
+            "ftp": atleta.ftp.valor if atleta.ftp else None, "eftp": eftp(s, aid, atleta, h),
+            "forma": {"agora": dia_json(dias[-1]) if dias else None, "dias": [dia_json(x) for x in dias]},
+            "semanas": [{"inicio": x.inicio.isoformat(), "horas": x.horas, "carga": x.carga, "voltas": x.voltas}
+                        for x in semanas(voltas, h, pr.semanas)],
+            "curva": [{"duracao_s": c.duracao_s, "atual": c.atual, "anterior": c.anterior}
+                      for c in curva(voltas, h, pr.janela_curva_dias, pr.duracoes_curva_s)],
+            "janela_curva_dias": pr.janela_curva_dias,
+            "recordes": [{"duracao_s": r.duracao_s, "potencia": r.potencia, "anterior": r.anterior, "data": r.data.isoformat()}
+                         for r in recordes(voltas, h, pr.dias_recordes, pr.duracoes_curva_s)],
+            "dias_recordes": pr.dias_recordes,
+            "zonas": {"segundos": list(z.segundos), "baixa_s": z.baixa_s, "limiar_s": z.limiar_s, "alta_s": z.alta_s,
+                      "voltas": z.voltas, "dias": pr.dias_zonas},
+            "bem_estar": {k: {"media_7d": t.media_7d, "media_28d": t.media_28d,
+                              "serie": [[d.isoformat(), x] for d, x in t.serie]} for k, t in tendencias(bem, h, pr.dias_bem_estar).items()},
+        }
 
     # ------------------------------------------------------------ plano e semana
 

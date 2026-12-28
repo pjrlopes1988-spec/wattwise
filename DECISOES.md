@@ -615,3 +615,17 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Ficheiros gerados a partir do desenho:** `icon.png` (1024, quadrado cheio, porque o sistema arredonda os cantos), `favicon.png`, `splash-icon.png` e os ícones adaptativos de Android (frente, fundo grafite e monocromático).
 - **app.json:** nome "Wattwise", fundo do ícone Android e ecrã de arranque em grafite.
 - Saiu o ícone antigo `logo` (o traço em "W").
+
+## D-089 — Progresso com os dados reais do atleta (28/12/2026)
+- **Pedido:** "na parte do progresso gostava de dar mais dados aos atletas".
+- **Cálculos:** o novo módulo `core/src/ww/progresso.py` (com testes) só agrega o que já está guardado. Não há modelos novos nem IA.
+- **O pedido `GET /atletas/{aid}/progresso`** (só o próprio atleta, com acesso pago) devolve:
+  - **Forma real**, nos últimos 90 dias: condição, fadiga e frescura com a faixa. Usa o mesmo ponto de partida do Intervals que o motor (D-075).
+  - **Semanas**, nas últimas 12, de segunda a domingo: horas, carga e número de voltas.
+  - **Melhores esforços** em 5 s, 15 s, 1, 5, 20 e 30 min, nos últimos 90 dias e nos 90 anteriores, com W/kg. Não há 60 min, porque cada volta só guarda até 30 min (`eftp.duracoes_curva_s`).
+  - **Recordes:** o melhor dos últimos 28 dias que supere todo o histórico anterior. Sem histórico anterior não conta.
+  - **Zonas** dos últimos 28 dias: tempo nas 7 zonas de potência e nas 3 de Seiler (`seiler.potencia_ultima_zona`).
+  - **Recuperação:** VFC, FC de repouso e sono, com a média de 7 dias, a de 28 dias e a série.
+- As janelas ficam em `config/motor.yaml`, na secção `progresso`.
+- **Ecrã:** forma real em cima. Seguem-se as semanas, os recordes (só quando existem), os melhores esforços, as zonas, a recuperação, o FTP/eFTP e, no fim, a condição prevista pelo plano.
+- **Nomes das faixas de frescura no ecrã:** Muito fresco, Fresco, Equilibrado, A construir, Cansaço elevado, A calibrar.

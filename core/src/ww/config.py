@@ -293,6 +293,16 @@ class Pagamentos(_Base):
     tolerancia_assinatura_s: int = Field(ge=60)
 
 
+class Progresso(_Base):
+    dias_forma: int = Field(ge=7, le=365)
+    semanas: int = Field(ge=2, le=52)
+    janela_curva_dias: int = Field(ge=7, le=365)
+    duracoes_curva_s: list[int]
+    dias_recordes: int = Field(ge=1, le=365)
+    dias_zonas: int = Field(ge=1, le=365)
+    dias_bem_estar: int = Field(ge=7, le=365)
+
+
 class IntervalsIcu(_Base):
     dias_historico: int = Field(ge=1, le=365)
     intervalo_sincronizacao_min: int = Field(ge=5)
@@ -328,6 +338,7 @@ class Config(_Base):
     intervals: IntervalsIcu
     contas: Contas
     pagamentos: Pagamentos
+    progresso: Progresso
     versao: str = ""
 
 
