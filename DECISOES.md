@@ -629,3 +629,6 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - As janelas ficam em `config/motor.yaml`, na secção `progresso`.
 - **Ecrã:** forma real em cima. Seguem-se as semanas, os recordes (só quando existem), os melhores esforços, as zonas, a recuperação, o FTP/eFTP e, no fim, a condição prevista pelo plano.
 - **Nomes das faixas de frescura no ecrã:** Muito fresco, Fresco, Equilibrado, A construir, Cansaço elevado, A calibrar.
+- **Frescura no mesmo momento (pedido do Paulo):** no Progresso, condição, fadiga e frescura são as três do fim de hoje, já com as voltas de hoje, com frescura = condição − fadiga. A faixa usa essa frescura ÷ condição.
+  - O motor continua a usar a frescura de ontem (D-009) para decidir o treino do dia.
+- **Texto do "Cansaço elevado":** passou a "atenção à recuperação" em vez de "o motor vai aliviar", porque o motor também pesa a VFC, o sono e o questionário.

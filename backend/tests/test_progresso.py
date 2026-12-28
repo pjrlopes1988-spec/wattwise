@@ -32,6 +32,7 @@ def test_progresso_com_voltas_e_bem_estar(cliente, atleta):
     assert [(r["duracao_s"], round(r["potencia"]), round(r["anterior"])) for r in p["recordes"]][:1] == [(5, 260, 230)]
     f = p["forma"]
     assert f["agora"]["condicao"] > 0 and f["agora"]["faixa"] in ("a_calibrar", "transicao", "fresco", "neutra", "otima", "risco")
+    assert f["agora"]["frescura"] == round(f["agora"]["condicao"] - f["agora"]["fadiga"], 1)   # mesmo momento
     assert len(f["dias"]) >= 40 and f["dias"][-1]["data"] == p["hoje"]
     assert p["zonas"]["voltas"] == 1 and sum(p["zonas"]["segundos"]) > 0     # só a volta dos últimos 28 dias
     assert p["bem_estar"]["sono_h"]["media_7d"] == 7.5 and p["bem_estar"]["rmssd"]["serie"][-1][1] == 62

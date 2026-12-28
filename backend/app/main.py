@@ -530,10 +530,12 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         dias = [x for x in dias if x.data > h - timedelta(days=pr.dias_forma)]
 
         def dia_json(x: Any) -> dict[str, Any]:
+            # os três valores no mesmo momento (fim do dia, com as voltas já feitas), para baterem certo no ecrã
+            fr = round(x.condicao, 1) - round(x.fadiga, 1)     # dos valores arredondados: a conta bate certo à vista
+            pct = fr / x.condicao * 100 if x.condicao >= cfg.carga_forma.condicao_minima_para_pct else None
             return {"data": x.data.isoformat(), "carga": round(x.carga, 1), "condicao": round(x.condicao, 1),
-                    "fadiga": round(x.fadiga, 1), "frescura": round(x.frescura, 1),
-                    "frescura_pct": None if x.frescura_pct is None else round(x.frescura_pct, 1),
-                    "faixa": faixa_frescura(x.frescura_pct, cfg.carga_forma)}
+                    "fadiga": round(x.fadiga, 1), "frescura": round(fr, 1),
+                    "frescura_pct": None if pct is None else round(pct, 1), "faixa": faixa_frescura(pct, cfg.carga_forma)}
         bem = {b.data: b.dados for b in s.scalars(select(BemEstarDB).where(
             BemEstarDB.atleta_id == aid, BemEstarDB.data > h - timedelta(days=pr.dias_bem_estar)))}
         z = zonas(voltas, h, pr.dias_zonas, cfg.seiler.potencia_ultima_zona)

@@ -14,7 +14,7 @@ const FAIXAS: Record<Faixa, [string, string, string]> = {   // nome, cor, explic
   fresco: ['Fresco', '#34D399', 'Pronto para um treino duro ou uma prova.'],
   neutra: ['Equilibrado', cor.lima, 'Treino e descanso em equilíbrio.'],
   otima: ['A construir', '#FBBF24', 'Cansaço produtivo: é assim que a condição sobe.'],
-  risco: ['Cansaço elevado', '#F87171', 'Muita carga seguida: o motor vai aliviar.'],
+  risco: ['Cansaço elevado', '#F87171', 'Muita carga seguida: atenção à recuperação.'],
   a_calibrar: ['A calibrar', cor.heroiMuted, 'Com mais semanas de voltas, a frescura fica fiável.'],
 };
 const NOMES_ZONAS = ['Recuperação', 'Resistência', 'Tempo', 'Limiar', 'VO2máx', 'Anaeróbio', 'Neuromuscular'];
@@ -84,6 +84,8 @@ function Forma({ d, L }: { d: ProgressoJ; L: number }) {
   const mx = Math.max(10, ...dias.map((x) => Math.max(x.condicao, x.fadiga)));
   const mn = Math.max(0, Math.min(...dias.map((x) => Math.min(x.condicao, x.fadiga))) - 5);
   const [nome, c, expl] = FAIXAS[a.faixa];
+  const fr = Number(num(a.condicao)) - Number(num(a.fadiga));   // condição − fadiga, tal como aparecem
+
   const subida = dias.length > 7 ? a.condicao - dias[dias.length - 8].condicao : null;
   return (
     <Heroi>
@@ -92,7 +94,7 @@ function Forma({ d, L }: { d: ProgressoJ; L: number }) {
         <Numero rotulo="Condição" valor={num(a.condicao)} cor={cor.lima}
           nota={subida === null ? undefined : `${subida >= 0 ? '+' : ''}${num(subida, 1)} em 7 dias`} />
         <Numero rotulo="Fadiga" valor={num(a.fadiga)} cor={ROXO} />
-        <Numero rotulo="Frescura" valor={`${a.frescura >= 0 ? '+' : ''}${num(a.frescura)}`} cor={c} nota={nome} />
+        <Numero rotulo="Frescura" valor={`${fr >= 0 ? '+' : ''}${fr}`} cor={c} nota={nome} />
       </View>
       <Svg width={L} height={A} accessibilityLabel={`Condição e fadiga nos últimos ${dias.length} dias`}>
         {[0.25, 0.5, 0.75].map((f) => <Line key={f} x1={0} x2={L} y1={A * f} y2={A * f} stroke={cor.heroiLinha} />)}
@@ -105,7 +107,7 @@ function Forma({ d, L }: { d: ProgressoJ; L: number }) {
       </View>
       <T estilo={{ fontSize: 13, color: cor.heroiSuave, lineHeight: 19 }}>
         <T estilo={{ color: c, fontFamily: letra.negrito, fontSize: 13 }}>{nome}. </T>{expl} A condição (verde) é o que construíste nas
-        últimas 6 semanas; a fadiga (roxo), o cansaço dos últimos 7 dias.
+        últimas 6 semanas; a fadiga (roxo), o cansaço dos últimos 7 dias; a frescura é a diferença entre as duas.
       </T>
     </Heroi>
   );
