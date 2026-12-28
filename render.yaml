@@ -40,7 +40,7 @@ services:
       - key: WATTWISE_LEGAL_REVISTO
         sync: false
       - key: WATTWISE_URL_SITE         # endereço usado nas ligações dos emails
-        value: https://wattwise-exb4.onrender.com
+        value: https://wattwisecycling.app
       # "Ligar com Intervals" (D-080): dados da app registada em intervals.icu/oauth/apply → Manage App
       - key: WATTWISE_INTERVALS_CLIENT_ID
         sync: false

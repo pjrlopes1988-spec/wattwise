@@ -8,7 +8,7 @@ A Wattwise é uma aplicação de treino de ciclismo que te dá, todos os dias, o
 fazes, à forma como dormes e às sensações que indicas. O responsável pelos teus dados é {{RESPONSAVEL}}.
 
 @email {{EMAIL}}
-@site https://wattwise-exb4.onrender.com
+@site https://wattwisecycling.app
 
 ## 2. Que dados recolhemos
 

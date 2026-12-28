@@ -40,7 +40,7 @@ def test_markdown_tabelas_listas_e_escape():
 
 def test_contactos_com_icones_e_voltar():
     h = pagina("privacidade", {"WATTWISE_EMAIL_PRIVACIDADE": "dados@exemplo.pt"})
-    assert 'class="contacto"' in h and 'href="mailto:dados@exemplo.pt"' in h and 'href="https://wattwise-exb4.onrender.com"' in h
+    assert 'class="contacto"' in h and 'href="mailto:dados@exemplo.pt"' in h and 'href="https://wattwisecycling.app"' in h
     assert 'class="voltar" href="/"' in h and "<h3>" in h and "@email" not in h
 
 

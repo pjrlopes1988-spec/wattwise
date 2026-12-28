@@ -22,7 +22,7 @@ Sem este passo, o botão "Gerir subscrição" não funciona.
 
 ## 4. Criar o aviso automático (webhook)
 **Developers → Webhooks → Add endpoint:**
-- **URL:** `https://wattwise-exb4.onrender.com/pagamentos/stripe/webhook`
+- **URL:** `https://wattwisecycling.app/pagamentos/stripe/webhook`
 - **Eventos:** `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`,
   `customer.subscription.deleted`
 

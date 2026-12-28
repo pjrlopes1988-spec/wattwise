@@ -19,6 +19,8 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
+      "name": "Wattwise",
+      "lang": "pt-PT",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
