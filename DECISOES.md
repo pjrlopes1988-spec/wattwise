@@ -632,3 +632,12 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Frescura no mesmo momento (pedido do Paulo):** no Progresso, condição, fadiga e frescura são as três do fim de hoje, já com as voltas de hoje, com frescura = condição − fadiga. A faixa usa essa frescura ÷ condição.
   - O motor continua a usar a frescura de ontem (D-009) para decidir o treino do dia.
 - **Texto do "Cansaço elevado":** passou a "atenção à recuperação" em vez de "o motor vai aliviar", porque o motor também pesa a VFC, o sono e o questionário.
+
+## D-090 — FC média durante o sono (28/12/2026)
+- **Pedido:** "tb estás a ter atenção à FC enquanto dorme o atleta". O Paulo deixou a forma ao meu critério.
+- **Importação:** a FC média do sono vem do campo `avgSleepingHR` do bem-estar do Intervals (verificado na especificação oficial da API) e fica como `fc_sono`.
+- **No motor, só substitui.** A FC média do sono é sempre uns batimentos mais alta do que a FC de repouso (a mais baixa da noite), por isso as duas não se misturam na mesma linha de base. Contá-las juntas também daria peso a dobrar ao mesmo sinal.
+  - A FC de repouso continua a ser a principal.
+  - A do sono só é usada quando não há nenhuma FC de repouso nos últimos `recuperacao.fcr_janela_escolha_dias` (28), com as mesmas regras de linha de base e de alerta (`ww.recuperacao.serie_fc_noturna`).
+- **Progresso:** o cartão Recuperação mostra "FC no sono" (média de 7 dias comparada com a de 28) só quando o relógio a mede.
+- **Política de privacidade:** a lista de dados vindos do Intervals inclui agora a FC média durante o sono.

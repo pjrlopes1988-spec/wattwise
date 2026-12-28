@@ -105,3 +105,29 @@ def test_sono_curto(cfg):
     assert sono_curto(5.5, cfg.recuperacao) is True
     assert sono_curto(7.0, cfg.recuperacao) is False
     assert sono_curto(None, cfg.recuperacao) is None
+
+
+# ------------------------------------------------------------ FC durante o sono como substituta (D-090)
+def test_serie_fc_noturna_prefere_fc_de_repouso():
+    from datetime import date, timedelta
+    from ww.recuperacao import serie_fc_noturna
+    d = date(2026, 12, 28)
+    bem = {d - timedelta(days=i): {"fc_repouso": 48, "fc_sono": 55} for i in range(10)}
+    serie, fonte = serie_fc_noturna(bem, d, 28)
+    assert fonte == "fc_repouso" and set(serie.values()) == {48}
+
+
+def test_config_janela_de_escolha_da_fc_noturna():
+    from ww.config import carregar
+    assert carregar().recuperacao.fcr_janela_escolha_dias == 28
+
+
+def test_serie_fc_noturna_usa_a_do_sono_so_sem_fc_de_repouso_recente():
+    from datetime import date, timedelta
+    from ww.recuperacao import serie_fc_noturna
+    d = date(2026, 12, 28)
+    bem = {d - timedelta(days=i): {"fc_sono": 55 + i % 2} for i in range(10)}
+    bem[d - timedelta(days=60)] = {"fc_repouso": 47}          # antiga: não conta para a escolha
+    serie, fonte = serie_fc_noturna(bem, d, 28)
+    assert fonte == "fc_sono" and len(serie) == 10 and d - timedelta(days=60) not in serie
+    assert serie_fc_noturna({}, d, 28) == ({}, None)

@@ -257,20 +257,24 @@ function Zonas({ d }: { d: ProgressoJ }) {
 
 // ------------------------------------------------------------ bem-estar
 function BemEstar({ d }: { d: ProgressoJ }) {
-  const itens: [string, Tendencia, string, number, boolean][] = [   // nome, dados, unidade, casas, "subir é bom"
-    ['VFC', d.bem_estar.rmssd, 'ms', 0, true], ['FC repouso', d.bem_estar.fc_repouso, 'bpm', 0, false], ['Sono', d.bem_estar.sono_h, 'h', 1, true]];
+  type Item = [string, Tendencia, string, number, boolean];   // nome, dados, unidade, casas, "subir é bom"
+  const todos: Item[] = [
+    ['VFC', d.bem_estar.rmssd, 'ms', 0, true], ['FC repouso', d.bem_estar.fc_repouso, 'bpm', 0, false],
+    ['FC no sono', d.bem_estar.fc_sono, 'bpm', 0, false], ['Sono', d.bem_estar.sono_h, 'h', 1, true]];
+  const itens = todos.filter(([n, t]) => n !== 'FC no sono' || t.media_7d !== null);   // só aparece se o relógio a medir
   if (itens.every(([, t]) => t.media_7d === null)) return null;
+  const largura = itens.length === 4 ? '48%' : undefined;
   return (
     <Cartao estilo={{ gap: 12, padding: 18 }}>
       <EtiquetaSecao>RECUPERAÇÃO</EtiquetaSecao>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
         {itens.map(([n, t, u, casas, sobeBom]) => {
           const dif = t.media_7d !== null && t.media_28d ? t.media_7d - t.media_28d : null;
           const bom = dif === null || Math.abs(dif) < (casas ? 0.15 : 1) ? null : (dif > 0) === sobeBom;
           const vals = t.serie.map(([, x]) => x);
           const mn = Math.min(...vals), mx = Math.max(...vals);
           return (
-            <View key={n} style={{ flex: 1, backgroundColor: cor.fundo, borderRadius: 12, padding: 10, gap: 2 }}>
+            <View key={n} style={{ flex: largura ? undefined : 1, width: largura, backgroundColor: cor.fundo, borderRadius: 12, padding: 10, gap: 2 }}>
               <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{n}</T>
               <T estilo={{ fontFamily: letra.titulo, fontSize: 18 }}>{t.media_7d !== null ? num(t.media_7d, casas) : '—'}
                 <T estilo={{ fontSize: 11.5, color: cor.tinta2 }}> {u}</T></T>
@@ -286,7 +290,7 @@ function BemEstar({ d }: { d: ProgressoJ }) {
           );
         })}
       </View>
-      <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 18 }}>Média dos últimos 7 dias, comparada com a de 28 dias (28 d). VFC a subir e FC de repouso a descer costumam indicar boa recuperação.</T>
+      <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 18 }}>Média dos últimos 7 dias, comparada com a de 28 dias (28 d). VFC a subir e FC de repouso (ou no sono) a descer costumam indicar boa recuperação.</T>
     </Cartao>
   );
 }

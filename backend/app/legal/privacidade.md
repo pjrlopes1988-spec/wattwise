@@ -38,7 +38,7 @@ Só recolhemos o que é preciso para te dar o treino. Os dados vêm de ti ou, se
 ### Do Intervals.icu (só se ligares a tua conta)
 
 - As tuas voltas de ciclismo (ficheiros originais)
-- VFC, frequência cardíaca de repouso e sono
+- VFC, frequência cardíaca de repouso, frequência cardíaca média durante o sono e horas de sono
 - Nome, sexo, data de nascimento, peso, FTP e frequências cardíacas, para preencher o perfil
 
 Também **escrevemos** no teu calendário do Intervals.icu os treinos planeados para hoje e para os 6 dias seguintes. Do

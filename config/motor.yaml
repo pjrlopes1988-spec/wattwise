@@ -108,6 +108,7 @@ recuperacao:
   # FC de repouso: mesma abordagem; "elevada" = média de 7 dias acima da faixa
   fcr_largura_faixa_dp: 1.0
   fcr_dias_elevada_alerta: 3         # dias seguidos elevada → sinal de alerta
+  fcr_janela_escolha_dias: 28       # sem FC de repouso nestes dias, a FC média do sono substitui-a (D-090)
   sono_curto_h: 6.0
 
 dados:

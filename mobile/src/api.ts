@@ -63,7 +63,7 @@ export interface Progresso {
   curva: { duracao_s: number; atual: number | null; anterior: number | null }[]; janela_curva_dias: number;
   recordes: { duracao_s: number; potencia: number; anterior: number; data: string }[]; dias_recordes: number;
   zonas: { segundos: number[]; baixa_s: number; limiar_s: number; alta_s: number; voltas: number; dias: number };
-  bem_estar: Record<'rmssd' | 'fc_repouso' | 'sono_h', Tendencia>;
+  bem_estar: Record<'rmssd' | 'fc_repouso' | 'fc_sono' | 'sono_h', Tendencia>;
 }
 
 export interface ComCache<T> { dados: T; offline: boolean; guardadoEm?: string }

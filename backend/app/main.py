@@ -43,7 +43,7 @@ from ww.perfil import (Atleta, FTPInvalido, PerfilInvalido, Prova, ambientes, ag
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
 from ww.progresso import Volta, bem_estar as tendencias, curva, recordes, semanas, zonas
 from ww.quality.clean import limpar
-from ww.recuperacao import MedicaoVFC, fc_repouso, vfc
+from ww.recuperacao import MedicaoVFC, fc_repouso, serie_fc_noturna, vfc
 from ww.guia_treino import guiar
 from ww.treinos import Treino, carregar as carregar_lib, dificuldade_objetiva
 
@@ -636,7 +636,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                                                                            BemEstarDB.data <= d))}
         meds = [MedicaoVFC(x, v.get("fonte_vfc", "manual"), "rmssd", v["rmssd"]) for x, v in bem.items() if v.get("rmssd")]
         lb_vfc = vfc(meds, d, d, cfg.recuperacao)[0] if meds else None
-        fcr = {x: v["fc_repouso"] for x, v in bem.items() if v.get("fc_repouso")}
+        fcr, _ = serie_fc_noturna(bem, d, cfg.recuperacao.fcr_janela_escolha_dias)   # FC do sono só substitui (D-090)
         est_fcr = fc_repouso(fcr, d, d, cfg.recuperacao)[0] if fcr else None
         v = bem.get(d)
         q = None

@@ -18,7 +18,7 @@ def test_progresso_sem_voltas(cliente, atleta):
     assert len(p["semanas"]) == 12 and all(s["voltas"] == 0 for s in p["semanas"])
     assert p["forma"]["agora"] is None and p["recordes"] == []
     assert [c["duracao_s"] for c in p["curva"]] == [5, 15, 60, 300, 1200, 1800]
-    assert p["zonas"]["voltas"] == 0 and set(p["bem_estar"]) == {"rmssd", "fc_repouso", "sono_h"}
+    assert p["zonas"]["voltas"] == 0 and set(p["bem_estar"]) == {"rmssd", "fc_repouso", "fc_sono", "sono_h"}
 
 
 def test_progresso_com_voltas_e_bem_estar(cliente, atleta):

@@ -56,6 +56,8 @@ def medicoes_do_dia(w: dict[str, Any]) -> dict[str, float]:
         out["rmssd"] = float(w["hrv"])
     if w.get("restingHR"):
         out["fc_repouso"] = w["restingHR"]
+    if w.get("avgSleepingHR"):          # FC média durante o sono (D-090)
+        out["fc_sono"] = round(float(w["avgSleepingHR"]), 1)
     if w.get("sleepSecs"):
         out["sono_h"] = round(w["sleepSecs"] / 3600, 1)
     return out

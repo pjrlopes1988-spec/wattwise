@@ -129,11 +129,11 @@ def zonas(voltas: Iterable[Volta], hoje: date, dias: int, ultima_zona: Sequence[
     return Zonas(tuple(tot), s3.baixa_s, s3.limiar_s, s3.alta_s, n)
 
 
-MEDICOES = ("rmssd", "fc_repouso", "sono_h")
+MEDICOES = ("rmssd", "fc_repouso", "fc_sono", "sono_h")
 
 
 def bem_estar(dados: Mapping[date, Mapping[str, Any]], hoje: date, dias: int) -> dict[str, Tendencia]:
-    """VFC (rMSSD), FC de repouso e sono: a série dos últimos `dias` e as médias de 7 e 28 dias."""
+    """VFC (rMSSD), FC de repouso, FC média durante o sono e horas de sono: a série dos últimos `dias` e as médias de 7 e 28 dias."""
     ini = hoje - timedelta(days=dias - 1)
     out = {}
     for k in MEDICOES:

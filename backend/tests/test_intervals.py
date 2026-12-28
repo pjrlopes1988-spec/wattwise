@@ -253,6 +253,12 @@ def _bem(dia, hrv=None, fcr=None, sono_s=None, **outros):
     return {"id": dia, "hrv": hrv, "restingHR": fcr, "sleepSecs": sono_s, "ctl": 50.0, "atl": 50.0, **outros}
 
 
+def test_medicoes_do_dia_inclui_fc_media_durante_o_sono():
+    from app.intervals import medicoes_do_dia
+    assert medicoes_do_dia({"avgSleepingHR": 54.6, "restingHR": 47}) == {"fc_repouso": 47, "fc_sono": 54.6}
+    assert "fc_sono" not in medicoes_do_dia({"avgSleepingHR": None, "hrv": 60})
+
+
 def _app_fixa(falso, dia):
     from datetime import date
     c = com_conta(TestClient(criar_app("sqlite:///:memory:", intervals=falso, relogio=lambda: date.fromisoformat(dia))))

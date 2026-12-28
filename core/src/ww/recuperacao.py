@@ -19,7 +19,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Literal
+from typing import Any, Literal
 
 from ww.config import Recuperacao
 
@@ -156,6 +156,22 @@ def fc_repouso(valores: Mapping[date, float], inicio: date, fim: date, cfg: Recu
         dias_calibracao=cfg.vfc_dias_calibracao,
     )
     return [EstadoFCR(lb, lb.estado == "acima" and lb.dias_seguidos_fora >= cfg.fcr_dias_elevada_alerta) for lb in lbs]
+
+
+def serie_fc_noturna(bem: Mapping[date, Mapping[str, Any]], ate: date, janela_escolha_dias: int
+                     ) -> tuple[dict[date, float], str | None]:
+    """Série para a linha de base da FC noturna (D-090).
+
+    A FC de repouso (a mais baixa da noite) é a principal. A FC média durante o sono é sempre uns batimentos mais
+    alta, por isso não se misturam na mesma linha de base: a do sono só substitui quando não há nenhuma FC de
+    repouso nos últimos `janela_escolha_dias`.
+    """
+    ate_bem = {d: v for d, v in bem.items() if d <= ate}
+    for chave in ("fc_repouso", "fc_sono"):
+        recente = any(v.get(chave) for d, v in ate_bem.items() if d > ate - timedelta(days=janela_escolha_dias))
+        if recente:
+            return {d: float(v[chave]) for d, v in ate_bem.items() if v.get(chave)}, chave
+    return {}, None
 
 
 def sono_curto(horas: float | None, cfg: Recuperacao) -> bool | None:

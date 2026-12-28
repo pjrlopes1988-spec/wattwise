@@ -103,6 +103,7 @@ class Recuperacao(_Base):
     vfc_dias_calibracao: int = Field(ge=7)
     fcr_largura_faixa_dp: float = Field(gt=0)
     fcr_dias_elevada_alerta: int = Field(ge=1)
+    fcr_janela_escolha_dias: int = Field(ge=1, le=365)
     sono_curto_h: float = Field(gt=0)
 
 
