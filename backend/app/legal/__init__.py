@@ -108,8 +108,6 @@ def pagina(nome: str, env: dict[str, str]) -> str:
         "IDENTIFICACAO": ", ".join(x for x in (env.get("WATTWISE_RESPONSAVEL") or RESPONSAVEL,
                                                 f"NIF {env.get('WATTWISE_NIF') or NIF}", env.get("WATTWISE_MORADA")) if x),
         "EMAIL": env.get("WATTWISE_EMAIL_PRIVACIDADE") or FALTA,
-        "EMAIL_FORNECEDOR": env.get("WATTWISE_EMAIL_FORNECEDOR") or "Fornecedor de envio de emails (ainda não ativo)",
-        "EMAIL_FORNECEDOR_ONDE": env.get("WATTWISE_EMAIL_FORNECEDOR_ONDE") or "a indicar quando for ativado",
     }
     for k, v in valores.items():
         md = md.replace("{{" + k + "}}", v)

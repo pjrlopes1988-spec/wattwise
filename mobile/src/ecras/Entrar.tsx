@@ -89,7 +89,7 @@ export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; co
         ) : null}
       </Cartao>
       <T estilo={{ fontSize: 12, color: cor.tinta2, textAlign: 'center', lineHeight: 18 }}>
-        Os teus dados ficam em servidores na União Europeia e só tu os vês. Podes apagar a conta e todos os dados quando quiseres.
+        Os teus dados de treino e de saúde ficam em servidores na União Europeia e só tu os vês. Podes apagar a conta e todos os dados quando quiseres.
         {criar ? ' Ao criares a conta aceitas os termos de utilização.' : ''}
       </T>
       <LigacoesLegais />

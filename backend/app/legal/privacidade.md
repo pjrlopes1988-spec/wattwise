@@ -1,6 +1,6 @@
 # Política de Privacidade, Wattwise
 
-Última atualização: 23/12/2026
+Última atualização: 28/12/2026
 
 ## 1. Quem somos
 
@@ -85,7 +85,7 @@ podes trocar o treino. A Wattwise não é um médico: quando os teus sinais o ju
 - **Intervals.icu:** só se ligares a tua conta, para ler as voltas e os dados de bem-estar e escrever os treinos no teu
   calendário. Fica no Reino Unido, país com decisão de adequação da Comissão Europeia.
 - **Stripe:** só se subscreveres, para tratar o pagamento.
-- **{{EMAIL_FORNECEDOR}}:** para enviar os emails da conta (recuperar a palavra-passe).
+- **Resend (envio de emails):** para enviar os emails da conta (recuperar a palavra-passe). Recebe o teu endereço de email e o conteúdo da mensagem, nunca os teus dados de treino ou de saúde. É uma empresa dos EUA e guarda estes dados nos EUA durante 30 dias, com as garantias do RGPD (cláusulas contratuais-tipo da Comissão Europeia).
 
 Não usamos serviços de estatísticas, redes de publicidade nem intermediários de dados.
 
