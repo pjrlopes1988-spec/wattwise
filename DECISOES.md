@@ -655,4 +655,5 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - **Como funciona:** o `upsert` e o apagar por `external_id` só valem para eventos criados pela mesma app OAuth (especificação oficial de `events/bulk` e `bulk-delete`). Por isso, com a chave, a app lê os eventos de hoje até aos 6 dias seguintes, apaga pelo número só os da Wattwise (`external_id` "wattwise-…" ou a marca "Planeado pela Wattwise" na descrição) e cria os novos. Os eventos do treinador ou do atleta nunca são tocados.
   - Ao desligar, retira os da Wattwise.
   - Erros como o 403 (o atleta não deu acesso pela API) ficam registados e aparecem no painel.
+- **"Este sou eu":** o treinador que também treina liga a própria conta ao seu perfil de atleta (só se esse perfil não tiver a conta de outra pessoa) e continua a ver o separador Atletas.
 - **Painel do treinador:** mostra se o atleta tem conta, se o calendário está ligado, o último envio, o erro e a permissão do Intervals (`icu_permission`).

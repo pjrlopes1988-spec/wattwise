@@ -129,7 +129,7 @@ export default function App() {
           {atleta !== null && sobreposto === 'ftp' ? <FTP atleta={atleta} voltar={fechar} /> : null}
           {atleta !== null && sobreposto === 'galeria' ? <Galeria atleta={atleta} escolher={galeria.escolher} estado={galeria.estado}
             voltar={(trocou) => { fechar(); if (trocou) setSep('hoje'); }} /> : null}
-          {sep === 'atletas' && !sobreposto ? <View style={{ flex: 1 }} key={`atletas-${versao}`}><Atletas abrir={abrirAtleta} /></View> : null}
+          {sep === 'atletas' && !sobreposto ? <View style={{ flex: 1 }} key={`atletas-${versao}`}><Atletas abrir={abrirAtleta} souEu={eu?.atleta_id === null ? entrarNaApp : undefined} /></View> : null}
           {atleta !== null && !sobreposto && sep !== 'atletas' && nomeAtleta && eu?.admin ? (
             <Pressable accessibilityRole="button" onPress={() => setSep('atletas')}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40, paddingHorizontal: 20, backgroundColor: cor.tinta }}>

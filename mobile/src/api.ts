@@ -148,6 +148,7 @@ export const api = {
   calendarioTreinador: (id: number, ativo: boolean) =>
     pedir<{ envia_treinos: boolean; ultimo_envio: string | null; erro_envio: string | null }>(
       `/treinador/atletas/${id}/calendario`, { method: 'PUT', body: JSON.stringify({ ativo }) }),
+  souEu: (id: number) => pedir<{ atleta_id: number }>(`/treinador/atletas/${id}/sou_eu`, { method: 'POST' }),
   verConvite: (codigo: string) => pedir<{ nome: string }>(`/convites/${encodeURIComponent(codigo)}`),
   aceitarConvite: async (codigo: string, email: string, senha: string) => {
     const r = await pedir<{ token: string }>(`/convites/${encodeURIComponent(codigo)}/aceitar`,

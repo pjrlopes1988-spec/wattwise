@@ -1381,6 +1381,18 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         return {"url": f"{url_site}/?convite={codigo}", "expira": expira.isoformat()}
 
+    @app.post("/treinador/atletas/{aid}/sou_eu")
+    def sou_eu(aid: int, conta: ContaDB = Depends(so_admin), s: Session = Depends(bd)) -> dict[str, Any]:
+        """O treinador também treina: liga a própria conta a um perfil de atleta que ainda não tem conta."""
+        obter(s, aid)
+        outra = s.scalars(select(ContaDB).where(ContaDB.atleta_id == aid)).first()
+        if outra is not None and outra.id != conta.id:
+            raise HTTPException(409, "este perfil já tem a conta de outra pessoa")
+        conta.atleta_id = aid
+        s.execute(delete(ConviteDB).where(ConviteDB.atleta_id == aid))
+        s.commit()
+        return {"atleta_id": aid}
+
     def convite_de(s: Session, codigo: str) -> ConviteDB:
         c = s.get(ConviteDB, resumir_token(codigo.strip()))
         if c is None or c.expira < hoje_utc():

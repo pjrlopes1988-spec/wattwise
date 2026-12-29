@@ -133,3 +133,21 @@ def test_painel_mostra_conta_e_calendario(cli, aid):
     cli.put(f"/treinador/atletas/{aid}/calendario", json={"ativo": True})
     linha = next(a for a in cli.get("/treinador/atletas").json()["atletas"] if a["wattwise_id"] == aid)
     assert linha["calendario_treinador"] is True and linha["ultimo_envio"]
+
+
+# ------------------------------------------------------------ o treinador também é atleta
+def test_treinador_liga_a_propria_conta_ao_perfil(cli, aid):
+    _codigo(cli, aid)
+    r = cli.post(f"/treinador/atletas/{aid}/sou_eu")
+    assert r.status_code == 200, r.text
+    eu = cli.get("/eu").json()
+    assert eu["atleta_id"] == aid and eu["admin"] is True
+    linha = next(a for a in cli.get("/treinador/atletas").json()["atletas"] if a["wattwise_id"] == aid)
+    assert linha["tem_conta"] is True
+    assert cli.post(f"/treinador/atletas/{aid}/convite").status_code == 409      # já tem conta: a tua
+
+
+def test_sou_eu_nao_rouba_o_perfil_de_outro(cli, aid):
+    codigo = _codigo(cli, aid)
+    TestClient(cli.app).post(f"/convites/{codigo}/aceitar", json={"email": "a@exemplo.pt", "senha": "palavra-passe-1", "consentimento_dados_saude": True})
+    assert cli.post(f"/treinador/atletas/{aid}/sou_eu").status_code == 409

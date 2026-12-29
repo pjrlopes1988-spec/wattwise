@@ -99,7 +99,7 @@ function Adicionar({ linha, aoAdicionar }: { linha: LinhaPainel; aoAdicionar: (i
 }
 
 /** Convite para o atleta entrar com a própria conta, e treinos no calendário pela chave do treinador (D-091). */
-function AcessoAtleta({ a, aoMudar }: { a: LinhaPainel; aoMudar: () => void }) {
+function AcessoAtleta({ a, aoMudar, souEu }: { a: LinhaPainel; aoMudar: () => void; souEu?: () => void }) {
   const [url, setUrl] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [aMudar, setAMudar] = useState(false);
@@ -137,6 +137,10 @@ function AcessoAtleta({ a, aoMudar }: { a: LinhaPainel; aoMudar: () => void }) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         {a.tem_conta ? <T estilo={{ fontSize: 12.5, color: cor.okTexto, fontFamily: letra.semi }}>✓ Tem conta</T>
           : chip(url ? 'Novo convite' : 'Convidar', convidar)}
+        {!a.tem_conta && souEu ? chip('Este sou eu', async () => {
+          setErro(null);
+          try { await api.souEu(id); souEu(); } catch (e) { setErro((e as Error).message); }
+        }) : null}
         {a.intervals_id ? chip(aMudar ? 'A enviar…' : a.calendario_treinador ? '✓ Treinos no Intervals' : 'Enviar treinos para o Intervals',
           () => calendario(!a.calendario_treinador), !!a.calendario_treinador, aMudar) : null}
       </View>
@@ -154,7 +158,7 @@ function AcessoAtleta({ a, aoMudar }: { a: LinhaPainel; aoMudar: () => void }) {
   );
 }
 
-export function Atletas({ abrir }: { abrir: (id: number, nome: string) => void }) {
+export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) => void; souEu?: () => void }) {
   const [p, setP] = useState<ComCache<Painel> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -215,7 +219,7 @@ export function Atletas({ abrir }: { abrir: (id: number, nome: string) => void }
               {a.treino_hoje ? `Hoje: ${a.treino_hoje}` : 'Hoje: descanso'}{a.intervals_id ? '' : ' · sem Intervals'}
               {a.vfc === 'ok' ? ' · VFC ✓' : a.vfc === 'a_calibrar' ? ' · VFC a calibrar' : ' · sem VFC'}
             </T>
-            <AcessoAtleta a={a} aoMudar={carregar} />
+            <AcessoAtleta a={a} aoMudar={carregar} souEu={souEu} />
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 8, marginTop: 2 }}>
               {[['CONDIÇÃO', a.condicao !== null ? String(Math.round(a.condicao)) : '—'],
                 ['FRESCURA', a.frescura_pct !== null ? `${a.frescura_pct > 0 ? '+' : ''}${Math.round(a.frescura_pct)}%` : '—'],
