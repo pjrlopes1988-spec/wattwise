@@ -1,6 +1,6 @@
 /** Área do treinador: os atletas que treinas no Intervals.icu e o estado de cada um hoje (D-075). */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
 import { api, ComCache, ErroApi, LinhaPainel, Painel } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
@@ -164,6 +164,19 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
   const [aberto, setAberto] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [aLigar, setALigar] = useState<number | null>(null);
+  const [aAtualizar, setAAtualizar] = useState(false);
+  /** Botão atualizar: vai buscar as voltas novas ao Intervals de todos os atletas e recarrega a lista. */
+  async function atualizar() {
+    setAAtualizar(true); setMsg(null);
+    try {
+      const r = await api.sincronizarTodos();
+      const n = Object.values(r).reduce((x, y) => x + y.importadas, 0);
+      const erros = Object.values(r).filter((y) => y.erro).length;
+      await carregar();
+      const h = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+      setMsg(`Atualizado às ${h}. ${n === 1 ? '1 volta nova' : `${n} voltas novas`}${erros ? ` · ${erros} com erro no Intervals` : ''}.`);
+    } catch (e) { setMsg((e as Error).message); await carregar(); } finally { setAAtualizar(false); }
+  }
 
   const carregar = useCallback(async () => {
     try { setErro(null); setP(await api.painelComCache()); } catch (e) { setErro((e as Error).message); }
@@ -183,9 +196,9 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
         <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>Os meus atletas</T>
-        <Pressable accessibilityRole="button" accessibilityLabel="Atualizar" onPress={carregar}
+        <Pressable accessibilityRole="button" accessibilityLabel="Atualizar" onPress={atualizar} disabled={aAtualizar}
           style={[{ width: 44, height: 44, borderRadius: 22, backgroundColor: cor.superficie, alignItems: 'center', justifyContent: 'center' }, sombra]}>
-          <Icone nome="sinc" tamanho={19} espessura={2.2} />
+          {aAtualizar ? <ActivityIndicator color={cor.tinta} /> : <Icone nome="sinc" tamanho={19} espessura={2.2} />}
         </Pressable>
       </View>
 

@@ -188,6 +188,7 @@ export const api = {
   ligarPerfilAoIntervals: (id: number, atleta_intervals: string) =>
     pedir(`/atletas/${id}/intervals`, { method: 'PUT', body: JSON.stringify({ atleta_intervals }) }),
   sincronizar: (id: number) => pedir<{ importadas: number }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
+  sincronizarTodos: () => pedir<Record<string, { importadas: number; erro: string | null }>>('/intervals/sincronizar', { method: 'POST' }),
   painelComCache: () => comCache('painel', () => api.painel()),
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
