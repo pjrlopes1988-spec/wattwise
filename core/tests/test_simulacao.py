@@ -63,3 +63,13 @@ def test_o_atleta_progride(sim):
     # quem cumpre a maior parte do plano tem a Condição a subir ao longo da época
     if comp.cumprimento >= 0.8 and nome != "sem_vfc":
         assert r.dias[-1].condicao > r.dias[27].condicao + 5, (nome, r.dias[27].condicao, r.dias[-1].condicao)
+
+
+def test_verificacao_so_olha_para_a_sequencia_do_proprio_dia():
+    from datetime import date, timedelta
+    from ww.simulacao import _seguidos_ate
+    d = date(2027, 3, 12)
+    altos = {d, d + timedelta(days=1), d + timedelta(days=2)}      # excesso antigo do atleta
+    assert _seguidos_ate(altos, date(2027, 3, 22), set()) == 1      # dias depois não ficam marcados
+    assert _seguidos_ate({d, d + timedelta(days=1)}, d + timedelta(days=2), set()) == 3
+    assert _seguidos_ate({d}, d + timedelta(days=1), {d, d + timedelta(days=1)}) == 0   # etapas seguidas

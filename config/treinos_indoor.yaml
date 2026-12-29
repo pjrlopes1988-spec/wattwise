@@ -2950,3 +2950,236 @@
     rampa: desce
   ambiente: indoor
   base: tempo_3x14_curto
+- id: z2_2h_subidas_indoor
+  nome: Z2 2 h com 3 subidas de 10 min
+  tipo: resistencia
+  dificuldade: 3
+  descricao: 'Duas horas em Z2 com três subidas de 10 min a ritmo firme e cadência mais baixa. Bom para o sábado ou para o
+    rolo. Sensação: 3–4/10, consegues conversar. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 15
+    pct: *id003
+    rampa: sobe
+  - repetir: 3
+    passos:
+    - min: 10
+      pct:
+      - 86
+      - 86
+      cadencia:
+      - 70
+      - 80
+    - min: 20
+      pct:
+      - 67
+      - 67
+  - min: 7
+    pct:
+    - 67
+    - 67
+  - min: 8
+    pct: *id002
+    rampa: desce
+  ambiente: indoor
+  base: z2_2h_subidas
+- id: z2_cadencia_1h45_indoor
+  nome: Z2 1 h 45 com cadência
+  tipo: resistencia
+  dificuldade: 2
+  descricao: 'Z2 com dois minutos de cadência alta a cada 12. Ajuda a passar o tempo no rolo e melhora a pedalada. Sensação:
+    3–4/10, consegues conversar. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 12
+    pct: *id001
+    rampa: sobe
+  - repetir: 7
+    passos:
+    - min: 10
+      pct:
+      - 67
+      - 67
+    - min: 2
+      pct:
+      - 68
+      - 68
+      cadencia:
+      - 100
+      - 110
+  - min: 8
+    pct: *id002
+    rampa: desce
+  ambiente: indoor
+  base: z2_cadencia_1h45
+- id: z2_45_indoor
+  nome: Z2 45 min
+  tipo: resistencia
+  dificuldade: 1
+  descricao: 'Z2 curto para os dias com pouco tempo. Mantém a base aeróbia sem cansar. Sensação: 3–4/10, consegues conversar.
+    No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 10
+    pct: *id004
+    rampa: sobe
+  - min: 30
+    pct:
+    - 67
+    - 67
+  - min: 5
+    pct: *id005
+    rampa: desce
+  ambiente: indoor
+  base: z2_45
+- id: sweetspot_2x8_curto_indoor
+  nome: Sweet spot 2 × 8 min (37 min)
+  tipo: sweetspot
+  dificuldade: 1
+  descricao: 'Dois blocos curtos de sweet spot. Pouco tempo, estímulo útil para o FTP. Sensação nos blocos: 6–7/10, exigente
+    mas controlado. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 10
+    pct: *id004
+    rampa: sobe
+  - repetir: 2
+    passos:
+    - min: 8
+      pct:
+      - 90
+      - 90
+    - min: 3
+      pct:
+      - 55
+      - 55
+  - min: 5
+    pct: *id005
+    rampa: desce
+  ambiente: indoor
+  base: sweetspot_2x8_curto
+- id: tempo_20_curto_indoor
+  nome: Tempo 20 min (35 min)
+  tipo: tempo
+  dificuldade: 2
+  descricao: 'Vinte minutos seguidos a tempo. Rápido e eficaz para manter o ritmo médio. Sensação nos blocos: 5–6/10, só frases
+    curtas. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 10
+    pct: *id004
+    rampa: sobe
+  - min: 20
+    pct:
+    - 80
+    - 80
+  - min: 5
+    pct: *id005
+    rampa: desce
+  ambiente: indoor
+  base: tempo_20_curto
+- id: limiar_2x8_curto_indoor
+  nome: Limiar 2 × 8 min (37 min)
+  tipo: limiar
+  dificuldade: 2
+  descricao: 'Dois blocos de 8 min ao limiar. A versão curta de um treino-chave. Sensação nos blocos: 7–8/10, difícil, só
+    palavras soltas. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 10
+    pct: *id004
+    rampa: sobe
+  - repetir: 2
+    passos:
+    - min: 8
+      pct:
+      - 98
+      - 98
+    - min: 3
+      pct:
+      - 55
+      - 55
+  - min: 5
+    pct: *id005
+    rampa: desce
+  ambiente: indoor
+  base: limiar_2x8_curto
+- id: forca_3x5_curto_indoor
+  nome: Força 3 × 5 min a 60 rpm (36 min)
+  tipo: forca
+  dificuldade: 2
+  descricao: 'Três blocos de cadência baixa em pouco tempo. Força específica na bicicleta. Sentado, tronco estável, força
+    em todo o círculo da pedalada. Parar se houver dor nos joelhos. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 10
+    pct: *id004
+    rampa: sobe
+  - repetir: 3
+    passos:
+    - min: 5
+      pct:
+      - 82
+      - 82
+      cadencia:
+      - 55
+      - 65
+    - min: 2
+      pct:
+      - 55
+      - 55
+  - min: 5
+    pct: *id005
+    rampa: desce
+  ambiente: indoor
+  base: forca_3x5_curto
+- id: limiar_ataques_3x10_indoor
+  nome: Limiar com ataques 3 × 10 min
+  tipo: limiar
+  dificuldade: 3
+  descricao: 'Cada bloco começa com um ataque de 20 s e segue ao limiar. Como responder a um ataque e aguentar o ritmo depois.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 12
+    pct: *id001
+    rampa: sobe
+  - repetir: 3
+    passos:
+    - min: 0.3333333333333333
+      pct:
+      - 150
+      - 150
+    - min: 9.666666666666666
+      pct:
+      - 98
+      - 98
+    - min: 5
+      pct:
+      - 55
+      - 55
+  - min: 8
+    pct: *id002
+    rampa: desce
+  ambiente: indoor
+  base: limiar_ataques_3x10
+- id: subidas_5x6_indoor
+  nome: Subidas 5 × 6 min ao limiar
+  tipo: limiar
+  dificuldade: 3
+  descricao: 'Cinco subidas de 6 min ao limiar com cadência de subida. Ideal numa encosta de 2–3 km ou no rolo. Sensação nos
+    blocos: 7–8/10, difícil, só palavras soltas. No rolo: alvos fixos, em modo ERG.'
+  passos:
+  - min: 12
+    pct: *id001
+    rampa: sobe
+  - repetir: 5
+    passos:
+    - min: 6
+      pct:
+      - 98
+      - 98
+      cadencia:
+      - 70
+      - 80
+    - min: 4
+      pct:
+      - 55
+      - 55
+  - min: 8
+    pct: *id002
+    rampa: desce
+  ambiente: indoor
+  base: subidas_5x6

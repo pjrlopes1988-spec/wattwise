@@ -20,7 +20,7 @@ from ww.metrics.load import fator
 from ww.motor import (Decisao, EstadoAtleta, Feito, Prontidao, Questionario, SinaisDia, avaliar, decidir,
                       guarda_rampa, reorganizar_semana)
 from ww.perfil import Atleta, nivel_regras
-from ww.plano import Plano, TreinoPlaneado, _excesso, gerar
+from ww.plano import Plano, TreinoPlaneado, gerar
 from ww.recuperacao import MedicaoVFC, fc_repouso, vfc
 from ww.treinos import Treino
 
@@ -154,6 +154,16 @@ def simular(atleta: Atleta, lib: dict[str, Treino], cfg: Config, *, inicio: date
     return res
 
 
+def _seguidos_ate(altos: set[date], dia: date, provas: set[date]) -> int:
+    """Dias seguidos de alta intensidade que acabam em `dia`, se este for intenso. Só conta a sequência deste dia:
+    um excesso antigo do próprio atleta (ex.: volta de grupo num dia de descanso) não torna erradas as
+    prescrições das semanas seguintes. Sequências feitas só de dias de prova não contam (D-062)."""
+    seq = [dia]
+    while seq[-1] - timedelta(days=1) in altos:
+        seq.append(seq[-1] - timedelta(days=1))
+    return 0 if all(x in provas for x in seq) else len(seq)
+
+
 def verificar(res: Resultado, cfg: Config, rampa: float, maximo_seguidos: int) -> list[str]:
     """Limites de segurança (spec 7.3) verificados sobre as PRESCRIÇÕES do motor, dia a dia."""
     f_c = fator(cfg.carga_forma.constante_condicao_dias, cfg.carga_forma.fator_media)
@@ -170,7 +180,7 @@ def verificar(res: Resultado, cfg: Config, rampa: float, maximo_seguidos: int) -
         if d.decisao.estado == "vermelho" and p is not None and (p.alta_intensidade or p.papel not in ("recuperacao", "prova")):
             v.append(f"{d.data}: dia vermelho com treino que não é recuperação")
         if p is not None and p.alta_intensidade and p.papel != "prova":
-            if _excesso(altos_feitos | {d.data}, maximo_seguidos, provas):
+            if _seguidos_ate(altos_feitos, d.data, provas) > maximo_seguidos:
                 v.append(f"{d.data}: prescrito mais um dia seguido de alta intensidade")
         if p is not None and p.papel not in ("prova",):
             ontem = cond.get(d.data - timedelta(days=1), 0.0)

@@ -668,3 +668,18 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - São recusadas as combinações impossíveis: horas a menos para os dias escolhidos, mais de 12 h num dia, ou dia longo fora dos dias escolhidos.
 - **Exemplo:** 8 h à terça, quinta, sábado e domingo, com o dia longo ao domingo, dá 1 h 15 + 1 h 15 + 2 h 15 + 3 h 15.
 - **O resto do motor não muda:** continua a receber os minutos de cada dia (`disponibilidade`) e o `dia_longo`. O total escolhido fica em `perfil.horas_semana`. Se alguém mudar os minutos dia a dia, esse total deixa de valer.
+
+## D-093 — Mais treinos na galeria (29/12/2026)
+- **Pedido do Paulo:** mais treinos na galeria, nos tipos que mais faltam.
+- **O que faltava** (contagem por tipo e duração): voltas longas com estrutura ao fim de semana (só havia Z2 simples e poucas variantes), sessões de qualidade de 30–40 min para dias de semana apertados, e treinos específicos de prova (ataques, subidas).
+- **16 treinos novos**, escritos de raiz em `core/tools/gerar_biblioteca.py` e com nomes de marca nossos (D-052):
+  - **Voltas longas, só na rua:** Sorraia (Z2 3 h 30), Sabor (Z2 4 h), Tua (3 h com 4 subidas de 8 min), Ave (volta de grupo 3 h com 8 acelerações de 30 s), Alva (4 h com 3 × 20 min a tempo), Mira (3 h 30 com final a tempo), Arade (3 h com 2 × 20 min de sweet spot).
+  - **Voltas longas, também no rolo:** Ceira (2 h com 3 subidas de 10 min), Coura (1 h 45 com cadência).
+  - **Sessões curtas:** Corgo (Z2 45 min), Soajo (sweet spot 2 × 8 min), Cabreira (tempo 20 min), Montachique (limiar 2 × 8 min), Montemor (força 3 × 5 min).
+  - **Específicos de prova:** Somiedo (limiar com ataques 3 × 10 min), Xorret de Catí (subidas 5 × 6 min ao limiar).
+- **As voltas longas ficam no tipo resistência**, com o trabalho abaixo de 95% do FTP. A Ave tem 4 min acima, abaixo do limite de 5 min, por isso não conta como dia de intensidade alta.
+- **Ficaram de fora:**
+  - um VO2máx 30/30 de 35 min: o motor escolhê-lo-ia em vez da ativação antes das provas, e conta como dia intenso;
+  - uma simulação de corrida e um gravel com acelerações: misturam zonas e não cabem num tipo só. Ficam para uma futura categoria "prova".
+- **Teste de segurança da simulação corrigido:** a verificação de dias seguidos de intensidade alta olhava para o pior momento de todo o histórico. Um excesso antigo do próprio atleta (uma volta de grupo num dia de descanso) marcava como erro todas as prescrições seguintes. Agora conta só a sequência do próprio dia.
+- **Para já, o plano continua a usar a Resistência Z2 (Tejo), esticada até ao tempo do dia longo.** Os treinos novos estão na galeria e no "Mudar treino". Pô-los a rodar no plano fica para a fase dos dois dias longos.

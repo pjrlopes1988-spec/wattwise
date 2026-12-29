@@ -359,6 +359,56 @@ treino("tempo_3x14_curto", "Tempo 3 × 14 min (60 min)", "tempo", 0,
        [{"min": 8, "pct": [45, 75], "rampa": "sobe"}, rep(3, p(14, 76, 85), p(1.5, 50, 60))] + ARR_CURTO,
        "Três blocos de 14 min a tempo com recuperações curtas, numa hora.")
 
+# ================================================================ galeria alargada (D-093)
+# ---- voltas longas de fim de semana (resistência com estrutura; abaixo de 95% do FTP, salvo picos curtos)
+treino("z2_3h30", "Z2 3 h 30", "resistencia", 0, AQ_LONGO + [p(187, 62, 72)] + ARR,
+       "Três horas e meia em Z2, ritmo de conversa. Constrói resistência para provas e voltas longas. Come e bebe a cada 20–30 min.")
+treino("z2_4h", "Z2 4 h", "resistencia", 0, AQ_LONGO + [p(217, 60, 70)] + ARR,
+       "Quatro horas em Z2. O treino de base para gran fondos e maratonas: paciência, alimentação e ritmo certo.")
+treino("longo_subidas_3h", "Volta longa 3 h com 4 subidas", "resistencia", 0,
+       AQ_LONGO + [rep(4, p(8, 84, 92, (70, 85)), p(22, 62, 72)), p(37, 62, 72)] + ARR,
+       "Três horas em Z2 com quatro subidas de 8 min a ritmo forte mas controlado, sentado. Junta resistência e força a subir.")
+treino("longo_grupo_3h", "Volta de grupo 3 h com mudanças de ritmo", "resistencia", 0,
+       AQ_LONGO + [rep(8, p(17.5, 62, 74), p(0.5, 105, 115)), p(13, 62, 72)] + ARR,
+       "Como uma volta de grupo: Z2 com oito acelerações de 30 s (rotundas, saídas de curva, pequenas subidas). Ensina a responder sem rebentar.")
+treino("longo_tempo_4h", "Volta longa 4 h com 3 × 20 min a tempo", "resistencia", 0,
+       AQ_LONGO + [p(60, 62, 72), rep(3, p(20, 76, 85), p(10, 62, 70)), p(67, 62, 72)] + ARR,
+       "Quatro horas com três blocos de 20 min a tempo a meio. Prepara o ritmo de prova longa já com cansaço acumulado.")
+treino("longo_final_forte_3h30", "Volta longa 3 h 30 com final a tempo", "resistencia", 0,
+       AQ_LONGO + [p(150, 62, 72), p(30, 78, 85), p(7, 55, 65)] + ARR,
+       "Duas horas e meia em Z2 e meia hora a tempo no fim, já cansado. Treina o final de uma prova longa.")
+treino("longo_sweetspot_3h", "Volta longa 3 h com 2 × 20 min de sweet spot", "resistencia", 0,
+       AQ_LONGO + [p(45, 62, 72), rep(2, p(20, 88, 92), p(10, 60, 68)), p(52, 62, 72)] + ARR,
+       "Três horas com dois blocos de sweet spot a meio. Uma versão mais curta da volta longa com qualidade.")
+treino("z2_2h_subidas", "Z2 2 h com 3 subidas de 10 min", "resistencia", 0,
+       AQ_LONGO + [rep(3, p(10, 82, 90, (70, 80)), p(20, 62, 72)), p(7, 62, 72)] + ARR,
+       "Duas horas em Z2 com três subidas de 10 min a ritmo firme e cadência mais baixa. Bom para o sábado ou para o rolo.")
+treino("z2_cadencia_1h45", "Z2 1 h 45 com cadência", "resistencia", 0,
+       AQ + [rep(7, p(10, 62, 72), p(2, 65, 72, (100, 110)))] + ARR,
+       "Z2 com dois minutos de cadência alta a cada 12. Ajuda a passar o tempo no rolo e melhora a pedalada.")
+
+# ---- sessões curtas (30–40 min) para dias de semana apertados
+treino("z2_45", "Z2 45 min", "resistencia", 0, AQ_CURTO + [p(30, 62, 72)] + ARR_CURTO,
+       "Z2 curto para os dias com pouco tempo. Mantém a base aeróbia sem cansar.")
+treino("sweetspot_2x8_curto", "Sweet spot 2 × 8 min (37 min)", "sweetspot", 0,
+       AQ_CURTO + [rep(2, p(8, 88, 93), p(3, 50, 60))] + ARR_CURTO,
+       "Dois blocos curtos de sweet spot. Pouco tempo, estímulo útil para o FTP.")
+treino("tempo_20_curto", "Tempo 20 min (35 min)", "tempo", 0, AQ_CURTO + [p(20, 76, 85)] + ARR_CURTO,
+       "Vinte minutos seguidos a tempo. Rápido e eficaz para manter o ritmo médio.")
+treino("limiar_2x8_curto", "Limiar 2 × 8 min (37 min)", "limiar", 0,
+       AQ_CURTO + [rep(2, p(8, 95, 100), p(3, 50, 60))] + ARR_CURTO,
+       "Dois blocos de 8 min ao limiar. A versão curta de um treino-chave.")
+treino("forca_3x5_curto", "Força 3 × 5 min a 60 rpm (36 min)", "forca", 0,
+       AQ_CURTO + [rep(3, p(5, 80, 85, (55, 65)), p(2, 50, 60))] + ARR_CURTO,
+       "Três blocos de cadência baixa em pouco tempo. Força específica na bicicleta.")
+
+# ---- específicos de prova
+treino("limiar_ataques_3x10", "Limiar com ataques 3 × 10 min", "limiar", 0,
+       AQ + [rep(3, p(20 / 60, 140, 160), p(580 / 60, 95, 100), p(5, 50, 60))] + ARR,
+       "Cada bloco começa com um ataque de 20 s e segue ao limiar. Como responder a um ataque e aguentar o ritmo depois.")
+treino("subidas_5x6", "Subidas 5 × 6 min ao limiar", "limiar", 0,
+       AQ + [rep(5, p(6, 95, 102, (70, 80)), p(4, 50, 60))] + ARR,
+       "Cinco subidas de 6 min ao limiar com cadência de subida. Ideal numa encosta de 2–3 km ou no rolo.")
 DURACAO_MAX_INDOOR = 150   # min — igual a config/motor.yaml → indoor.duracao_max_min
 
 

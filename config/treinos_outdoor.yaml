@@ -2665,3 +2665,363 @@
   - *id005
   ambiente: outdoor
   base: tempo_3x14_curto
+- id: z2_3h30
+  nome: Z2 3 h 30
+  tipo: resistencia
+  dificuldade: 3
+  descricao: 'Três horas e meia em Z2, ritmo de conversa. Constrói resistência para provas e voltas longas. Come e bebe a
+    cada 20–30 min. Sensação: 3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - min: 187
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: z2_3h30
+- id: z2_4h
+  nome: Z2 4 h
+  tipo: resistencia
+  dificuldade: 4
+  descricao: 'Quatro horas em Z2. O treino de base para gran fondos e maratonas: paciência, alimentação e ritmo certo. Sensação:
+    3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - min: 217
+    pct:
+    - 60
+    - 70
+  - *id002
+  ambiente: outdoor
+  base: z2_4h
+- id: longo_subidas_3h
+  nome: Volta longa 3 h com 4 subidas
+  tipo: resistencia
+  dificuldade: 4
+  descricao: 'Três horas em Z2 com quatro subidas de 8 min a ritmo forte mas controlado, sentado. Junta resistência e força
+    a subir. Sensação: 3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - repetir: 4
+    passos:
+    - min: 8
+      pct:
+      - 84
+      - 92
+      cadencia:
+      - 70
+      - 85
+    - min: 22
+      pct:
+      - 62
+      - 72
+  - min: 37
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: longo_subidas_3h
+- id: longo_grupo_3h
+  nome: Volta de grupo 3 h com mudanças de ritmo
+  tipo: resistencia
+  dificuldade: 4
+  descricao: 'Como uma volta de grupo: Z2 com oito acelerações de 30 s (rotundas, saídas de curva, pequenas subidas). Ensina
+    a responder sem rebentar. Sensação: 3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - repetir: 8
+    passos:
+    - min: 17.5
+      pct:
+      - 62
+      - 74
+    - min: 0.5
+      pct:
+      - 105
+      - 115
+  - min: 13
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: longo_grupo_3h
+- id: longo_tempo_4h
+  nome: Volta longa 4 h com 3 × 20 min a tempo
+  tipo: resistencia
+  dificuldade: 5
+  descricao: 'Quatro horas com três blocos de 20 min a tempo a meio. Prepara o ritmo de prova longa já com cansaço acumulado.
+    Sensação: 3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - min: 60
+    pct:
+    - 62
+    - 72
+  - repetir: 3
+    passos:
+    - min: 20
+      pct:
+      - 76
+      - 85
+    - min: 10
+      pct:
+      - 62
+      - 70
+  - min: 67
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: longo_tempo_4h
+- id: longo_final_forte_3h30
+  nome: Volta longa 3 h 30 com final a tempo
+  tipo: resistencia
+  dificuldade: 4
+  descricao: 'Duas horas e meia em Z2 e meia hora a tempo no fim, já cansado. Treina o final de uma prova longa. Sensação:
+    3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - min: 150
+    pct:
+    - 62
+    - 72
+  - min: 30
+    pct:
+    - 78
+    - 85
+  - min: 7
+    pct:
+    - 55
+    - 65
+  - *id002
+  ambiente: outdoor
+  base: longo_final_forte_3h30
+- id: longo_sweetspot_3h
+  nome: Volta longa 3 h com 2 × 20 min de sweet spot
+  tipo: resistencia
+  dificuldade: 4
+  descricao: 'Três horas com dois blocos de sweet spot a meio. Uma versão mais curta da volta longa com qualidade. Sensação:
+    3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - min: 45
+    pct:
+    - 62
+    - 72
+  - repetir: 2
+    passos:
+    - min: 20
+      pct:
+      - 88
+      - 92
+    - min: 10
+      pct:
+      - 60
+      - 68
+  - min: 52
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: longo_sweetspot_3h
+- id: z2_2h_subidas
+  nome: Z2 2 h com 3 subidas de 10 min
+  tipo: resistencia
+  dificuldade: 3
+  descricao: 'Duas horas em Z2 com três subidas de 10 min a ritmo firme e cadência mais baixa. Bom para o sábado ou para o
+    rolo. Sensação: 3–4/10, consegues conversar.'
+  passos:
+  - *id003
+  - repetir: 3
+    passos:
+    - min: 10
+      pct:
+      - 82
+      - 90
+      cadencia:
+      - 70
+      - 80
+    - min: 20
+      pct:
+      - 62
+      - 72
+  - min: 7
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: z2_2h_subidas
+- id: z2_cadencia_1h45
+  nome: Z2 1 h 45 com cadência
+  tipo: resistencia
+  dificuldade: 2
+  descricao: 'Z2 com dois minutos de cadência alta a cada 12. Ajuda a passar o tempo no rolo e melhora a pedalada. Sensação:
+    3–4/10, consegues conversar.'
+  passos:
+  - *id001
+  - repetir: 7
+    passos:
+    - min: 10
+      pct:
+      - 62
+      - 72
+    - min: 2
+      pct:
+      - 65
+      - 72
+      cadencia:
+      - 100
+      - 110
+  - *id002
+  ambiente: outdoor
+  base: z2_cadencia_1h45
+- id: z2_45
+  nome: Z2 45 min
+  tipo: resistencia
+  dificuldade: 1
+  descricao: 'Z2 curto para os dias com pouco tempo. Mantém a base aeróbia sem cansar. Sensação: 3–4/10, consegues conversar.'
+  passos:
+  - *id004
+  - min: 30
+    pct:
+    - 62
+    - 72
+  - *id005
+  ambiente: outdoor
+  base: z2_45
+- id: sweetspot_2x8_curto
+  nome: Sweet spot 2 × 8 min (37 min)
+  tipo: sweetspot
+  dificuldade: 1
+  descricao: 'Dois blocos curtos de sweet spot. Pouco tempo, estímulo útil para o FTP. Sensação nos blocos: 6–7/10, exigente
+    mas controlado.'
+  passos:
+  - *id004
+  - repetir: 2
+    passos:
+    - min: 8
+      pct:
+      - 88
+      - 93
+    - min: 3
+      pct:
+      - 50
+      - 60
+  - *id005
+  ambiente: outdoor
+  base: sweetspot_2x8_curto
+- id: tempo_20_curto
+  nome: Tempo 20 min (35 min)
+  tipo: tempo
+  dificuldade: 2
+  descricao: 'Vinte minutos seguidos a tempo. Rápido e eficaz para manter o ritmo médio. Sensação nos blocos: 5–6/10, só frases
+    curtas.'
+  passos:
+  - *id004
+  - min: 20
+    pct:
+    - 76
+    - 85
+  - *id005
+  ambiente: outdoor
+  base: tempo_20_curto
+- id: limiar_2x8_curto
+  nome: Limiar 2 × 8 min (37 min)
+  tipo: limiar
+  dificuldade: 2
+  descricao: 'Dois blocos de 8 min ao limiar. A versão curta de um treino-chave. Sensação nos blocos: 7–8/10, difícil, só
+    palavras soltas.'
+  passos:
+  - *id004
+  - repetir: 2
+    passos:
+    - min: 8
+      pct:
+      - 95
+      - 100
+    - min: 3
+      pct:
+      - 50
+      - 60
+  - *id005
+  ambiente: outdoor
+  base: limiar_2x8_curto
+- id: forca_3x5_curto
+  nome: Força 3 × 5 min a 60 rpm (36 min)
+  tipo: forca
+  dificuldade: 2
+  descricao: Três blocos de cadência baixa em pouco tempo. Força específica na bicicleta. Sentado, tronco estável, força em
+    todo o círculo da pedalada. Parar se houver dor nos joelhos.
+  passos:
+  - *id004
+  - repetir: 3
+    passos:
+    - min: 5
+      pct:
+      - 80
+      - 85
+      cadencia:
+      - 55
+      - 65
+    - min: 2
+      pct:
+      - 50
+      - 60
+  - *id005
+  ambiente: outdoor
+  base: forca_3x5_curto
+- id: limiar_ataques_3x10
+  nome: Limiar com ataques 3 × 10 min
+  tipo: limiar
+  dificuldade: 3
+  descricao: 'Cada bloco começa com um ataque de 20 s e segue ao limiar. Como responder a um ataque e aguentar o ritmo depois.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 0.3333333333333333
+      pct:
+      - 140
+      - 160
+    - min: 9.666666666666666
+      pct:
+      - 95
+      - 100
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: limiar_ataques_3x10
+- id: subidas_5x6
+  nome: Subidas 5 × 6 min ao limiar
+  tipo: limiar
+  dificuldade: 3
+  descricao: 'Cinco subidas de 6 min ao limiar com cadência de subida. Ideal numa encosta de 2–3 km ou no rolo. Sensação nos
+    blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 5
+    passos:
+    - min: 6
+      pct:
+      - 95
+      - 102
+      cadencia:
+      - 70
+      - 80
+    - min: 4
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: subidas_5x6
