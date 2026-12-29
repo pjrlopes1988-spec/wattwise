@@ -343,3 +343,14 @@ def test_listas_de_voltas_nao_carregam_os_ficheiros_fit(cli, falso):
         sa_inspect(AtividadeDB).mapper.attrs["ficheiro"].deferred
     r = cli.post("/intervals/atletas/i500/adicionar", json={"consentimento_confirmado": True, "nivel": "intermedio", "disciplina": "estrada"})
     assert r.json()["sincronizacao"]["importadas"] == 2
+
+
+def test_ligar_perfil_existente_ao_intervals(cli, falso, aid):
+    """O atleta criou conta sozinho; o treinador liga esse perfil ao atleta que o segue no Intervals."""
+    r = cli.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
+    assert r.status_code == 200, r.text
+    assert cli.post(f"/atletas/{aid}/intervals/sincronizar").json()["importadas"] == 2
+    # o mesmo atleta do Intervals não fica ligado a dois perfis
+    from conftest import PERFIL
+    outro = cli.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
+    assert cli.put(f"/atletas/{outro}/intervals", json={"atleta_intervals": "i500"}).status_code == 409

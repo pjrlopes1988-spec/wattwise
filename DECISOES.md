@@ -691,3 +691,8 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - A coluna `ficheiro` passa a ser carregada só quando é pedida (`deferred`). Não muda nada na base de dados.
   - A sincronização grava cada volta logo a seguir a importá-la e larga o FIT da memória antes de passar à seguinte.
 - **O FIT original continua guardado tal como está**, para auditoria e para o RGPD (D-018).
+
+## D-095 — Ligar ao Intervals um perfil criado pelo próprio atleta (29/12/2026)
+- **Caso:** o César criou conta sozinho, com o código geral, e o seu próprio perfil, sem ligação ao Intervals. Ao mesmo tempo, adicionou o Paulo como treinador no Intervals. Na Wattwise apareciam duas linhas: o perfil dele "sem Intervals" e o atleta do Intervals "por adicionar".
+- **Solução:** no cartão de cada atleta "por adicionar", a app mostra os perfis da Wattwise ainda sem Intervals, com o botão "É o perfil de …". Ao carregar, liga esse perfil ao atleta do Intervals (`PUT /atletas/{id}/intervals`, só para o administrador) e importa logo as voltas.
+- **Regra nova:** um atleta do Intervals só pode estar ligado a um perfil da Wattwise. A segunda ligação é recusada com o erro 409.

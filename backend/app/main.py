@@ -1177,6 +1177,10 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     @app.put("/atletas/{aid}/intervals", dependencies=[Depends(so_admin)])
     def ligar_intervals(aid: int, body: LigarIntervals, s: Session = Depends(bd)) -> dict[str, Any]:
         obter(s, aid)
+        outro = s.scalars(select(LigacaoIntervalsDB).where(LigacaoIntervalsDB.atleta_intervals == body.atleta_intervals,
+                                                           LigacaoIntervalsDB.atleta_id != aid)).first()
+        if outro is not None:
+            raise HTTPException(409, "este atleta do Intervals já está ligado a outro perfil da Wattwise")
         lig = s.get(LigacaoIntervalsDB, aid)
         if lig is None:
             lig = LigacaoIntervalsDB(atleta_id=aid, atleta_intervals=body.atleta_intervals, ligado_em=datetime.now(timezone.utc))

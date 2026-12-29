@@ -163,6 +163,7 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
   const [erro, setErro] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [aLigar, setALigar] = useState<number | null>(null);
 
   const carregar = useCallback(async () => {
     try { setErro(null); setP(await api.painelComCache()); } catch (e) { setErro((e as Error).message); }
@@ -175,6 +176,7 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
   const { atletas, data, aviso } = p.dados;
   const naWattwise = atletas.filter((a) => a.wattwise_id !== null);
   const porAdicionar = atletas.filter((a) => a.wattwise_id === null);
+  const semIntervals = naWattwise.filter((a) => !a.intervals_id);
   const conta = (e: string) => naWattwise.filter((a) => a.estado === e).length;
 
   return (
@@ -251,6 +253,27 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
               </Pressable>
             ) : null}
           </View>
+          {aberto !== a.intervals_id && semIntervals.length ? (
+            <View style={{ gap: 6, marginTop: 10, borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 10 }}>
+              <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>Já criou conta na Wattwise? Liga-o ao perfil dele:</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {semIntervals.map((w) => (
+                  <Pressable key={w.wattwise_id} accessibilityRole="button" disabled={aLigar !== null}
+                    onPress={async () => {
+                      setALigar(w.wattwise_id); setMsg(null);
+                      try {
+                        await api.ligarPerfilAoIntervals(w.wattwise_id!, a.intervals_id!);
+                        const r = await api.sincronizar(w.wattwise_id!);
+                        setMsg(`${w.nome} ligado ao Intervals. Importadas ${r.importadas} voltas.`); carregar();
+                      } catch (e) { setMsg((e as Error).message); } finally { setALigar(null); }
+                    }}
+                    style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: cor.fundo }}>
+                    <T estilo={{ fontSize: 12.5, fontFamily: letra.semi }}>{aLigar === w.wattwise_id ? 'A ligar e a importar…' : `É o perfil de ${w.nome}`}</T>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {aberto === a.intervals_id ? (
             <Adicionar linha={a} aoAdicionar={(_, n) => { setAberto(null); setMsg(`${a.nome} adicionado. Importadas ${n} voltas.`); carregar(); }} />
           ) : null}
