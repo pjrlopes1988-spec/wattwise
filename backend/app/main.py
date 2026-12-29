@@ -41,6 +41,7 @@ from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, deci
 from ww.perfil import (Atleta, FTPInvalido, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
+from ww.horas import HorasInvalidas, repartir_horas
 from ww.progresso import Volta, bem_estar as tendencias, curva, recordes, semanas, zonas
 from ww.quality.clean import limpar
 from ww.recuperacao import MedicaoVFC, fc_repouso, serie_fc_noturna, vfc
@@ -422,7 +423,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         return {"id": aid, "perfil": atleta_para_json(atleta), "eftp": eftp(s, aid, atleta, hoje_utc()),
                 "nivel_regras": nivel_regras(atleta, hoje_utc(), cfg), "ambientes": list(ambientes(atleta)),
-                "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid), s)}
+                "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid), s),
+                "horas_semana": reg.perfil.get("horas_semana")}
 
     class Preferencias(BaseModel):
         onde_treina: str | None = None
@@ -431,11 +433,26 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         ftp_modo: str | None = None
         disponibilidade: list[int] | None = None
         dia_longo: int | None = None
+        horas_semana: float | None = None       # D-092: com `dias`, o motor reparte as horas pelos dias
+        dias: list[int] | None = None
 
     @app.put("/atletas/{aid}/preferencias", dependencies=[Depends(dono)])
     def preferencias(aid: int, body: Preferencias, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
-        novo = {**reg.perfil, **{k: v for k, v in body.model_dump().items() if v is not None}}
+        campos = {k: v for k, v in body.model_dump().items() if v is not None and k not in ("horas_semana", "dias")}
+        novo = {**reg.perfil, **campos}
+        if body.horas_semana is not None:
+            dias = body.dias if body.dias is not None else [i for i, m in enumerate(novo["disponibilidade"]) if m > 0]
+            longo = novo.get("dia_longo")
+            if body.dia_longo is None and longo not in dias:
+                longo = 6 if 6 in dias else 5 if 5 in dias else (dias[-1] if dias else None)
+            try:
+                novo["disponibilidade"] = list(repartir_horas(body.horas_semana, dias, longo, cfg))
+            except HorasInvalidas as e:
+                raise HTTPException(422, str(e))
+            novo["dia_longo"], novo["horas_semana"] = longo, body.horas_semana
+        elif body.disponibilidade is not None:
+            novo.pop("horas_semana", None)       # minutos dia a dia: deixa de haver total semanal escolhido
         try:
             validar(atleta_de_json(novo), hoje_utc(), cfg)
         except PerfilInvalido as e:

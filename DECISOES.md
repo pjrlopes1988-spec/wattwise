@@ -657,3 +657,14 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Erros como o 403 (o atleta não deu acesso pela API) ficam registados e aparecem no painel.
 - **"Este sou eu":** o treinador que também treina liga a própria conta ao seu perfil de atleta (só se esse perfil não tiver a conta de outra pessoa) e continua a ver o separador Atletas.
 - **Painel do treinador:** mostra se o atleta tem conta, se o calendário está ligado, o último envio, o erro e a permissão do Intervals (`icu_permission`).
+
+## D-092 — Horas de treino por semana no perfil (29/12/2026)
+- **Pedido do Paulo:** no perfil, o atleta escolhe quantas horas semanais tem para treinar.
+- **No Perfil, "Tempo para treinar":** o atleta escolhe as horas por semana (de 2 a 25, de hora a hora), os dias em que pode treinar e o dia do treino longo. Ao guardar, o plano é refeito.
+- **Regra (`ww.horas.repartir_horas`, valores em `perfil.*` no motor.yaml):**
+  - Cada dia escolhido recebe uma parte proporcional ao seu peso: dia longo 2,5, o outro dia de fim de semana 1,75, dias úteis 1.
+  - Cada parte é arredondada a 15 minutos, com pelo menos 30 minutos por dia.
+  - A diferença do arredondamento vai para o dia longo, para a soma bater certo com as horas escolhidas.
+  - São recusadas as combinações impossíveis: horas a menos para os dias escolhidos, mais de 12 h num dia, ou dia longo fora dos dias escolhidos.
+- **Exemplo:** 8 h à terça, quinta, sábado e domingo, com o dia longo ao domingo, dá 1 h 15 + 1 h 15 + 2 h 15 + 3 h 15.
+- **O resto do motor não muda:** continua a receber os minutos de cada dia (`disponibilidade`) e o `dia_longo`. O total escolhido fica em `perfil.horas_semana`. Se alguém mudar os minutos dia a dia, esse total deixa de valer.

@@ -138,6 +138,11 @@ class Perfil(_Base):
     fc_limiar_fator_fc_max: float = Field(gt=0.7, lt=1.0)
     fc_repouso_estimada: float = Field(gt=30, lt=100)
     idade_ciclo_2_1: int = Field(ge=18)
+    horas_semana_min: float = Field(ge=1)
+    horas_semana_max: float = Field(le=84)
+    peso_dia_longo: float = Field(gt=0)
+    peso_fim_de_semana: float = Field(gt=0)
+    peso_dia_util: float = Field(gt=0)
 
     _v = field_validator("ftp_w_kg_estimado")(_todos_os_niveis)
 

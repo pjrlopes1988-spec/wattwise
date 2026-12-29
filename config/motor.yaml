@@ -134,6 +134,12 @@ perfil:
   fc_repouso_estimada: 60
   # Ciclo "automático": 2+1 a partir desta idade (recuperação mais lenta), 3+1 abaixo (D-061)
   idade_ciclo_2_1: 50
+  # Horas de treino por semana → minutos em cada dia (D-092). Peso de cada dia na repartição:
+  horas_semana_min: 2
+  horas_semana_max: 25
+  peso_dia_longo: 2.5              # o dia longo leva 2,5 vezes um dia útil
+  peso_fim_de_semana: 1.75         # o outro dia de fim de semana leva 1,75 vezes
+  peso_dia_util: 1.0
 
 plano:
   # Subida máxima da Condição por semana (spec 7.3) (D-043)

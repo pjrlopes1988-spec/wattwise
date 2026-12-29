@@ -106,8 +106,9 @@ export interface PerfilJ {
   nome: string; peso_kg: number; nivel: string; disciplina: string; ftp: { valor: number; fonte: string } | null;
   fc_limiar: { valor: number } | null; provas: ProvaJ[]; onde_treina: string | null; ciclo: string | null;
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
+  disponibilidade: number[]; dia_longo: number | null;
 }
-export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number;
+export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number; horas_semana?: number | null;
   intervals: { atleta_intervals: string; ultima_sincronizacao: string | null; modo: 'atleta' | 'treinador';
     envia_treinos: boolean; ultimo_envio: string | null; erro_envio: string | null } | null }
 export interface LinhaPainel {

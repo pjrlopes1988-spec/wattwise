@@ -63,6 +63,87 @@ function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar:
 
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
 
+const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}` : `${min} min`);
+
+/** Horas de treino por semana, dias em que treina e dia longo; o motor reparte as horas pelos dias (D-092). */
+function TempoTreino({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void> }) {
+  const disp = a.perfil.disponibilidade;
+  const horasIniciais = a.horas_semana ?? Math.round(disp.reduce((x, y) => x + y, 0) / 30) / 2;
+  const [horas, setHoras] = useState(horasIniciais);
+  const [dias, setDias] = useState(disp.map((m, i) => (m > 0 ? i : -1)).filter((i) => i >= 0));
+  const [longo, setLongo] = useState<number | null>(a.perfil.dia_longo);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aGuardar, setAGuardar] = useState(false);
+  const longoValido = longo !== null && dias.includes(longo) ? longo : dias.includes(6) ? 6 : dias.includes(5) ? 5 : dias[dias.length - 1] ?? null;
+  const mudou = horas !== horasIniciais || longoValido !== a.perfil.dia_longo
+    || dias.join() !== disp.map((m, i) => (m > 0 ? i : -1)).filter((i) => i >= 0).join();
+  const alternar = (i: number) => setDias((d) => (d.includes(i) ? d.filter((x) => x !== i) : [...d, i].sort()));
+  async function guardar() {
+    setErro(null); setAGuardar(true);
+    try { await api.preferencias(a.id, { horas_semana: horas, dias, dia_longo: longoValido }); await aoGuardar(); }
+    catch (e) { setErro((e as Error).message); } finally { setAGuardar(false); }
+  }
+  const botaoRedondo = (texto: string, aoTocar: () => void, rotulo: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={rotulo} onPress={aoTocar}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: cor.fundo, alignItems: 'center', justifyContent: 'center' }}>
+      <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>{texto}</T>
+    </Pressable>
+  );
+  return (
+    <Cartao estilo={{ gap: 14 }}>
+      <EtiquetaSecao>TEMPO PARA TREINAR</EtiquetaSecao>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        {botaoRedondo('−', () => setHoras((h) => Math.max(2, Math.ceil(h) - 1)), 'Menos uma hora')}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <T estilo={{ fontFamily: letra.titulo, fontSize: 32 }}>{String(horas).replace('.', ',')} h</T>
+          <T estilo={{ fontSize: 12, color: cor.tinta2 }}>por semana</T>
+        </View>
+        {botaoRedondo('+', () => setHoras((h) => Math.min(25, Math.floor(h) + 1)), 'Mais uma hora')}
+      </View>
+      <View style={{ gap: 7 }}>
+        <T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Dias em que podes treinar</T>
+        <View style={{ flexDirection: 'row', gap: 5 }}>
+          {DIAS.map((d, i) => {
+            const sel = dias.includes(i);
+            return (
+              <Pressable key={d} accessibilityRole="checkbox" accessibilityState={{ checked: sel }} accessibilityLabel={d} onPress={() => alternar(i)}
+                style={{ flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? cor.tinta : cor.fundo }}>
+                <T estilo={{ fontSize: 12.5, fontFamily: letra.semi, color: sel ? cor.lima : cor.tinta2 }}>{d}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+      <View style={{ gap: 7 }}>
+        <T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Dia do treino longo</T>
+        <View style={{ flexDirection: 'row', gap: 5, flexWrap: 'wrap' }}>
+          {dias.map((i) => (
+            <Pressable key={i} accessibilityRole="radio" accessibilityState={{ selected: longoValido === i }} onPress={() => setLongo(i)}
+              style={{ minWidth: 48, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: longoValido === i ? cor.lima : cor.fundo }}>
+              <T estilo={{ fontSize: 12.5, fontFamily: letra.semi }}>{DIAS[i]}</T>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      {!mudou ? (
+        <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 10 }}>
+          {disp.map((m, i) => (
+            <View key={i} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
+              <T estilo={{ fontSize: 10.5, color: cor.tinta2, fontFamily: letra.negrito }}>{DIAS[i].toUpperCase()}</T>
+              <T estilo={{ fontSize: 12, fontFamily: i === a.perfil.dia_longo ? letra.tituloBold : letra.medio, color: m ? cor.tinta : cor.tinta2 }}>{m ? hm(m) : '—'}</T>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {erro ? <T estilo={{ fontSize: 12.5, color: cor.perigo }}>{erro}</T> : null}
+      {mudou ? <Botao texto={aGuardar ? 'A refazer o plano…' : 'Guardar e refazer o plano'} aoTocar={guardar} desativado={aGuardar || !dias.length} />
+        : <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 17 }}>O motor reparte as horas pelos dias, com mais tempo ao fim de semana e no dia longo.</T>}
+    </Cartao>
+  );
+}
+
 export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, proprio, acesso }:
   { atleta: number; abrirFTP: () => void; sair: () => void; apagarConta: () => Promise<void>; oauthIntervals: boolean; acesso?: Acesso;
     proprio: boolean /* o perfil é da conta que entrou (um administrador pode estar a ver outro atleta) */ }) {
@@ -129,6 +210,8 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
           <T estilo={{ fontSize: 11.5, color: cor.tinta2 }}>1 suave · 5 agressivo</T></View>
           <Opcoes rotulo="Intensidade" valores={[1, 2, 3, 4, 5]} valor={a.intensidade} aoMudar={(v) => mudar('agressividade', v)} /></View>
       </Cartao>
+
+      <TempoTreino key={`${a.horas_semana}-${a.perfil.disponibilidade.join()}-${a.perfil.dia_longo}`} a={a} aoGuardar={carregar} />
 
       <Pressable accessibilityRole="button" onPress={abrirFTP}>
         <Cartao estilo={{ flexDirection: 'row', alignItems: 'center', minHeight: 52 }}>
