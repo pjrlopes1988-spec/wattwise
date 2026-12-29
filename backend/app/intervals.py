@@ -152,6 +152,19 @@ class ClienteIntervals:
         if ids_externos:
             self._enviar("PUT", "/athlete/0/events/bulk-delete", [{"external_id": x} for x in ids_externos])
 
+    # ---- calendário pela chave do treinador (D-091): o upsert/apagar por external_id só vale para apps OAuth,
+    # por isso aqui lê-se o calendário e trabalha-se pelo número de cada evento.
+    def listar_eventos(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]:
+        return self._get(f"/athlete/{atleta_id}/events", oldest=oldest.isoformat(), newest=newest.isoformat()).json()
+
+    def criar_eventos(self, atleta_id: str, eventos: list[dict[str, Any]]) -> None:
+        if eventos:
+            self._enviar("POST", f"/athlete/{atleta_id}/events/bulk", eventos)
+
+    def apagar_eventos_por_id(self, atleta_id: str, ids: list[int]) -> None:
+        if ids:
+            self._enviar("PUT", f"/athlete/{atleta_id}/events/bulk-delete", [{"id": x} for x in ids])
+
     def atividades(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]:
         return self._get(f"/athlete/{atleta_id}/activities", oldest=oldest.isoformat(), newest=newest.isoformat()).json()
 

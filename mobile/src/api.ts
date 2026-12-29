@@ -114,6 +114,8 @@ export interface LinhaPainel {
   wattwise_id: number | null; intervals_id: string | null; nome: string | null;
   estado: Hoje['estado'] | null; explicacao: string | null; condicao: number | null; frescura_pct: number | null;
   treino_hoje: string | null; ultima_volta: string | null; carga_7d: number | null; vfc: 'ok' | 'a_calibrar' | 'sem' | null;
+  tem_conta?: boolean; calendario_treinador?: boolean; permissao_intervals?: string | null;
+  ultimo_envio?: string | null; erro_envio?: string | null;
 }
 export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 
@@ -139,6 +141,17 @@ export const api = {
   recuperarSenha: (email: string) => pedir<{ mensagem: string }>('/senha/recuperar', { method: 'POST', body: JSON.stringify({ email }) }),
   novaSenha: async (codigo: string, senha: string) => {
     const r = await pedir<{ token: string }>('/senha/nova', { method: 'POST', body: JSON.stringify({ codigo, senha }) });
+    await guardarSessao(r.token);
+  },
+  /** Convite do treinador para um atleta (D-091). */
+  convidar: (id: number) => pedir<{ url: string; expira: string }>(`/treinador/atletas/${id}/convite`, { method: 'POST' }),
+  calendarioTreinador: (id: number, ativo: boolean) =>
+    pedir<{ envia_treinos: boolean; ultimo_envio: string | null; erro_envio: string | null }>(
+      `/treinador/atletas/${id}/calendario`, { method: 'PUT', body: JSON.stringify({ ativo }) }),
+  verConvite: (codigo: string) => pedir<{ nome: string }>(`/convites/${encodeURIComponent(codigo)}`),
+  aceitarConvite: async (codigo: string, email: string, senha: string) => {
+    const r = await pedir<{ token: string }>(`/convites/${encodeURIComponent(codigo)}/aceitar`,
+      { method: 'POST', body: JSON.stringify({ email, senha, consentimento_dados_saude: true }) });
     await guardarSessao(r.token);
   },
   apagarConta: async () => { await pedir('/eu', { method: 'DELETE' }); await guardarSessao(null); },

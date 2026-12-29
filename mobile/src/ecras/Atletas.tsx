@@ -1,6 +1,6 @@
 /** Área do treinador: os atletas que treinas no Intervals.icu e o estado de cada um hoje (D-075). */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
 import { api, ComCache, ErroApi, LinhaPainel, Painel } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
@@ -98,6 +98,62 @@ function Adicionar({ linha, aoAdicionar }: { linha: LinhaPainel; aoAdicionar: (i
   );
 }
 
+/** Convite para o atleta entrar com a própria conta, e treinos no calendário pela chave do treinador (D-091). */
+function AcessoAtleta({ a, aoMudar }: { a: LinhaPainel; aoMudar: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+  const [aMudar, setAMudar] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const id = a.wattwise_id!;
+  async function convidar() {
+    setErro(null);
+    try { setUrl((await api.convidar(id)).url); setCopiado(false); } catch (e) { setErro((e as Error).message); }
+  }
+  async function copiar() {
+    if (!url) return;
+    try {
+      const nav = (globalThis as { navigator?: { clipboard?: { writeText: (t: string) => Promise<void> } } }).navigator;
+      if (nav?.clipboard) { await nav.clipboard.writeText(url); setCopiado(true); }
+      else await Share.share({ message: `Entra na Wattwise com este convite: ${url}` });
+    } catch { /* o atleta pode copiar à mão */ }
+  }
+  async function calendario(ativo: boolean) {
+    setErro(null); setAMudar(true);
+    try {
+      const r = await api.calendarioTreinador(id, ativo);
+      if (r.erro_envio) setErro(r.erro_envio);
+      aoMudar();
+    } catch (e) { setErro((e as Error).message); } finally { setAMudar(false); }
+  }
+  const chip = (texto: string, aoTocar: () => void, ativo = false, desativado = false) => (
+    <Pressable accessibilityRole="button" onPress={aoTocar} disabled={desativado}
+      style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center',
+        backgroundColor: ativo ? cor.tinta : cor.fundo, opacity: desativado ? 0.5 : 1 }}>
+      <T estilo={{ fontSize: 12.5, fontFamily: letra.semi, color: ativo ? cor.lima : cor.tinta }}>{texto}</T>
+    </Pressable>
+  );
+  return (
+    <View style={{ gap: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        {a.tem_conta ? <T estilo={{ fontSize: 12.5, color: cor.okTexto, fontFamily: letra.semi }}>✓ Tem conta</T>
+          : chip(url ? 'Novo convite' : 'Convidar', convidar)}
+        {a.intervals_id ? chip(aMudar ? 'A enviar…' : a.calendario_treinador ? '✓ Treinos no Intervals' : 'Enviar treinos para o Intervals',
+          () => calendario(!a.calendario_treinador), !!a.calendario_treinador, aMudar) : null}
+      </View>
+      {a.calendario_treinador && !erro ? <T estilo={{ fontSize: 12, color: a.erro_envio ? cor.perigo : cor.tinta2 }}>
+        {a.erro_envio ?? (a.ultimo_envio ? 'Calendário do Intervals atualizado. Carrega outra vez para deixar de enviar.' : 'À espera do primeiro envio.')}</T> : null}
+      {url ? (
+        <View style={{ backgroundColor: cor.fundo, borderRadius: 12, padding: 10, gap: 6 }}>
+          <T estilo={{ fontSize: 12, color: cor.tinta2 }}>Envia esta ligação a {a.nome?.split(' ')[0] ?? 'este atleta'}. Serve uma vez e vale 7 dias.</T>
+          <T selectable estilo={{ fontSize: 12.5, fontFamily: letra.medio }}>{url}</T>
+          {chip(copiado ? '✓ Copiada' : 'Copiar ligação', copiar)}
+        </View>
+      ) : null}
+      {erro ? <T estilo={{ fontSize: 12, color: cor.perigo }}>{erro}</T> : null}
+    </View>
+  );
+}
+
 export function Atletas({ abrir }: { abrir: (id: number, nome: string) => void }) {
   const [p, setP] = useState<ComCache<Painel> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -159,6 +215,7 @@ export function Atletas({ abrir }: { abrir: (id: number, nome: string) => void }
               {a.treino_hoje ? `Hoje: ${a.treino_hoje}` : 'Hoje: descanso'}{a.intervals_id ? '' : ' · sem Intervals'}
               {a.vfc === 'ok' ? ' · VFC ✓' : a.vfc === 'a_calibrar' ? ' · VFC a calibrar' : ' · sem VFC'}
             </T>
+            <AcessoAtleta a={a} aoMudar={carregar} />
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 8, marginTop: 2 }}>
               {[['CONDIÇÃO', a.condicao !== null ? String(Math.round(a.condicao)) : '—'],
                 ['FRESCURA', a.frescura_pct !== null ? `${a.frescura_pct > 0 ? '+' : ''}${Math.round(a.frescura_pct)}%` : '—'],

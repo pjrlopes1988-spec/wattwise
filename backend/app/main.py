@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
-from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, DecisaoDB, LigacaoIntervalsDB,
+from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
                     RecuperacaoDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
 from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
@@ -830,8 +830,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         tok = s.get(TokenIntervalsDB, lig.atleta_id) if s is not None else None
         modo = "atleta" if tok else "treinador"
         envio = envios.get(lig.atleta_id)
+        me = modo_envio(s, lig.atleta_id) if s is not None else None
         return {"atleta_intervals": lig.atleta_intervals, "ligado_em": lig.ligado_em.isoformat(), "modo": modo,
-                "envia_treinos": bool(tok and "CALENDAR:WRITE" in tok.ambitos),
+                "envia_treinos": me is not None, "modo_envio": me,
                 "ultimo_envio": envio[1].isoformat() if envio and envio[1] else None, "erro_envio": envio[2] if envio else None,
                 "ultima_sincronizacao": lig.ultima_sincronizacao.isoformat() if lig.ultima_sincronizacao else None}
 
@@ -933,13 +934,38 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                             "file_contents": para_zwo(t, descricao=texto_guia(g))})
         return eventos, apagar
 
+    def modo_envio(s: Session, aid: int) -> str | None:
+        """Quem põe os treinos no calendário: "atleta" (token OAuth com CALENDAR:WRITE), "treinador" (a chave do
+        treinador, só se ativado para este atleta, D-091, temporário até haver OAuth) ou ninguém."""
+        reg = s.get(AtletaDB, aid)
+        if reg is None:
+            return None
+        tok = s.get(TokenIntervalsDB, aid)
+        if tok is not None and "CALENDAR:WRITE" in tok.ambitos:
+            return "atleta"
+        if reg.perfil.get("_calendario_treinador") and s.get(LigacaoIntervalsDB, aid) is not None:
+            return "treinador"
+        return None
+
+    MARCAS_WATTWISE = ("Planeado pela Wattwise", "planeada na Wattwise")
+
+    def da_wattwise(e: dict[str, Any]) -> bool:
+        return str(e.get("external_id") or "").startswith("wattwise-") or any(m in (e.get("description") or "") for m in MARCAS_WATTWISE)
+
+    def retirar_da_wattwise(iid: str) -> None:
+        """Com a chave do treinador: apaga só os eventos criados pela Wattwise de hoje em diante; os outros ficam."""
+        cli: Any = cliente_intervals()
+        h = hoje_utc()
+        existentes = cli.listar_eventos(iid, h, h + timedelta(days=cfg.intervals.dias_calendario - 1))
+        cli.apagar_eventos_por_id(iid, [e["id"] for e in existentes if da_wattwise(e) and e.get("id") is not None])
+
     def enviar_calendario(aid: int, forcar: bool = False) -> None:
         """Nunca falha para fora: um erro fica registado e aparece no Perfil; tenta-se de novo na próxima vez."""
         import hashlib
         import json as _json
         with Sessao() as s:
-            tok = s.get(TokenIntervalsDB, aid)
-            if tok is None or "CALENDAR:WRITE" not in tok.ambitos or s.get(AtletaDB, aid) is None:
+            modo = modo_envio(s, aid)
+            if modo is None:
                 return
             dona = s.scalars(select(ContaDB).where(ContaDB.atleta_id == aid)).first()
             if dona is not None and not tem_acesso(s, dona):
@@ -949,10 +975,16 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 resumo = hashlib.sha256(_json.dumps([eventos, apagar], sort_keys=True).encode()).hexdigest()
                 if not forcar and aid in envios and envios[aid][0] == resumo and envios[aid][2] is None:
                     return
-                cli = fabrica(token_de(s, aid) or "")
-                if eventos:
-                    cli.enviar_eventos(eventos)
-                cli.apagar_eventos(apagar)
+                if modo == "atleta":
+                    cli = fabrica(token_de(s, aid) or "")
+                    if eventos:
+                        cli.enviar_eventos(eventos)
+                    cli.apagar_eventos(apagar)
+                else:   # chave do treinador (D-091): apaga os eventos da Wattwise pelo número e cria os novos
+                    lig = s.get(LigacaoIntervalsDB, aid)
+                    assert lig is not None
+                    retirar_da_wattwise(lig.atleta_intervals)
+                    cliente_intervals().criar_eventos(lig.atleta_intervals, eventos)  # type: ignore[attr-defined]
                 envios[aid] = (resumo, datetime.now(timezone.utc), None)
             except Exception as e:
                 logging.getLogger("wattwise").warning("envio do calendário falhou (atleta %s): %s", aid, e)
@@ -1305,9 +1337,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         d = data or hoje_utc()
         aviso = None
         try:
-            do_intervals = {str(a.get("id")): a.get("name") for a in cliente_intervals().atletas()}
+            lista_i = cliente_intervals().atletas()
+            do_intervals = {str(a.get("id")): a.get("name") for a in lista_i}
+            permissoes = {str(a.get("id")): a.get("icu_permission") for a in lista_i}
         except ErroIntervals as e:
-            do_intervals, aviso = {}, f"Intervals.icu indisponível: {e}"
+            do_intervals, permissoes, aviso = {}, {}, f"Intervals.icu indisponível: {e}"
         ligacoes = {lig.atleta_id: lig.atleta_intervals for lig in s.scalars(select(LigacaoIntervalsDB))}
         linhas = []
         for reg in s.scalars(select(AtletaDB).order_by(AtletaDB.id)):
@@ -1321,13 +1355,94 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                            "vfc": "a_calibrar" if "vfc_a_calibrar" in dia["dados_em_falta"]
                            else "sem" if "vfc" in dia["dados_em_falta"] else "ok",
                            "ultima_volta": atvs[-1].data.isoformat() if atvs else None,
-                           "carga_7d": round(sum(a.carga or 0 for a in semana), 1)})
+                           "carga_7d": round(sum(a.carga or 0 for a in semana), 1),
+                           "tem_conta": s.scalars(select(ContaDB).where(ContaDB.atleta_id == reg.id)).first() is not None,
+                           "calendario_treinador": bool(reg.perfil.get("_calendario_treinador")),
+                           "permissao_intervals": permissoes.get(ligacoes.get(reg.id) or ""),
+                           "ultimo_envio": envios[reg.id][1].isoformat() if reg.id in envios and envios[reg.id][1] else None,
+                           "erro_envio": envios[reg.id][2] if reg.id in envios else None})
         ja = set(ligacoes.values())
         for iid, nome in do_intervals.items():
             if iid not in ja:
                 linhas.append({"wattwise_id": None, "intervals_id": iid, "nome": nome, "estado": None, "explicacao": None, "vfc": None,
                                "condicao": None, "frescura_pct": None, "treino_hoje": None, "ultima_volta": None, "carga_7d": None})
         return {"data": d.isoformat(), "aviso": aviso, "atletas": linhas}
+
+    # ---------- convite do treinador para o atleta e calendário pela chave do treinador (D-091) ----------
+    @app.post("/treinador/atletas/{aid}/convite", status_code=201, dependencies=[Depends(so_admin)])
+    def convidar(aid: int, s: Session = Depends(bd)) -> dict[str, str]:
+        obter(s, aid)
+        if s.scalars(select(ContaDB).where(ContaDB.atleta_id == aid)).first() is not None:
+            raise HTTPException(409, "este atleta já tem conta")
+        s.execute(delete(ConviteDB).where(ConviteDB.atleta_id == aid))      # um convite novo anula o anterior
+        codigo, resumo = novo_token()
+        expira = hoje_utc() + timedelta(days=cfg.contas.convite_atleta_dias)
+        s.add(ConviteDB(codigo_hash=resumo, atleta_id=aid, expira=expira))
+        s.commit()
+        return {"url": f"{url_site}/?convite={codigo}", "expira": expira.isoformat()}
+
+    def convite_de(s: Session, codigo: str) -> ConviteDB:
+        c = s.get(ConviteDB, resumir_token(codigo.strip()))
+        if c is None or c.expira < hoje_utc():
+            raise HTTPException(404, "este convite já não é válido: pede outro ao teu treinador")
+        return c
+
+    @app.get("/convites/{codigo}")
+    def ver_convite(codigo: str, s: Session = Depends(bd)) -> dict[str, str]:
+        c = convite_de(s, codigo)
+        nome = str(obter(s, c.atleta_id).perfil.get("nome") or "").split()
+        return {"nome": nome[0] if nome else ""}          # só o primeiro nome: a ligação pode ir parar a outras mãos
+
+    class AceitarConvite(BaseModel):
+        email: str = Field(max_length=254)
+        senha: str = Field(max_length=200)
+        consentimento_dados_saude: bool = False
+
+    @app.post("/convites/{codigo}/aceitar", status_code=201)
+    def aceitar_convite(codigo: str, body: AceitarConvite, s: Session = Depends(bd)) -> dict[str, str]:
+        c = convite_de(s, codigo)
+        if not body.consentimento_dados_saude:
+            raise HTTPException(400, "é preciso o consentimento explícito para tratar dados de saúde")
+        email = normalizar_email(body.email)
+        if not email_valido(email):
+            raise HTTPException(422, "email inválido")
+        if len(body.senha) < cfg.contas.senha_min_caracteres:
+            raise HTTPException(422, f"a palavra-passe precisa de pelo menos {cfg.contas.senha_min_caracteres} caracteres")
+        if s.scalar(select(ContaDB).where(ContaDB.email == email)) is not None:
+            raise HTTPException(409, "já existe uma conta com este email: usa outro ou pede ajuda ao teu treinador")
+        if s.scalars(select(ContaDB).where(ContaDB.atleta_id == c.atleta_id)).first() is not None:
+            raise HTTPException(409, "este perfil já tem conta")
+        conta = ContaDB(email=email, senha_hash=resumir_senha(body.senha), atleta_id=c.atleta_id)
+        s.add(conta)
+        s.add(ConsentimentoDB(atleta_id=c.atleta_id, tipo="dados_saude", versao_texto=VERSAO_CONSENTIMENTO))
+        s.delete(c)                                         # uso único
+        s.flush()
+        r = abrir_sessao(s, conta)
+        s.commit()
+        return r
+
+    class CalendarioTreinador(BaseModel):
+        ativo: bool
+
+    @app.put("/treinador/atletas/{aid}/calendario", dependencies=[Depends(so_admin)])
+    def calendario_treinador(aid: int, body: CalendarioTreinador, s: Session = Depends(bd)) -> dict[str, Any]:
+        """Liga ou desliga, para um atleta, o envio dos treinos pela chave do treinador (temporário até haver OAuth)."""
+        reg = obter(s, aid)
+        lig = s.get(LigacaoIntervalsDB, aid)
+        if lig is None:
+            raise HTTPException(409, "este atleta não está ligado ao Intervals.icu")
+        reg.perfil = {**reg.perfil, "_calendario_treinador": body.ativo}
+        s.commit()
+        if body.ativo:
+            enviar_calendario(aid, forcar=True)
+        else:
+            try:
+                retirar_da_wattwise(lig.atleta_intervals)
+                envios.pop(aid, None)
+            except ErroIntervals as e:
+                envios[aid] = ("", None, f"não foi possível retirar os treinos do calendário: {e}")
+        s.expire_all()
+        return ligacao_json(s.get(LigacaoIntervalsDB, aid), s) or {}
 
     def sincronizar_agora() -> dict[str, Any]:
         with Sessao() as s:
@@ -1405,7 +1520,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def apagar_atleta(s: Session, aid: int) -> None:
         revogar(s, aid)
         s.execute(update(ContaDB).where(ContaDB.atleta_id == aid).values(atleta_id=None))
-        for m in (DecisaoDB, TrocaDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
+        for m in (DecisaoDB, TrocaDB, ConviteDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
             s.execute(delete(m).where(m.atleta_id == aid))
         s.execute(delete(AtletaDB).where(AtletaDB.id == aid))
 

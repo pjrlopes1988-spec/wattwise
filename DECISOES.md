@@ -641,3 +641,18 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - A do sono só é usada quando não há nenhuma FC de repouso nos últimos `recuperacao.fcr_janela_escolha_dias` (28), com as mesmas regras de linha de base e de alerta (`ww.recuperacao.serie_fc_noturna`).
 - **Progresso:** o cartão Recuperação mostra "FC no sono" (média de 7 dias comparada com a de 28) só quando o relógio a mede.
 - **Política de privacidade:** a lista de dados vindos do Intervals inclui agora a FC média durante o sono.
+
+## D-091 — Convite por atleta e treinos no calendário pela chave do treinador (29/12/2026)
+- **Pedido:** os atletas treinados pelo Paulo devem conseguir usar a app já, antes de a app OAuth do Intervals ser aprovada.
+- **Convite:**
+  - No separador Atletas, o administrador carrega em "Convidar" e recebe uma ligação `/?convite=CÓDIGO`. É de uso único, vale `contas.convite_atleta_dias` (7) dias e um convite novo anula o anterior. Guarda-se só o resumo SHA-256 do código, como nas sessões.
+  - O atleta abre a ligação (só aparece o primeiro nome dele), cria a conta com o seu email e palavra-passe e dá ele próprio o consentimento dos dados de saúde, registado em nome dele.
+  - A conta fica ligada ao perfil que já tinha as voltas e o plano, e é permanente: o que expira é a ligação.
+  - Funciona mesmo com as inscrições fechadas, porque o convite é a autorização.
+- **Calendário pela chave do treinador** (`WATTWISE_INTERVALS_KEY`):
+  - Liga-se atleta a atleta no painel ("Enviar treinos para o Intervals") e fica em `perfil._calendario_treinador`.
+  - **Temporário:** segundo o fórum oficial (t/609), as apps usadas por várias pessoas devem usar OAuth. Com OAuth, usa-se sempre a ligação do próprio atleta.
+  - **Como funciona:** o `upsert` e o apagar por `external_id` só valem para eventos criados pela mesma app OAuth (especificação oficial de `events/bulk` e `bulk-delete`). Por isso, com a chave, a app lê os eventos de hoje até aos 6 dias seguintes, apaga pelo número só os da Wattwise (`external_id` "wattwise-…" ou a marca "Planeado pela Wattwise" na descrição) e cria os novos. Os eventos do treinador ou do atleta nunca são tocados.
+  - Ao desligar, retira os da Wattwise.
+  - Erros como o 403 (o atleta não deu acesso pela API) ficam registados e aparecem no painel.
+- **Painel do treinador:** mostra se o atleta tem conta, se o calendário está ligado, o último envio, o erro e a permissão do Intervals (`icu_permission`).

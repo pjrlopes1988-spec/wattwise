@@ -49,6 +49,27 @@ class IntervalsFalso:
             self.calendario.pop(x, None)
         self.pedidos.append(("apagar", len(ids_externos)))
 
+    # calendário pela chave do treinador (D-091): eventos com número, por atleta
+    def listar_eventos(self, atleta_id, oldest, newest):
+        if getattr(self, "recusar_calendario", False):
+            raise ErroIntervals("Intervals.icu recusou o acesso (403): confirma a chave e a autorização do atleta")
+        cal = getattr(self, "cal_treinador", {}).get(atleta_id, [])
+        return [e for e in cal if oldest.isoformat() <= e["start_date_local"][:10] <= newest.isoformat()]
+
+    def criar_eventos(self, atleta_id, eventos):
+        self.cal_treinador = getattr(self, "cal_treinador", {})
+        cal = self.cal_treinador.setdefault(atleta_id, [])
+        for e in eventos:
+            self.proximo_id = getattr(self, "proximo_id", 1000) + 1
+            cal.append({**e, "id": self.proximo_id})
+        self.pedidos.append(("criar", atleta_id, len(eventos)))
+
+    def apagar_eventos_por_id(self, atleta_id, ids):
+        self.cal_treinador = getattr(self, "cal_treinador", {})
+        cal = self.cal_treinador.get(atleta_id, [])
+        self.cal_treinador[atleta_id] = [e for e in cal if e["id"] not in set(ids)]
+        self.pedidos.append(("apagar_ids", atleta_id, len(ids)))
+
     def atividades(self, atleta_id, oldest, newest):
         self.pedidos.append(("atividades", atleta_id, oldest, newest))
         if self.falhar:

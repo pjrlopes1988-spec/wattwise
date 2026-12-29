@@ -246,6 +246,7 @@ contas:
   tentativas_max: 5                  # 5 palavras-passe erradas seguidas para o mesmo email...
   bloqueio_min: 15                   # ...bloqueiam a entrada nesse email durante 15 minutos
   recuperacao_min: 60                # a ligação para escolher nova palavra-passe vale 60 minutos e só uma vez
+  convite_atleta_dias: 7             # o convite que o treinador manda a um atleta vale 7 dias e só uma vez (D-091)
 
 # Subscrição paga com o Stripe (D-085). Só bloqueia quando WATTWISE_PAGAMENTOS=1 no alojamento.
 pagamentos:

@@ -317,6 +317,7 @@ class Contas(_Base):
     tentativas_max: int = Field(ge=3)
     bloqueio_min: int = Field(ge=1)
     recuperacao_min: int = Field(ge=5, le=1440)
+    convite_atleta_dias: int = Field(ge=1, le=60)
 
 
 class Config(_Base):

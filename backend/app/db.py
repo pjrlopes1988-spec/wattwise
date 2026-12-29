@@ -33,6 +33,14 @@ class ContaDB(Base):
     criada: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
+class ConviteDB(Base):
+    """Convite do treinador para um atleta criar a conta ligada ao perfil que já existe (D-091). Uso único."""
+    __tablename__ = "convites"
+    codigo_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), index=True)
+    expira: Mapped[date] = mapped_column(Date)
+
+
 class SessaoDB(Base):
     """Sessão aberta ao entrar. Guarda-se só o resumo SHA-256 do código, nunca o código."""
     __tablename__ = "sessoes"

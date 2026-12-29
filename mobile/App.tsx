@@ -10,6 +10,7 @@ import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { api, carregarSessao, Eu, quandoSessaoTerminar } from './src/api';
 import { Icone, T } from './src/componentes/base';
 import { Atletas } from './src/ecras/Atletas';
+import { Convite } from './src/ecras/Convite';
 import { Entrar } from './src/ecras/Entrar';
 import { FTP } from './src/ecras/FTP';
 import { Galeria } from './src/ecras/Galeria';
@@ -62,6 +63,9 @@ export default function App() {
   });
   const [codigoRecuperar] = useState(() =>
     typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('recuperar') : null);
+  // convite do treinador para um atleta: /?convite=CÓDIGO (D-091)
+  const [codigoConvite, setCodigoConvite] = useState(() =>
+    typeof window !== 'undefined' && window.location ? new URLSearchParams(window.location.search).get('convite') : null);
 
   const sairDaConta = () => { setEu(null); setAtleta(null); setNomeAtleta(null); setSep('hoje'); setSobreposto(null); setFase('entrar'); };
   async function entrarNaApp() {
@@ -78,7 +82,7 @@ export default function App() {
   useEffect(() => {
     if (avisoIntervals && typeof window !== 'undefined' && window.history) window.history.replaceState(null, '', '/');
     quandoSessaoTerminar(sairDaConta);
-    carregarSessao().then((ha) => (ha && !codigoRecuperar ? entrarNaApp() : setFase('entrar')));
+    carregarSessao().then((ha) => (ha && !codigoRecuperar && !codigoConvite ? entrarNaApp() : setFase('entrar')));
     // o aviso do Stripe (webhook) chega uns segundos depois do regresso: volta a perguntar o estado
     if (avisoIntervals === 'pagamento:sucesso') [4000, 12000].forEach((ms) => setTimeout(() => api.eu().then(setEu).catch(() => {}), ms));
   }, []);
@@ -97,7 +101,9 @@ export default function App() {
         <SafeAreaView style={{ flex: 1, backgroundColor: cor.fundo }}>
           <StatusBar style="dark" />
           <View style={coluna}>
-            {fase === 'entrar' ? <Entrar aoEntrar={entrarNaApp} codigoRecuperar={codigoRecuperar} />
+            {fase === 'entrar' && codigoConvite ? <Convite codigo={codigoConvite} aoEntrar={() => { setCodigoConvite(null); entrarNaApp(); }}
+              ignorar={() => { setCodigoConvite(null); if (typeof window !== 'undefined' && window.history) window.history.replaceState(null, '', '/'); }} />
+              : fase === 'entrar' ? <Entrar aoEntrar={entrarNaApp} codigoRecuperar={codigoRecuperar} />
               : <Inscricao aoCriar={entrarNaApp} sair={() => api.sair().then(sairDaConta)} />}
           </View>
         </SafeAreaView>
