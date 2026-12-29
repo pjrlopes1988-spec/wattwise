@@ -519,7 +519,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(422, str(e))
         if avisos and not body.confirmar:
             return {"guardado": False, "avisos": list(avisos)}
-        reg.perfil = {**atleta_para_json(novo), **{k: v for k, v in reg.perfil.items() if k.startswith("_")}}
+        reg.perfil = {**atleta_para_json(novo),
+                      **{k: v for k, v in reg.perfil.items() if k.startswith("_") or k == "horas_semana"}}
         s.commit()
         return {"guardado": True, "avisos": list(avisos), "ftp": body.valor, "desde": d.isoformat()}
 

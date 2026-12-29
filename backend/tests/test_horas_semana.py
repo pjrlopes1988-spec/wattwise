@@ -30,3 +30,11 @@ def test_horas_impossiveis_sao_recusadas():
     c, aid = _cli()
     assert c.put(f"/atletas/{aid}/preferencias", json={"horas_semana": 2, "dias": [0, 1, 2, 3, 4, 5, 6], "dia_longo": 6}).status_code == 422
     assert c.put(f"/atletas/{aid}/preferencias", json={"horas_semana": 8, "dias": [0, 1], "dia_longo": 6}).status_code == 422
+
+
+def test_mudar_o_ftp_nao_apaga_as_horas_por_semana():
+    c, aid = _cli()
+    c.put(f"/atletas/{aid}/preferencias", json={"horas_semana": 8, "dias": [1, 3, 5, 6], "dia_longo": 6})
+    r = c.put(f"/atletas/{aid}/ftp", json={"valor": 250, "confirmar": True})
+    assert r.status_code == 200 and r.json()["guardado"], r.text
+    assert c.get(f"/atletas/{aid}").json()["horas_semana"] == 8
