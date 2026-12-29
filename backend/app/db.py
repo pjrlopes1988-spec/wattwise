@@ -77,7 +77,9 @@ class AtividadeDB(Base):
     origem: Mapped[str] = mapped_column(String(20))
     carga: Mapped[float | None] = mapped_column(Float, nullable=True)
     resumo: Mapped[dict] = mapped_column(JSON)
-    ficheiro: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)   # FIT original, nunca alterado
+    # FIT original, nunca alterado. `deferred`: só é lido quando se pede (as listas de voltas não o carregam;
+    # carregar todos os FIT em cada pedido esgotou a memória do servidor, D-094)
+    ficheiro: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True, deferred=True)
     id_externo: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)  # ex.: id no Intervals.icu
     principal: Mapped[bool] = mapped_column(default=True)                        # deduplicação (D-030)
 

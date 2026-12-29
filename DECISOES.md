@@ -683,3 +683,11 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - uma simulação de corrida e um gravel com acelerações: misturam zonas e não cabem num tipo só. Ficam para uma futura categoria "prova".
 - **Teste de segurança da simulação corrigido:** a verificação de dias seguidos de intensidade alta olhava para o pior momento de todo o histórico. Um excesso antigo do próprio atleta (uma volta de grupo num dia de descanso) marcava como erro todas as prescrições seguintes. Agora conta só a sequência do próprio dia.
 - **Para já, o plano continua a usar a Resistência Z2 (Tejo), esticada até ao tempo do dia longo.** Os treinos novos estão na galeria e no "Mudar treino". Pô-los a rodar no plano fica para a fase dos dois dias longos.
+
+## D-094 — Memória do servidor: os ficheiros FIT deixam de ser carregados em todos os pedidos (29/12/2026)
+- **Problema:** o Render reiniciou o serviço por passar os 512 MB de memória, logo depois de se adicionar um segundo atleta com 90 dias de voltas.
+- **Causa:** a tabela de atividades guarda o FIT original, e qualquer consulta às voltas de um atleta trazia todos esses ficheiros para a memória: Hoje, Progresso, painel e cada volta importada. A app nunca volta a ler esses ficheiros. Além disso, a importação inicial guardava as 90 voltas numa só transação, e cada volta nova voltava a carregar as anteriores com os ficheiros.
+- **Correção:**
+  - A coluna `ficheiro` passa a ser carregada só quando é pedida (`deferred`). Não muda nada na base de dados.
+  - A sincronização grava cada volta logo a seguir a importá-la e larga o FIT da memória antes de passar à seguinte.
+- **O FIT original continua guardado tal como está**, para auditoria e para o RGPD (D-018).

@@ -6,6 +6,7 @@ A área do treinador e a ligação com a chave do Intervals.icu ficam só para a
 """
 
 
+import gc
 import asyncio
 import logging
 import os
@@ -1259,6 +1260,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                     reg_a, dup, _ = importar_fit(s, reg, descomprimir(fonte.ficheiro(iid)), "intervals", id_externo=iid)
                     importadas.append({"id": iid, "atividade": reg_a.id, "carga": reg_a.carga,
                                        "duplicado_de": int(dup.id) if dup else None})
+                    # grava volta a volta e larga o FIT da memória (D-094): 90 dias de voltas numa só
+                    # transação chegavam a esgotar os 512 MB do servidor
+                    s.commit()
+                    s.expire(reg_a, ["ficheiro"])
+                    gc.collect()
                 except ErroFIT as e:
                     erros.append({"id": iid, "erro": str(e)})
         dias_be, aviso_be = 0, None

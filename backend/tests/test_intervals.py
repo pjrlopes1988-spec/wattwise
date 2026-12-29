@@ -333,3 +333,13 @@ def test_falha_no_bem_estar_nao_impede_as_voltas(falso):
     j = c.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 30}).json()
     assert j["importadas"] == 2
     assert "500" in j["aviso_bem_estar"]
+
+
+def test_listas_de_voltas_nao_carregam_os_ficheiros_fit(cli, falso):
+    """D-094: o FIT original só se lê quando é pedido; carregá-lo em todas as listas esgotou a memória."""
+    from sqlalchemy import inspect as sa_inspect
+    from app.db import AtividadeDB
+    assert "ficheiro" in sa_inspect(AtividadeDB).mapper.attrs and \
+        sa_inspect(AtividadeDB).mapper.attrs["ficheiro"].deferred
+    r = cli.post("/intervals/atletas/i500/adicionar", json={"consentimento_confirmado": True, "nivel": "intermedio", "disciplina": "estrada"})
+    assert r.json()["sincronizacao"]["importadas"] == 2
