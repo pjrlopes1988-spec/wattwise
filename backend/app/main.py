@@ -1362,7 +1362,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         out: dict[str, Any] = {}
         for lig in list(s.scalars(select(LigacaoIntervalsDB))):
             try:
-                out[str(lig.atleta_id)] = {"importadas": sincronizar(s, obter(s, lig.atleta_id), None)["importadas"], "erro": None}
+                r = sincronizar(s, obter(s, lig.atleta_id), None)
+                out[str(lig.atleta_id)] = {"importadas": r["importadas"], "erro": None,
+                                           "strava": sum(1 for x in r["ignoradas"] if x["motivo"] == "strava")}
             except ErroIntervals as e:
                 s.rollback()
                 out[str(lig.atleta_id)] = {"importadas": 0, "erro": str(e)}

@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
 import { api, ComCache, ErroApi, LinhaPainel, Painel } from '../api';
+import { resumoSinc } from './Perfil';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
 import { cor, letra, sombra } from '../tema';
 
@@ -172,9 +173,10 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
       const r = await api.sincronizarTodos();
       const n = Object.values(r).reduce((x, y) => x + y.importadas, 0);
       const erros = Object.values(r).filter((y) => y.erro).length;
+      const strava = Object.values(r).reduce((x, y) => x + (y.strava ?? 0), 0);
       await carregar();
       const h = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
-      setMsg(`Atualizado às ${h}. ${n === 1 ? '1 volta nova' : `${n} voltas novas`}${erros ? ` · ${erros} com erro no Intervals` : ''}.`);
+      setMsg(`Atualizado às ${h}. ${n === 1 ? '1 volta nova' : `${n} voltas novas`}${erros ? ` · ${erros} com erro no Intervals` : ''}${strava ? ` · ${strava} vindas do Strava não podem entrar (o Strava não deixa partilhar o ficheiro)` : ''}.`);
     } catch (e) { setMsg((e as Error).message); await carregar(); } finally { setAAtualizar(false); }
   }
 
@@ -277,7 +279,7 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
                       try {
                         await api.ligarPerfilAoIntervals(w.wattwise_id!, a.intervals_id!);
                         const r = await api.sincronizar(w.wattwise_id!);
-                        setMsg(`${w.nome} ligado ao Intervals. Importadas ${r.importadas} voltas.`); carregar();
+                        setMsg(`${w.nome} ligado ao Intervals. ${resumoSinc(r)}`); carregar();
                       } catch (e) { setMsg((e as Error).message); } finally { setALigar(null); }
                     }}
                     style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: cor.fundo }}>

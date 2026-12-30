@@ -172,7 +172,7 @@ def test_sincronizar_todos(cli, falso, aid):
     outro = cli.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]   # sem ligação
     r = cli.post("/intervals/sincronizar")
     assert r.status_code == 200
-    assert r.json() == {str(aid): {"importadas": 2, "erro": None}}
+    assert r.json() == {str(aid): {"importadas": 2, "erro": None, "strava": 1}}
     assert outro not in [int(k) for k in r.json()]
 
 
@@ -189,8 +189,8 @@ def test_sincronizacao_automatica_usa_a_mesma_rotina(falso):
     c = com_conta(TestClient(app))
     aid = c.post("/atletas", json={"perfil": PERFIL, "consentimento_dados_saude": True}).json()["id"]
     c.put(f"/atletas/{aid}/intervals", json={"atleta_intervals": "i500"})
-    assert app.state.sincronizar_agora() == {str(aid): {"importadas": 2, "erro": None}}
-    assert app.state.sincronizar_agora() == {str(aid): {"importadas": 0, "erro": None}}
+    assert app.state.sincronizar_agora() == {str(aid): {"importadas": 2, "erro": None, "strava": 1}}
+    assert app.state.sincronizar_agora() == {str(aid): {"importadas": 0, "erro": None, "strava": 1}}
 
 
 # ------------------------------------------------------------ área do treinador

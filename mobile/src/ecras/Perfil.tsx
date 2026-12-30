@@ -158,6 +158,16 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
 }
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+
+/** Resultado da atualização em palavras: o que entrou e porque é que o resto não entrou. */
+export function resumoSinc(r: { importadas: number; ignoradas?: { motivo: string }[]; erros?: unknown[] }): string {
+  const conta = (m: string) => (r.ignoradas ?? []).filter((x) => x.motivo === m).length;
+  const partes = [r.importadas ? `${r.importadas} ${r.importadas === 1 ? 'volta nova' : 'voltas novas'}.` : 'Sem voltas novas.'];
+  if (conta('strava')) partes.push(`${conta('strava')} chegaram ao Intervals pelo Strava, e o Strava não deixa partilhar o ficheiro da volta. Liga o Garmin, Wahoo ou Zwift diretamente ao Intervals (Settings → Connections) para as voltas novas entrarem.`);
+  if (conta('sem_ficheiro')) partes.push(`${conta('sem_ficheiro')} sem ficheiro (registo manual).`);
+  if (r.erros?.length) partes.push(`${r.erros.length} com ficheiro ilegível.`);
+  return partes.join(' ');
+}
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}` : `${min} min`);
 
 /** Horas de treino por semana, dias em que treina e dia longo; o motor reparte as horas pelos dias (D-092). */
@@ -337,7 +347,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
             ) : null}
             {msgIntervals ? <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{msgIntervals}</T> : null}
             <Botao secundario icone="sinc" texto="Atualizar agora" aoTocar={async () => {
-              try { const r = await api.sincronizar(atleta); setMsgIntervals(r.importadas ? `${r.importadas} voltas novas.` : 'Sem voltas novas.'); await carregar(); }
+              try { const r = await api.sincronizar(atleta); setMsgIntervals(resumoSinc(r)); await carregar(); }
               catch (e) { setMsgIntervals((e as Error).message); }
             }} />
             <Pressable accessibilityRole="button" style={{ minHeight: 40, alignItems: 'center', justifyContent: 'center' }}
