@@ -135,6 +135,10 @@ perfil:
   # Ciclo "automático": 2+1 a partir desta idade (recuperação mais lenta), 3+1 abaixo (D-061)
   idade_ciclo_2_1: 50
   # Horas de treino por semana → minutos em cada dia (D-092). Peso de cada dia na repartição:
+  # Limites dos dados que o atleta escreve no Perfil (D-096)
+  fc_max_limites: [120, 230]
+  fc_repouso_limites: [30, 100]
+  fc_limiar_limites: [100, 220]
   horas_semana_min: 2
   horas_semana_max: 25
   peso_dia_longo: 2.5              # o dia longo leva 2,5 vezes um dia útil

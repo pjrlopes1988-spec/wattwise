@@ -5,7 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { Acesso, api, AtletaJ } from '../api';
 import { CartaoSubscricao } from '../componentes/Subscricao';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
-import { AvisoErro, Campo, dataISO, dataPT, LigacoesLegais } from '../componentes/formulario';
+import { AvisoErro, Caixa, Campo, dataISO, dataPT, LigacoesLegais } from '../componentes/formulario';
 import { cor, letra } from '../tema';
 
 const SELO: Record<string, [string, string]> = { A: [cor.tinta, cor.lima], B: ['#1D4ED8', '#FFFFFF'], C: ['#15803D', '#FFFFFF'], D: ['#E5E7EB', '#374151'] };
@@ -62,6 +62,100 @@ function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar:
 }
 
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
+
+const DISCIPLINA: Record<string, string> = { estrada: 'Estrada', gravel: 'Gravel', btt_xco: 'BTT XCO', btt_maratona: 'BTT maratona', contrarrelogio: 'Contrarrelógio' };
+const num = (t: string) => { const v = Number(t.replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : null; };
+
+/** Os meus dados: peso, FC, equipamento, nível… (D-096). O peso pode vir sozinho do Intervals. */
+function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void> }) {
+  const p = a.perfil;
+  const [aEditar, setAEditar] = useState(false);
+  const [peso, setPeso] = useState(String(p.peso_kg).replace('.', ','));
+  const [fcMax, setFcMax] = useState(p.fc_max ? String(Math.round(p.fc_max.valor)) : '');
+  const [fcRep, setFcRep] = useState(p.fc_repouso ? String(Math.round(p.fc_repouso.valor)) : '');
+  const [fcLim, setFcLim] = useState(p.fc_limiar ? String(Math.round(p.fc_limiar.valor)) : '');
+  const [nivel, setNivel] = useState(p.nivel);
+  const [disc, setDisc] = useState(p.disciplina);
+  const [sexo, setSexo] = useState(p.sexo);
+  const [nasc, setNasc] = useState(dataPT(p.data_nascimento));
+  const [eq, setEq] = useState(p.equipamento);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aGuardar, setAGuardar] = useState(false);
+  const linha = (k: string, v: string) => (
+    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', minHeight: 30, alignItems: 'center' }}>
+      <T estilo={{ color: cor.tinta2, fontSize: 13 }}>{k}</T><T estilo={{ fontFamily: letra.semi, fontSize: 13.5 }}>{v}</T>
+    </View>
+  );
+  async function guardar() {
+    setErro(null);
+    const d = dataISO(nasc);
+    if (!d) { setErro('Data de nascimento: escreve no formato dd/mm/aaaa.'); return; }
+    const corpo: Record<string, unknown> = { peso_kg: num(peso), nivel, disciplina: disc, sexo, data_nascimento: d, equipamento: eq };
+    if (num(fcMax) !== null) corpo.fc_max = Math.round(num(fcMax)!);
+    if (num(fcRep) !== null) corpo.fc_repouso = Math.round(num(fcRep)!);
+    if (num(fcLim) !== null) corpo.fc_limiar = Math.round(num(fcLim)!);
+    if (corpo.peso_kg === null) { setErro('Escreve o peso em kg.'); return; }
+    if (corpo.peso_kg === p.peso_kg) delete corpo.peso_kg;     // não marca o peso como escrito à mão sem o mudar
+    setAGuardar(true);
+    try { await api.meusDados(a.id, corpo); await aoGuardar(); setAEditar(false); }
+    catch (e) { setErro((e as Error).message); } finally { setAGuardar(false); }
+  }
+  if (!aEditar) {
+    const eqTxt = [p.equipamento.potenciometro && 'potenciómetro', p.equipamento.rolo_inteligente && 'rolo inteligente', p.equipamento.cinta_fc && 'cinta FC'].filter(Boolean).join(', ') || 'nenhum';
+    return (
+      <Cartao estilo={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <EtiquetaSecao>OS MEUS DADOS</EtiquetaSecao>
+          <Pressable accessibilityRole="button" onPress={() => setAEditar(true)} style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 8 }}>
+            <T estilo={{ fontFamily: letra.semi, textDecorationLine: 'underline', fontSize: 13 }}>Editar</T>
+          </Pressable>
+        </View>
+        {linha('Peso', `${String(p.peso_kg).replace('.', ',')} kg${a.peso_intervals_em ? ` · do Intervals (${dataPT(a.peso_intervals_em)})` : ''}`)}
+        {linha('FC máxima', p.fc_max ? `${Math.round(p.fc_max.valor)} bpm${p.fc_max.fonte === 'estimado' ? ' (estimada)' : ''}` : '—')}
+        {linha('FC de limiar', p.fc_limiar ? `${Math.round(p.fc_limiar.valor)} bpm` : '—')}
+        {linha('FC de repouso', p.fc_repouso ? `${Math.round(p.fc_repouso.valor)} bpm` : '—')}
+        {linha('Nível', NIVEL[p.nivel] ?? p.nivel)}
+        {linha('Disciplina', DISCIPLINA[p.disciplina] ?? p.disciplina)}
+        {linha('Equipamento', eqTxt)}
+      </Cartao>
+    );
+  }
+  return (
+    <Cartao estilo={{ gap: 12 }}>
+      <EtiquetaSecao>OS MEUS DADOS</EtiquetaSecao>
+      <Campo rotulo="Peso (kg)" value={peso} onChangeText={setPeso} keyboardType="decimal-pad"
+        ajuda="Se te pesas e registas no Intervals, a Wattwise vai lá buscar o peso mais recente sozinha." />
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Campo rotulo="FC máxima" value={fcMax} onChangeText={setFcMax} keyboardType="number-pad" placeholder="bpm" /></View>
+        <View style={{ flex: 1 }}><Campo rotulo="FC limiar" value={fcLim} onChangeText={setFcLim} keyboardType="number-pad" placeholder="bpm" /></View>
+        <View style={{ flex: 1 }}><Campo rotulo="FC repouso" value={fcRep} onChangeText={setFcRep} keyboardType="number-pad" placeholder="bpm" /></View>
+      </View>
+      <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Nível</T>
+        <Opcoes rotulo="Nível" valores={['iniciante', 'intermedio', 'avancado', 'competicao']} valor={nivel} aoMudar={setNivel} rotulos={NIVEL} /></View>
+      <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Disciplina</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {Object.entries(DISCIPLINA).map(([k, v]) => (
+            <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: disc === k }} onPress={() => setDisc(k)}
+              style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: disc === k ? cor.tinta : cor.fundo }}>
+              <T estilo={{ fontSize: 12.5, fontFamily: letra.semi, color: disc === k ? cor.lima : cor.tinta }}>{v}</T>
+            </Pressable>
+          ))}
+        </View></View>
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1 }}><Campo rotulo="Data de nascimento" value={nasc} onChangeText={setNasc} placeholder="dd/mm/aaaa" /></View>
+        <View style={{ gap: 6, paddingBottom: 4 }}><Opcoes rotulo="Sexo" valores={['M', 'F'] as ('M' | 'F')[]} valor={sexo} aoMudar={setSexo} rotulos={{ M: 'Masc.', F: 'Fem.' }} /></View>
+      </View>
+      <View style={{ gap: 2 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Equipamento</T>
+        <Caixa marcada={eq.potenciometro} aoMudar={(v) => setEq({ ...eq, potenciometro: v })}>Potenciómetro</Caixa>
+        <Caixa marcada={eq.rolo_inteligente} aoMudar={(v) => setEq({ ...eq, rolo_inteligente: v })}>Rolo inteligente</Caixa>
+        <Caixa marcada={eq.cinta_fc} aoMudar={(v) => setEq({ ...eq, cinta_fc: v })}>Cinta de frequência cardíaca</Caixa>
+      </View>
+      <AvisoErro texto={erro} />
+      <Botao texto={aGuardar ? 'A refazer o plano…' : 'Guardar e refazer o plano'} aoTocar={guardar} desativado={aGuardar} />
+      <Botao secundario texto="Cancelar" aoTocar={() => setAEditar(false)} />
+    </Cartao>
+  );
+}
 
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const hm = (min: number) => (min >= 60 ? `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60}` : ''}` : `${min} min`);
@@ -210,6 +304,8 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
           <T estilo={{ fontSize: 11.5, color: cor.tinta2 }}>1 suave · 5 agressivo</T></View>
           <Opcoes rotulo="Intensidade" valores={[1, 2, 3, 4, 5]} valor={a.intensidade} aoMudar={(v) => mudar('agressividade', v)} /></View>
       </Cartao>
+
+      <MeusDados key={JSON.stringify(a.perfil) + a.peso_intervals_em} a={a} aoGuardar={carregar} />
 
       <TempoTreino key={`${a.horas_semana}-${a.perfil.disponibilidade.join()}-${a.perfil.dia_longo}`} a={a} aoGuardar={carregar} />
 

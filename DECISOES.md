@@ -696,3 +696,13 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Caso:** o César criou conta sozinho, com o código geral, e o seu próprio perfil, sem ligação ao Intervals. Ao mesmo tempo, adicionou o Paulo como treinador no Intervals. Na Wattwise apareciam duas linhas: o perfil dele "sem Intervals" e o atleta do Intervals "por adicionar".
 - **Solução:** no cartão de cada atleta "por adicionar", a app mostra os perfis da Wattwise ainda sem Intervals, com o botão "É o perfil de …". Ao carregar, liga esse perfil ao atleta do Intervals (`PUT /atletas/{id}/intervals`, só para o administrador) e importa logo as voltas.
 - **Regra nova:** um atleta do Intervals só pode estar ligado a um perfil da Wattwise. A segunda ligação é recusada com o erro 409.
+
+## D-096 — "Os meus dados" no Perfil e peso vindo do Intervals (30/12/2026)
+- **Pedido do Paulo:** no perfil do atleta deve haver um campo para o peso e para mais alguns dados.
+- **Cartão "Os meus dados"** (`PUT /atletas/{id}/dados`, o próprio atleta ou o administrador):
+  - Campos: peso, FC máxima, FC de limiar, FC de repouso, nível, disciplina, sexo, data de nascimento e equipamento (potenciómetro, rolo inteligente, cinta FC).
+  - Só muda o que vem no pedido. As FC escritas ficam com a fonte "atleta". Cada mudança refaz o plano.
+  - Limites de FC em `perfil.fc_*_limites` (motor.yaml). A FC de repouso tem de ficar abaixo da de limiar, e a de limiar abaixo da máxima. O peso tem de estar entre 30 e 200 kg, como na inscrição.
+- **Peso do Intervals:** em cada sincronização, entra no perfil a pesagem mais recente do bem-estar (campo oficial `weight`), mas só se for de um dia posterior ao último peso escrito à mão. As pesagens marcadas `tempWeight` ficam de fora. Não se guarda o histórico diário do peso: só o valor atual, no perfil.
+- **Ficaram de fora a altura, a percentagem de gordura e afins:** o motor não os usa (minimização, RGPD).
+- **Política de privacidade** (30/12/2026): passa a dizer que o peso mais recente registado no Intervals é usado para manter o perfil atualizado.

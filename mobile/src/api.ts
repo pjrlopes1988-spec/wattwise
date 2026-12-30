@@ -107,8 +107,10 @@ export interface PerfilJ {
   fc_limiar: { valor: number } | null; provas: ProvaJ[]; onde_treina: string | null; ciclo: string | null;
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
   disponibilidade: number[]; dia_longo: number | null;
+  sexo: 'M' | 'F'; data_nascimento: string; fc_max: { valor: number; fonte: string } | null; fc_repouso: { valor: number; fonte: string } | null;
+  equipamento: { potenciometro: boolean; rolo_inteligente: boolean; cinta_fc: boolean };
 }
-export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number; horas_semana?: number | null;
+export interface AtletaJ { id: number; perfil: PerfilJ; eftp: number | null; ambientes: string[]; intensidade: number; horas_semana?: number | null; peso_intervals_em?: string | null;
   intervals: { atleta_intervals: string; ultima_sincronizacao: string | null; modo: 'atleta' | 'treinador';
     envia_treinos: boolean; ultimo_envio: string | null; erro_envio: string | null } | null }
 export interface LinhaPainel {
@@ -163,6 +165,8 @@ export const api = {
   manha: (id: number, corpo: Record<string, unknown>) => pedir(`/atletas/${id}/manha`, { method: 'POST', body: JSON.stringify(corpo) }),
   escolha: (id: number, ambiente: string, data: string) =>
     pedir(`/atletas/${id}/hoje/escolha`, { method: 'POST', body: JSON.stringify({ ambiente, data }) }),
+  meusDados: (id: number, corpo: Record<string, unknown>) =>
+    pedir(`/atletas/${id}/dados`, { method: 'PUT', body: JSON.stringify(corpo) }),
   preferencias: (id: number, corpo: Record<string, unknown>) =>
     pedir(`/atletas/${id}/preferencias`, { method: 'PUT', body: JSON.stringify(corpo) }),
   ftp: (id: number, valor: number, confirmar = false) =>

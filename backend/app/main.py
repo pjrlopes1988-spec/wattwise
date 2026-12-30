@@ -12,7 +12,7 @@ import logging
 import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, get_args
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
@@ -26,7 +26,7 @@ from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB,
                     RecuperacaoDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
 from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
-from app.intervals import (URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
+from app.intervals import (peso_mais_recente, URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
                            medicoes_do_dia, perfil_para_wattwise, trocar_codigo)
 from app.serial import atleta_de_json, atleta_para_json
 from ww.alvos import descrever
@@ -39,7 +39,7 @@ from ww.exportar import nome_ficheiro, para_erg, para_mrc, para_zwo
 from ww.fit.reader import ErroFIT, ler_bytes
 from ww.metrics.load import faixa_frescura, fator, serie_forma
 from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, decidir, guarda_rampa, reorganizar_semana
-from ww.perfil import (Atleta, FTPInvalido, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
+from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
 from ww.horas import HorasInvalidas, repartir_horas
@@ -425,7 +425,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return {"id": aid, "perfil": atleta_para_json(atleta), "eftp": eftp(s, aid, atleta, hoje_utc()),
                 "nivel_regras": nivel_regras(atleta, hoje_utc(), cfg), "ambientes": list(ambientes(atleta)),
                 "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid), s),
-                "horas_semana": reg.perfil.get("horas_semana")}
+                "horas_semana": reg.perfil.get("horas_semana"), "peso_intervals_em": reg.perfil.get("_peso_intervals_em")}
 
     class Preferencias(BaseModel):
         onde_treina: str | None = None
@@ -460,6 +460,61 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(422, str(e))
         if body.ftp_modo is not None and body.ftp_modo not in ("automatico", "manual"):
             raise HTTPException(422, "ftp_modo: automatico ou manual")
+        reg.perfil = novo
+        replanear(reg, s)
+        s.commit()
+        return {"ok": True}
+
+    class MeusDados(BaseModel):
+        """Dados do atleta editáveis no Perfil (D-096). Só muda o que vem no pedido."""
+        peso_kg: float | None = None
+        fc_max: int | None = None
+        fc_repouso: int | None = None
+        fc_limiar: int | None = None
+        nivel: str | None = None
+        disciplina: str | None = None
+        sexo: str | None = None
+        data_nascimento: date | None = None
+        equipamento: dict[str, bool] | None = None
+
+    @app.put("/atletas/{aid}/dados", dependencies=[Depends(dono)])
+    def meus_dados(aid: int, body: MeusDados, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        novo = dict(reg.perfil)
+        lim = cfg.perfil
+        for campo, (lo, hi) in (("fc_max", lim.fc_max_limites), ("fc_repouso", lim.fc_repouso_limites),
+                                ("fc_limiar", lim.fc_limiar_limites)):
+            v = getattr(body, campo)
+            if v is not None:
+                if not lo <= v <= hi:
+                    raise HTTPException(422, f"{campo.replace('_', ' ')}: entre {lo} e {hi} bpm")
+                novo[campo] = {"valor": float(v), "fonte": "atleta"}
+        fcs = {k: (novo.get(k) or {}).get("valor") for k in ("fc_repouso", "fc_limiar", "fc_max")}
+        if fcs["fc_limiar"] and fcs["fc_max"] and fcs["fc_limiar"] >= fcs["fc_max"]:
+            raise HTTPException(422, "a FC de limiar tem de ser mais baixa do que a FC máxima")
+        if fcs["fc_repouso"] and fcs["fc_limiar"] and fcs["fc_repouso"] >= fcs["fc_limiar"]:
+            raise HTTPException(422, "a FC de repouso tem de ser mais baixa do que a FC de limiar")
+        if body.nivel is not None and body.nivel not in get_args(Nivel):
+            raise HTTPException(422, "nível inválido")
+        if body.disciplina is not None and body.disciplina not in get_args(Disciplina):
+            raise HTTPException(422, "disciplina inválida")
+        if body.sexo is not None and body.sexo not in get_args(Sexo):
+            raise HTTPException(422, "sexo inválido")
+        for campo in ("nivel", "disciplina", "sexo"):
+            if getattr(body, campo) is not None:
+                novo[campo] = getattr(body, campo)
+        if body.data_nascimento is not None:
+            novo["data_nascimento"] = body.data_nascimento.isoformat()
+        if body.equipamento is not None:
+            novo["equipamento"] = {**(novo.get("equipamento") or {}),
+                                   **{k: v for k, v in body.equipamento.items() if k in ("potenciometro", "rolo_inteligente", "cinta_fc")}}
+        if body.peso_kg is not None:
+            novo["peso_kg"] = round(body.peso_kg, 1)
+            novo["_peso_manual_em"] = hoje_utc().isoformat()
+        try:
+            validar(atleta_de_json(novo), hoje_utc(), cfg)
+        except PerfilInvalido as e:
+            raise HTTPException(422, str(e))
         reg.perfil = novo
         replanear(reg, s)
         s.commit()
@@ -1274,7 +1329,14 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                     erros.append({"id": iid, "erro": str(e)})
         dias_be, aviso_be = 0, None
         try:
-            dias_be = importar_bem_estar(s, reg.id, fonte.bem_estar(iid_api, inicio, h))
+            lista_be = fonte.bem_estar(iid_api, inicio, h)
+            dias_be = importar_bem_estar(s, reg.id, lista_be)
+            pesagem = peso_mais_recente(lista_be)
+            manual = reg.perfil.get("_peso_manual_em")
+            # o peso do Intervals entra se for mais recente do que o que o atleta escreveu à mão (D-096)
+            if pesagem and (manual is None or pesagem[0] > date.fromisoformat(manual)) \
+                    and 30 <= pesagem[1] <= 200 and pesagem[1] != reg.perfil.get("peso_kg"):
+                reg.perfil = {**reg.perfil, "peso_kg": round(pesagem[1], 1), "_peso_intervals_em": pesagem[0].isoformat()}
         except ErroIntervals as e:
             aviso_be = str(e)                 # as voltas entram na mesma
         lig.ultima_sincronizacao = datetime.now(timezone.utc)

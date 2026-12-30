@@ -1,6 +1,6 @@
 # Política de Privacidade, Wattwise
 
-Última atualização: 28/12/2026
+Última atualização: 30/12/2026
 
 ## 1. Quem somos
 
@@ -40,6 +40,7 @@ Só recolhemos o que é preciso para te dar o treino. Os dados vêm de ti ou, se
 - As tuas voltas de ciclismo (ficheiros originais)
 - VFC, frequência cardíaca de repouso, frequência cardíaca média durante o sono e horas de sono
 - Nome, sexo, data de nascimento, peso, FTP e frequências cardíacas, para preencher o perfil
+- O peso mais recente que registares no Intervals.icu, para manter o perfil atualizado (só se não o tiveres escrito na Wattwise depois disso)
 
 Também **escrevemos** no teu calendário do Intervals.icu os treinos planeados para hoje e para os 6 dias seguintes. Do
 Intervals.icu **não** copiamos o teu email nem a tua cidade. A ligação é feita pelo sistema oficial de autorização do

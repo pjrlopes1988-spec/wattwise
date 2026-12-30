@@ -63,6 +63,14 @@ def medicoes_do_dia(w: dict[str, Any]) -> dict[str, float]:
     return out
 
 
+def peso_mais_recente(lista: list[dict[str, Any]]) -> tuple[date, float] | None:
+    """Pesagem mais recente do bem-estar do Intervals (campo oficial `weight`). As marcadas `tempWeight`
+    (provisórias) ficam de fora. O peso vai só para o perfil; não se guarda o histórico diário (D-096)."""
+    pesagens = [(date.fromisoformat(str(w["id"])[:10]), float(w["weight"])) for w in lista
+                if w.get("weight") and w.get("id") and not w.get("tempWeight")]
+    return max(pesagens) if pesagens else None
+
+
 def perfil_para_wattwise(p: dict[str, Any]) -> dict[str, Any]:
     """Só os campos de que a Wattwise precisa (minimização, RGPD): nunca email, cidade, contas ligadas, etc."""
     bike = next((x for x in p.get("sportSettings") or [] if "Ride" in (x.get("types") or [])), {})
