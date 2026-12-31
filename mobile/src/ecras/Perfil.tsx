@@ -345,6 +345,18 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
                 Para os treinos irem para o teu calendário do Intervals.icu, desliga e volta a ligar (é preciso uma autorização nova).
               </T>
             ) : null}
+            {a.intervals.modo === 'treinador' && oauthIntervals && proprio ? (
+              <View style={{ gap: 8, backgroundColor: cor.fundo, borderRadius: 12, padding: 12 }}>
+                <T estilo={{ fontSize: 13, lineHeight: 19 }}>
+                  Estás ligado através do teu treinador. Liga a tua própria conta do Intervals.icu: é a forma oficial,
+                  só tu decides o que a Wattwise vê e os treinos vão direitos para o teu calendário.
+                </T>
+                <Botao icone="sinc" texto="Ligar com a minha conta do Intervals" aoTocar={async () => {
+                  try { const { url } = await api.ligarIntervals(); if (typeof window !== 'undefined') window.location.href = url; }
+                  catch (e) { setMsgIntervals((e as Error).message); }
+                }} />
+              </View>
+            ) : null}
             {msgIntervals ? <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{msgIntervals}</T> : null}
             <Botao secundario icone="sinc" texto="Atualizar agora" aoTocar={async () => {
               try { const r = await api.sincronizar(atleta); setMsgIntervals(resumoSinc(r)); await carregar(); }

@@ -1207,6 +1207,16 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                                                            LigacaoIntervalsDB.atleta_id != aid)).first()
         if outra is not None or s.get(AtletaDB, aid) is None:
             return redirecionar("ja_ligado")
+        lig_antiga = s.get(LigacaoIntervalsDB, aid)
+        reg_a = s.get(AtletaDB, aid)
+        if reg_a is not None and reg_a.perfil.get("_calendario_treinador") and lig_antiga is not None:
+            # passa da chave do treinador (D-091) para a ligação do próprio atleta: os treinos postos pela chave
+            # não são da app OAuth, por isso saem agora; os novos vão pela ligação do atleta (sem repetidos)
+            try:
+                retirar_da_wattwise(lig_antiga.atleta_intervals)
+            except ErroIntervals:
+                logging.getLogger("wattwise").warning("não deu para retirar os treinos da chave do treinador (atleta %s)", aid)
+            reg_a.perfil = {**reg_a.perfil, "_calendario_treinador": False}
         s.execute(delete(TokenIntervalsDB).where(TokenIntervalsDB.atleta_id == aid))
         s.add(TokenIntervalsDB(atleta_id=aid, token_cifrado=cifra().encrypt(token.encode()).decode(),
                                ambitos=str(r.get("scope", ""))[:200]))

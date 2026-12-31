@@ -706,3 +706,9 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Peso do Intervals:** em cada sincronização, entra no perfil a pesagem mais recente do bem-estar (campo oficial `weight`), mas só se for de um dia posterior ao último peso escrito à mão. As pesagens marcadas `tempWeight` ficam de fora. Não se guarda o histórico diário do peso: só o valor atual, no perfil.
 - **Ficaram de fora a altura, a percentagem de gordura e afins:** o motor não os usa (minimização, RGPD).
 - **Política de privacidade** (30/12/2026): passa a dizer que o peso mais recente registado no Intervals é usado para manter o perfil atualizado.
+
+## D-097 — App OAuth do Intervals aprovada: passagem da chave do treinador para a ligação do atleta (31/12/2026)
+- **O Intervals aprovou a app OAuth.** Basta pôr `WATTWISE_INTERVALS_CLIENT_ID` e `WATTWISE_INTERVALS_CLIENT_SECRET` no Render (nunca no código nem na conversa). O endereço de regresso é `{WATTWISE_URL_SITE}/intervals/oauth/retorno`, que tem de ser exatamente o que está registado na app do Intervals. Permissões pedidas: ACTIVITY:READ, WELLNESS:READ e CALENDAR:WRITE.
+- **Atletas ligados pela chave do treinador** (D-091, como o Paulo e o César) passam a ver no Perfil o botão "Ligar com a minha conta do Intervals". As voltas já importadas ficam.
+- **Ao ligar por OAuth**, os treinos que a chave do treinador pôs no calendário são retirados (só os da Wattwise) e o envio pela chave é desligado. O Intervals só deixa a app substituir os eventos que ela própria criou, por isso ficavam treinos repetidos. A partir daí o calendário vai pela ligação do atleta.
+- **A chave do treinador continua a servir** para os atletas que ainda não ligaram a sua conta.
