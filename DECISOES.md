@@ -712,3 +712,11 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Atletas ligados pela chave do treinador** (D-091, como o Paulo e o César) passam a ver no Perfil o botão "Ligar com a minha conta do Intervals". As voltas já importadas ficam.
 - **Ao ligar por OAuth**, os treinos que a chave do treinador pôs no calendário são retirados (só os da Wattwise) e o envio pela chave é desligado. O Intervals só deixa a app substituir os eventos que ela própria criou, por isso ficavam treinos repetidos. A partir daí o calendário vai pela ligação do atleta.
 - **A chave do treinador continua a servir** para os atletas que ainda não ligaram a sua conta.
+
+## D-098 — Wattwise no ecrã principal do telemóvel (31/12/2026)
+- **Pedido do Paulo:** pôr a aplicação no ecrã principal do telemóvel.
+- **Ficheiros novos em `mobile/public/`** (o Expo copia-os para a versão web):
+  - `manifest.json`: nome Wattwise, abre em modo `standalone`, sem as barras do navegador;
+  - ícones de 192 e 512 px, uma versão "maskable" para o Android (com margem, porque o Android corta em círculo) e `apple-touch-icon` de 180 px para o iPhone, todos feitos a partir de `assets/icon.png` (logo A, D-088);
+  - `index.html`: o modelo da página com as etiquetas `apple-mobile-web-app-*`, `theme-color` e `viewport-fit=cover`.
+- **Não é uma app de loja** (App Store ou Google Play): é o mesmo site, instalado a partir do navegador. Cada versão nova chega logo, sem atualizar nada.
