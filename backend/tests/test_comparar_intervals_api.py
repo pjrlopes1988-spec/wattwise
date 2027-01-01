@@ -24,3 +24,16 @@ def test_sem_ligacao():
     c, aid = _app_fixa(falso, "2026-12-05")
     c.delete(f"/atletas/{aid}/intervals")
     assert c.get(f"/atletas/{aid}/intervals/comparar").status_code == 409
+
+
+def test_fadiga_com_corrida_no_intervals_e_volta_curta_fora():
+    falso = IntervalsFalso()
+    c, aid = _app_fixa(falso, "2026-12-05")
+    c.post(f"/atletas/{aid}/intervals/sincronizar", params={"dias": 30})
+    falso.lista[0].update(icu_training_load=100, icu_weighted_avg_watts=250, icu_intensity=100.0, icu_ftp=250)
+    falso.lista[1].update(icu_training_load=31, icu_weighted_avg_watts=200, icu_intensity=80.0, icu_ftp=250,
+                          icu_ctl=40.0, icu_atl=90.0)
+    falso.lista[2].update(icu_training_load=50)       # i3: corrida a 02/12
+    r = c.get(f"/atletas/{aid}/intervals/comparar").json()
+    assert r["forma"]["outros_7d"] == {"n": 1, "carga": 50.0, "tipos": ["Run"]}
+    assert "fora da bicicleta" in r["conclusao"]

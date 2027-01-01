@@ -1050,4 +1050,6 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Compara também a Condição e a Fadiga no dia da última volta (`icu_ctl`, `icu_atl`) e conta as voltas de ciclismo que estão só no Intervals.
   - Diferença acima de 5% (`intervals.comparar_tolerancia_pct`) → indica a causa provável: FTP diferente nesse dia (e se, com o mesmo FTP, a carga bateria certo), fonte diferente (potência vs FC), só sensação, ou NP diferente.
 - **Privacidade:** não se guarda nada; os valores vêm do Intervals no momento e não saem da app.
-- **Estado:** Provisória (tolerância de 5% a validar com os dados reais do Paulo).
+- **1.º resultado real do Paulo (01/01/2027):** 56 de 60 voltas dentro de 5%; diferença média carga 1,5%, NP 0,5%, IF 0,5%; Condição 59 vs 60. Fadiga 53 vs 62.
+- **Ajustes:** voltas com menos de 5 min (`comparar_min_minutos`) ficam fora (uma de 1 min dava NP 118 vs 104). Se a Fadiga difere, conta-se a carga das atividades fora da bicicleta que o Intervals tem nos últimos 7 (e 42) dias, que a Wattwise não conta por desenho.
+- **Estado:** Provisória.

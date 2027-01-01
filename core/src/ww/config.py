@@ -337,6 +337,7 @@ class IntervalsIcu(_Base):
     dias_calendario: int = Field(ge=1, le=28)
     comparar_tolerancia_pct: float = Field(default=5, gt=0)
     comparar_dias: int = Field(default=90, ge=7, le=365)
+    comparar_min_minutos: int = Field(default=5, ge=0)
 
 
 class Cumprimento(_Base):

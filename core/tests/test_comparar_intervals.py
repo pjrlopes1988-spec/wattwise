@@ -23,3 +23,11 @@ def test_fonte_diferente_e_resumo():
     r = resumir([x, ok], None, 5)
     assert r.n == 2 and r.dentro == 1 and "1 de 2" in r.conclusao and r.linhas[0].data == "2027-01-03"
     assert "Ainda não" in resumir([], None, 5).conclusao
+
+
+def test_fadiga_explicada_por_outros_desportos():
+    f = {"dif_condicao": -1.0, "dif_fadiga": -15.0, "outros_7d": {"n": 2, "carga": 60.0}}
+    assert "fora da bicicleta" in resumir([], f, 5).conclusao or "Ainda não" in resumir([], f, 5).conclusao
+    ok = comparar_volta("2027-01-02", 60, {"carga": 100, "np": 250, "if_": 1.0, "ftp": 250, "fonte": "potencia"},
+                        {"carga": 100, "np": 250, "if_": 1.0, "ftp": 250}, 5)
+    assert "2 atividade(s) fora da bicicleta" in resumir([ok], f, 5).conclusao

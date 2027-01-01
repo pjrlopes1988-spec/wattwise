@@ -16,7 +16,7 @@ function Linha({ x }: { x: LinhaComparacao }) {
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <T estilo={{ fontFamily: letra.semi, fontSize: 13 }}>{dataCurta(x.data)} · {x.minutos} min</T>
         <T estilo={{ fontFamily: letra.negrito, fontSize: 13, color: x.fora ? cor.avisoTexto : cor.okTexto }}>
-          {x.fora ? `${x.dif.carga != null && x.dif.carga > 0 ? '+' : ''}${n(x.dif.carga)}%` : 'bate certo'}
+          {x.fora ? (() => { const d = x.dif.carga ?? x.dif.np ?? x.dif.if_; return `${d != null && d > 0 ? '+' : ''}${n(d)}%`; })() : 'bate certo'}
         </T>
       </View>
       <T estilo={{ fontSize: 12, color: cor.tinta2 }}>

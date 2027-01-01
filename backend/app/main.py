@@ -2147,7 +2147,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         linhas, ultima = [], None
         for a in atividades(s, aid):
             iv = lista.get(a.id_externo or "")
-            if iv is None or iv.get("icu_training_load") is None:
+            if iv is None or iv.get("icu_training_load") is None or a.duracao_s < cfg.intervals.comparar_min_minutos * 60:
                 continue
             r = a.resumo
             intens = iv.get("icu_intensity")
@@ -2166,7 +2166,15 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             ci, ai = float(ultima[1]["icu_ctl"]), float(ultima[1].get("icu_atl") or 0)
             forma = {"data": ultima[0].isoformat(), "condicao_wattwise": round(ctl, 1), "condicao_intervals": round(ci, 1),
                      "fadiga_wattwise": round(atl, 1), "fadiga_intervals": round(ai, 1),
-                     "dif_condicao": round((ctl - ci) / ci * 100, 1) if ci else None}
+                     "dif_condicao": round((ctl - ci) / ci * 100, 1) if ci else None,
+                     "dif_fadiga": round((atl - ai) / ai * 100, 1) if ai else None}
+            BICI = ("Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "EBikeRide", "EMountainBikeRide")
+            for chave, dias_j in (("outros_7d", 7), ("outros_42d", 42)):
+                ini = (ultima[0] - timedelta(days=dias_j - 1)).isoformat()
+                outros = [v for v in lista.values() if v.get("type") not in BICI and v.get("icu_training_load")
+                          and ini <= (v.get("start_date_local") or "")[:10] <= ultima[0].isoformat()]
+                forma[chave] = {"n": len(outros), "carga": float(sum(v["icu_training_load"] for v in outros)),
+                                "tipos": sorted({str(v.get("type")) for v in outros})}
         so_iv = sum(1 for k, v in lista.items() if v.get("type") in ("Ride", "VirtualRide", "GravelRide", "MountainBikeRide")
                     and k not in {a.id_externo for a in atividades(s, aid)})
         res = resumir_comparacao(linhas, forma, tol)

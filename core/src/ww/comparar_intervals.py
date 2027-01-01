@@ -81,4 +81,11 @@ def resumir(linhas: list[Linha], forma: dict[str, Any] | None, tol: float) -> Co
                  f"{len(linhas) - dentro} têm diferenças maiores; a causa provável está em cada uma.")
     if forma and forma.get("dif_condicao") is not None and abs(forma["dif_condicao"]) > tol:
         concl += " A Condição também difere: normalmente é a soma das diferenças de carga e das voltas que só estão numa das apps."
+    if forma and forma.get("dif_fadiga") is not None and abs(forma["dif_fadiga"]) > tol:
+        o7 = (forma.get("outros_7d") or {})
+        if o7.get("carga"):
+            concl += (f" A Fadiga do Intervals inclui {o7['n']} atividade(s) fora da bicicleta nos últimos 7 dias"
+                      f" (carga {round(o7['carga'])}), que a Wattwise não conta: é daí que vem a diferença.")
+        else:
+            concl += " A Fadiga difere: olha para os últimos 7 dias, que são os que mais pesam nela."
     return Comparacao(len(linhas), dentro, medias, tuple(sorted(linhas, key=lambda x: x.data, reverse=True)), forma, concl)
