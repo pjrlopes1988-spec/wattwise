@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Acesso, api, AtletaJ } from '../api';
+import { CompararIntervals } from '../componentes/CompararIntervals';
 import { EscolhaObjetivo } from '../componentes/Objetivo';
 import { PreferenciaForca } from '../componentes/Forca';
 import { Notificacoes } from '../componentes/Notificacoes';
@@ -403,6 +404,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
               try { const r = await api.sincronizar(atleta); setMsgIntervals(resumoSinc(r)); await carregar(); }
               catch (e) { setMsgIntervals((e as Error).message); }
             }} />
+            <CompararIntervals atleta={atleta} />
             <Pressable accessibilityRole="button" style={{ minHeight: 40, alignItems: 'center', justifyContent: 'center' }}
               onPress={async () => { try { await api.desligarIntervals(atleta); await carregar(); } catch (e) { setErro((e as Error).message); } }}>
               <T estilo={{ color: cor.tinta2, fontFamily: letra.semi }}>Desligar do Intervals</T>

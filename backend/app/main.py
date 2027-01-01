@@ -49,6 +49,7 @@ from dataclasses import asdict
 from ww.dia_prova import balanco, guia_prova
 from ww.forca import mobilidade, planear_forca, sessao
 from ww.historico_plano import agenda as agenda_plano, registar as registar_historico
+from ww.comparar_intervals import comparar_volta, resumir as resumir_comparacao
 from ww.perfil import (TipoObjetivo, calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
@@ -2128,6 +2129,50 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.commit()
         return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,
                 "dias_bem_estar": dias_be, "aviso_bem_estar": aviso_be}
+
+    @app.get("/atletas/{aid}/intervals/comparar", dependencies=[Depends(dono)])
+    def comparar_com_intervals(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        """Os números da Wattwise lado a lado com os do Intervals, volta a volta (D-118). Só lê; não muda nada."""
+        reg = obter(s, aid)
+        lig = s.get(LigacaoIntervalsDB, aid)
+        if lig is None:
+            raise HTTPException(409, "atleta sem ligação ao Intervals.icu")
+        fonte, iid_api = fonte_de(s, aid, lig)
+        h = hoje_utc()
+        try:
+            lista = {str(a.get("id")): a for a in fonte.atividades(iid_api, h - timedelta(days=cfg.intervals.comparar_dias), h)}
+        except ErroIntervals as e:
+            raise HTTPException(502, str(e))
+        tol = cfg.intervals.comparar_tolerancia_pct
+        linhas, ultima = [], None
+        for a in atividades(s, aid):
+            iv = lista.get(a.id_externo or "")
+            if iv is None or iv.get("icu_training_load") is None:
+                continue
+            r = a.resumo
+            intens = iv.get("icu_intensity")
+            if intens is not None and intens > 3:          # o Intervals dá a intensidade em %
+                intens = intens / 100
+            ww = {"carga": a.carga, "np": r.get("potencia_ponderada"), "if_": r.get("intensidade"),
+                  "ftp": r.get("ftp_usado"), "fonte": r.get("fonte_carga")}
+            ivd = {"carga": iv.get("icu_training_load"), "np": iv.get("icu_weighted_avg_watts"), "if_": intens,
+                   "ftp": iv.get("icu_ftp"), "power_load": iv.get("power_load"), "hr_load": iv.get("hr_load")}
+            linhas.append(comparar_volta(a.data.isoformat(), round(a.duracao_s / 60), ww, ivd, tol))
+            if iv.get("icu_ctl") is not None and (ultima is None or a.data >= ultima[0]):
+                ultima = (a.data, iv)
+        forma = None
+        if ultima is not None:
+            ctl, atl, _ = forma_ate(s, aid, ultima[0] + timedelta(days=1))
+            ci, ai = float(ultima[1]["icu_ctl"]), float(ultima[1].get("icu_atl") or 0)
+            forma = {"data": ultima[0].isoformat(), "condicao_wattwise": round(ctl, 1), "condicao_intervals": round(ci, 1),
+                     "fadiga_wattwise": round(atl, 1), "fadiga_intervals": round(ai, 1),
+                     "dif_condicao": round((ctl - ci) / ci * 100, 1) if ci else None}
+        so_iv = sum(1 for k, v in lista.items() if v.get("type") in ("Ride", "VirtualRide", "GravelRide", "MountainBikeRide")
+                    and k not in {a.id_externo for a in atividades(s, aid)})
+        res = resumir_comparacao(linhas, forma, tol)
+        out = asdict(res)
+        out["so_no_intervals"] = so_iv
+        return out
 
     @app.post("/atletas/{aid}/intervals/sincronizar", dependencies=[Depends(dono)])
     def sincronizar_atleta(aid: int, dias: int | None = Query(None, ge=1, le=365), s: Session = Depends(bd)) -> dict[str, Any]:

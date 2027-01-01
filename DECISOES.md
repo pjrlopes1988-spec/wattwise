@@ -1042,3 +1042,12 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - **Recomeçar a pedalar** (`recomecar`): pelo menos 6 semanas de base (de calendário, com a recuperação), 3 semanas sem sessões de qualidade e rampa da condição a 70%.
 - **Registo:** mudar de objetivo fica em "O plano mudou" (D-115), com o motivo "objetivo".
 - **Nota:** o teste de FTP da 1.ª semana (quando o FTP é desconhecido) mantém-se mesmo no "Recomeçar".
+
+## D-118 — Comparar com o Intervals (01/01/2027)
+- **Pedido do Paulo:** confirmar se os números de forma são fiáveis, tirando os valores do próprio Intervals (sem descarregar ficheiros).
+- **O que faz:** botão "Comparar com o Intervals" no cartão do Intervals (Perfil), com `GET /atletas/{id}/intervals/comparar`. Só lê; não muda nada em nenhuma das apps.
+  - Para as voltas dos últimos 90 dias importadas do Intervals, põe lado a lado carga, potência normalizada e IF: os da Wattwise e os do Intervals (`icu_training_load`, `icu_weighted_avg_watts`, `icu_intensity`, `icu_ftp`, `power_load`, `hr_load` da lista de atividades; campos verificados no OpenAPI oficial).
+  - Compara também a Condição e a Fadiga no dia da última volta (`icu_ctl`, `icu_atl`) e conta as voltas de ciclismo que estão só no Intervals.
+  - Diferença acima de 5% (`intervals.comparar_tolerancia_pct`) → indica a causa provável: FTP diferente nesse dia (e se, com o mesmo FTP, a carga bateria certo), fonte diferente (potência vs FC), só sensação, ou NP diferente.
+- **Privacidade:** não se guarda nada; os valores vêm do Intervals no momento e não saem da app.
+- **Estado:** Provisória (tolerância de 5% a validar com os dados reais do Paulo).

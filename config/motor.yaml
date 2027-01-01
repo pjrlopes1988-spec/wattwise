@@ -272,6 +272,8 @@ motor:
 intervals:
   dias_historico: 90                 # primeira ligação: voltas dos últimos 90 dias, para a Condição começar certa
   intervalo_sincronizacao_min: 15    # de quanto em quanto tempo o servidor procura voltas novas
+  comparar_tolerancia_pct: 5        # "Comparar com o Intervals" (D-118): diferenças acima de 5% são mostradas
+  comparar_dias: 90
   dias_calendario: 7                 # a app põe no calendário do Intervals os treinos de hoje e dos 6 dias seguintes (D-083)
 
 # Treino feito comparado com o planeado, pela carga do dia (D-100)

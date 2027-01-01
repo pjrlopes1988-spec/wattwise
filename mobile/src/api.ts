@@ -104,6 +104,18 @@ export interface Hoje {
   balanco_prova?: BalancoPendente | null;
   forca?: SessaoForca | null; forca_adiada?: string | null; mobilidade?: RotinaMobilidade | null;
 }
+/** Comparar com o Intervals (D-118). */
+export interface LinhaComparacao {
+  data: string; minutos: number; fora: boolean; motivos: string[];
+  ww: { carga: number | null; np: number | null; if_: number | null; ftp: number | null; fonte: string | null };
+  iv: { carga: number | null; np: number | null; if_: number | null; ftp: number | null };
+  dif: { carga: number | null; np: number | null; if_: number | null };
+}
+export interface Comparacao {
+  n: number; dentro: number; conclusao: string; so_no_intervals: number; linhas: LinhaComparacao[];
+  media_abs: { carga: number | null; np: number | null; if_: number | null };
+  forma: { data: string; condicao_wattwise: number; condicao_intervals: number; fadiga_wattwise: number; fadiga_intervals: number } | null;
+}
 /** Para que usas a Wattwise? (D-117) */
 export const OBJETIVOS: { id: string; nome: string; desc: string }[] = [
   { id: 'saude', nome: 'Ganhar forma', desc: 'Estar em forma e com saúde, sem competir: treinos equilibrados e poucos muito duros.' },
@@ -339,6 +351,7 @@ export const api = {
     `/atletas/${id}/atividades/${volta}/sensacao`, { method: 'PUT', body: JSON.stringify({ rpe }) }),
   niveis: (id: number) => pedir<Niveis>(`/atletas/${id}/niveis`),
   execucao: (id: number, data?: string) => pedir<Execucao>(`/atletas/${id}/execucao${data ? `?data=${data}` : ''}`),
+  compararIntervals: (id: number) => pedir<Comparacao>(`/atletas/${id}/intervals/comparar`),
   sincronizar: (id: number) => pedir<{ importadas: number; ignoradas: { id: string; motivo: string }[]; erros: { id: string; erro: string }[] }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
   sincronizarTodos: () => pedir<Record<string, { importadas: number; erro: string | null; strava?: number }>>('/intervals/sincronizar', { method: 'POST' }),
   painelComCache: () => comCache('painel', () => api.painel()),
