@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ChaveServidorDB, SubscricaoPushDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
-                    RecuperacaoDB, SessaoAvaliadaDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
+                    OutraAtividadeDB, RecuperacaoDB, SessaoAvaliadaDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
 from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
 from app.intervals import (peso_mais_recente, URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
@@ -535,21 +535,25 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         cargas: dict[date, float] = {}
         for a in atividades(s, aid):
             cargas[a.data] = cargas.get(a.data, 0.0) + (a.carga or 0.0)
+        outras: dict[date, float] = {}     # D-119: corrida e ginásio do Intervals, só na Fadiga (por omissão)
+        for o in s.scalars(select(OutraAtividadeDB).where(OutraAtividadeDB.atleta_id == aid)):
+            outras[o.data] = outras.get(o.data, 0.0) + o.carga
         lig = s.get(LigacaoIntervalsDB, aid)
-        partida = lig and lig.forma_dia and lig.forma_dia < ate and (not cargas or lig.forma_dia < min(cargas))
-        if not cargas and not partida:
+        todos = set(cargas) | set(outras)
+        partida = lig and lig.forma_dia and lig.forma_dia < ate and (not todos or lig.forma_dia < min(todos))
+        if not todos and not partida:
             return 0.0, 0.0, {}
         ctl = atl = 0.0
         por_dia: dict[date, float] = {}
-        d = min(cargas) if cargas else ate
+        d = min(todos) if todos else ate
         if partida:   # D-075: começa na forma do Intervals da véspera do 1.º dia importado
             ctl, atl = lig.forma_condicao or 0.0, lig.forma_fadiga or 0.0
             por_dia[lig.forma_dia] = ctl
             d = lig.forma_dia + timedelta(days=1)
         while d < ate:
-            x = cargas.get(d, 0.0)
-            ctl += (x - ctl) * f_c
-            atl += (x - atl) * f_a
+            x, y = cargas.get(d, 0.0), outras.get(d, 0.0)
+            ctl += (x + (y if c.outros_contam_na_condicao else 0.0) - ctl) * f_c
+            atl += (x + y - atl) * f_a
             por_dia[d] = ctl
             d += timedelta(days=1)
         return ctl, atl, por_dia
@@ -2068,6 +2072,10 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if dias is None:   # primeira vez: histórico para a Condição começar certa; depois, uma margem de 3 dias
             dias = cfg.intervals.dias_historico if lig.ultima_sincronizacao is None else \
                 max(3, (h - lig.ultima_sincronizacao.date()).days + 3)
+        if not reg.perfil.get("_outras_desde"):       # D-119: ligações antigas vão buscar a corrida/ginásio do histórico
+            if lig.ultima_sincronizacao is not None:
+                dias = max(dias, cfg.intervals.dias_historico)
+            reg.perfil = {**reg.perfil, "_outras_desde": h.isoformat()}
         inicio = h - timedelta(days=dias)
         if lig.ultima_sincronizacao is None and lig.forma_dia is None:
             try:
@@ -2081,12 +2089,23 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         ja = set(s.scalars(select(AtividadeDB.id_externo).where(AtividadeDB.atleta_id == reg.id,
                                                                  AtividadeDB.id_externo.is_not(None))))
         importadas, ignoradas, erros = [], [], []
+        outras = 0
+        ja_outras = {o.id_externo: o for o in s.scalars(select(OutraAtividadeDB).where(OutraAtividadeDB.atleta_id == reg.id))}
         for a in sorted(lista, key=lambda x: x.get("start_date_local") or ""):
             iid = str(a.get("id"))
             if iid in ja:
                 continue
             if not e_ciclismo(a.get("type")):
-                ignoradas.append({"id": iid, "motivo": "nao_ciclismo"})
+                carga_iv = a.get("icu_training_load")
+                if a.get("type") in cfg.carga_forma.outros_tipos_intervals and carga_iv and a.get("start_date_local"):
+                    o = ja_outras.get(iid) or OutraAtividadeDB(atleta_id=reg.id, id_externo=iid)
+                    o.data = date.fromisoformat(a["start_date_local"][:10])
+                    o.tipo, o.duracao_s, o.carga = str(a["type"]), int(a.get("moving_time") or 0), float(carga_iv)
+                    if iid not in ja_outras:
+                        s.add(o)
+                        outras += 1
+                else:
+                    ignoradas.append({"id": iid, "motivo": "nao_ciclismo"})
             elif a.get("source") == "STRAVA":
                 ignoradas.append({"id": iid, "motivo": "strava"})     # o Strava não deixa partilhar o ficheiro
             elif not a.get("file_type"):
@@ -2126,8 +2145,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                     logging.getLogger("wattwise").exception("avaliação da sessão falhou (atleta %s, %s)", reg.id, dia_a)
             depois_de_importar(s, reg)
             replanear(reg, s, "voltas")
+        elif outras:
+            replanear(reg, s, "voltas")       # a Fadiga mudou com a corrida/ginásio
         s.commit()
         return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,
+                "outras_atividades": outras,
                 "dias_bem_estar": dias_be, "aviso_bem_estar": aviso_be}
 
     @app.get("/atletas/{aid}/intervals/comparar", dependencies=[Depends(dono)])
@@ -2172,6 +2194,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             for chave, dias_j in (("outros_7d", 7), ("outros_42d", 42)):
                 ini = (ultima[0] - timedelta(days=dias_j - 1)).isoformat()
                 outros = [v for v in lista.values() if v.get("type") not in BICI and v.get("icu_training_load")
+                          and v.get("type") not in cfg.carga_forma.outros_tipos_intervals
                           and ini <= (v.get("start_date_local") or "")[:10] <= ultima[0].isoformat()]
                 forma[chave] = {"n": len(outros), "carga": float(sum(v["icu_training_load"] for v in outros)),
                                 "tipos": sorted({str(v.get("type")) for v in outros})}
@@ -2615,6 +2638,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                            for a in s.scalars(select(AtividadeDB).where(AtividadeDB.atleta_id == aid))],
             "bem_estar": [{"data": b.data.isoformat(), **b.dados}
                           for b in s.scalars(select(BemEstarDB).where(BemEstarDB.atleta_id == aid))],
+            "outras_atividades": [{"data": o.data.isoformat(), "tipo": o.tipo, "duracao_s": o.duracao_s, "carga": o.carga}
+                                  for o in s.scalars(select(OutraAtividadeDB).where(OutraAtividadeDB.atleta_id == aid))],
             "decisoes": [{"data": x.data.isoformat(), "registo": x.registo, "escolha": x.escolha}
                          for x in s.scalars(select(DecisaoDB).where(DecisaoDB.atleta_id == aid))],
         }
@@ -2629,7 +2654,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def apagar_atleta(s: Session, aid: int) -> None:
         revogar(s, aid)
         s.execute(update(ContaDB).where(ContaDB.atleta_id == aid).values(atleta_id=None))
-        for m in (DecisaoDB, TrocaDB, ConviteDB, BemEstarDB, AtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
+        for m in (DecisaoDB, TrocaDB, ConviteDB, BemEstarDB, AtividadeDB, OutraAtividadeDB, LigacaoIntervalsDB, TokenIntervalsDB, ConsentimentoDB):
             s.execute(delete(m).where(m.atleta_id == aid))
         s.execute(delete(AtletaDB).where(AtletaDB.id == aid))
 

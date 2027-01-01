@@ -20,6 +20,10 @@ frequencia_cardiaca:
 carga_forma:
   constante_condicao_dias: 42
   constante_fadiga_dias: 7
+  # D-119: corrida e ginásio que vêm do Intervals (com a carga calculada pelo Intervals) contam na Fadiga.
+  # Na Condição não: a Condição mede a forma de ciclismo. Tipos com os nomes do Intervals.
+  outros_tipos_intervals: [Run, TrailRun, VirtualRun, WeightTraining, Crossfit, HighIntensityIntervalTraining, Workout]
+  outros_contam_na_condicao: false
   # "linear": x/42 (como na spec); "exponencial": 1 - e^(-1/42) (D-008)
   fator_media: linear
   # Abaixo desta Condição a forma em % não é calculada ("a calibrar") (D-009)

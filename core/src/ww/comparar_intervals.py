@@ -85,7 +85,7 @@ def resumir(linhas: list[Linha], forma: dict[str, Any] | None, tol: float) -> Co
         o7 = (forma.get("outros_7d") or {})
         if o7.get("carga"):
             concl += (f" A Fadiga do Intervals inclui {o7['n']} atividade(s) fora da bicicleta nos últimos 7 dias"
-                      f" (carga {round(o7['carga'])}), que a Wattwise não conta: é daí que vem a diferença.")
+                      f" (carga {round(o7['carga'])}) que a Wattwise não conta (só conta corrida e ginásio): é daí que vem a diferença.")
         else:
             concl += " A Fadiga difere: olha para os últimos 7 dias, que são os que mais pesam nela."
     return Comparacao(len(linhas), dentro, medias, tuple(sorted(linhas, key=lambda x: x.data, reverse=True)), forma, concl)

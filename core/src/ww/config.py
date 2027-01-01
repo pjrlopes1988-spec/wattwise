@@ -58,6 +58,8 @@ class FaixasFrescura(_Base):
 class CargaForma(_Base):
     constante_condicao_dias: float = Field(gt=0)
     constante_fadiga_dias: float = Field(gt=0)
+    outros_tipos_intervals: list[str] = []       # D-119: atividades fora da bicicleta que contam na Fadiga
+    outros_contam_na_condicao: bool = False
     fator_media: Literal["linear", "exponencial"]
     condicao_minima_para_pct: float = Field(ge=0)
     rpe_limiar: float = Field(gt=0, le=10)

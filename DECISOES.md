@@ -1053,3 +1053,14 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **1.º resultado real do Paulo (01/01/2027):** 56 de 60 voltas dentro de 5%; diferença média carga 1,5%, NP 0,5%, IF 0,5%; Condição 59 vs 60. Fadiga 53 vs 62.
 - **Ajustes:** voltas com menos de 5 min (`comparar_min_minutos`) ficam fora (uma de 1 min dava NP 118 vs 104). Se a Fadiga difere, conta-se a carga das atividades fora da bicicleta que o Intervals tem nos últimos 7 (e 42) dias, que a Wattwise não conta por desenho.
 - **Estado:** Provisória.
+
+## D-119 — Corrida e ginásio contam na Fadiga (01/01/2027)
+- **Pedido do Paulo:** depois da comparação (D-118: Fadiga 53 vs 62 no Intervals, com a Condição 59 vs 60), contar a corrida e o ginásio na Fadiga.
+- **Decisão:**
+  - As atividades do Intervals destes tipos entram com a carga calculada pelo próprio Intervals (`icu_training_load`): Run, TrailRun, VirtualRun, WeightTraining, Crossfit, HighIntensityIntervalTraining, Workout (`carga_forma.outros_tipos_intervals`; nomes verificados no OpenAPI oficial).
+  - Contam **só na Fadiga**, como pedido; a Condição continua a medir a forma de ciclismo (`outros_contam_na_condicao: false`; pôr `true` para ficar igual ao Intervals).
+  - Consequência: com corrida ou ginásio, a Frescura fica um pouco mais baixa do que no Intervals e o motor aconselha mais descanso nessas semanas.
+  - Caminhar, natação e o resto continuam de fora.
+- **Dados guardados:** só data, tipo, duração e carga (tabela `outras_atividades`); entram na exportação e são apagados com a conta. Ligações que já existiam vão buscar uma vez o histórico de 90 dias.
+- **Comparação (D-118):** a explicação da diferença de Fadiga passa a contar só as atividades que a Wattwise não conta.
+- **Estado:** Provisória.

@@ -352,7 +352,7 @@ export const api = {
   niveis: (id: number) => pedir<Niveis>(`/atletas/${id}/niveis`),
   execucao: (id: number, data?: string) => pedir<Execucao>(`/atletas/${id}/execucao${data ? `?data=${data}` : ''}`),
   compararIntervals: (id: number) => pedir<Comparacao>(`/atletas/${id}/intervals/comparar`),
-  sincronizar: (id: number) => pedir<{ importadas: number; ignoradas: { id: string; motivo: string }[]; erros: { id: string; erro: string }[] }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
+  sincronizar: (id: number) => pedir<{ importadas: number; ignoradas: { id: string; motivo: string }[]; erros: { id: string; erro: string }[]; outras_atividades?: number }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
   sincronizarTodos: () => pedir<Record<string, { importadas: number; erro: string | null; strava?: number }>>('/intervals/sincronizar', { method: 'POST' }),
   painelComCache: () => comCache('painel', () => api.painel()),
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),

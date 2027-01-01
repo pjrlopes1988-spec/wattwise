@@ -84,6 +84,18 @@ class AtividadeDB(Base):
     principal: Mapped[bool] = mapped_column(default=True)                        # deduplicação (D-030)
 
 
+class OutraAtividadeDB(Base):
+    """Corrida e ginásio vindos do Intervals (D-119): só tipo, duração e a carga do Intervals, para a Fadiga."""
+    __tablename__ = "outras_atividades"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), index=True)
+    id_externo: Mapped[str] = mapped_column(String(40), index=True)
+    data: Mapped[date] = mapped_column(Date, index=True)
+    tipo: Mapped[str] = mapped_column(String(40))
+    duracao_s: Mapped[int] = mapped_column(Integer)
+    carga: Mapped[float] = mapped_column(Float)
+
+
 class LigacaoIntervalsDB(Base):
     """Atleta da Wattwise ↔ atleta no Intervals.icu (D-074). A chave é a do treinador, não fica aqui."""
     __tablename__ = "ligacoes_intervals"

@@ -193,10 +193,11 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 /** Resultado da atualização em palavras: o que entrou e porque é que o resto não entrou. */
-export function resumoSinc(r: { importadas: number; ignoradas?: { motivo: string }[]; erros?: unknown[] }): string {
+export function resumoSinc(r: { importadas: number; ignoradas?: { motivo: string }[]; erros?: unknown[]; outras_atividades?: number }): string {
   const conta = (m: string) => (r.ignoradas ?? []).filter((x) => x.motivo === m).length;
   const partes = [r.importadas ? `${r.importadas} ${r.importadas === 1 ? 'volta nova' : 'voltas novas'}.` : 'Sem voltas novas.'];
   if (conta('strava')) partes.push(`${conta('strava')} chegaram ao Intervals pelo Strava, e o Strava não deixa partilhar o ficheiro da volta. Liga o Garmin, Wahoo ou Zwift diretamente ao Intervals (Settings → Connections) para as voltas novas entrarem.`);
+  if (r.outras_atividades) partes.push(`${r.outras_atividades} de corrida ou ginásio: contam na tua Fadiga.`);
   if (conta('sem_ficheiro')) partes.push(`${conta('sem_ficheiro')} sem ficheiro (registo manual).`);
   if (r.erros?.length) partes.push(`${r.erros.length} com ficheiro ilegível.`);
   return partes.join(' ');
