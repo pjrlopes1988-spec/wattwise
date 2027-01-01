@@ -13,10 +13,10 @@ def test_sem_voltas_nao_ha_avaliacao():
 
 @pytest.mark.parametrize("feita,planeada,codigo", [
     (80, 80, "cumprido"),
-    (68, 80, "cumprido"),          # 85 %: dentro da margem
-    (60, 80, "aquem"),             # 75 %
-    (100, 80, "cumprido"),         # 125 %: ainda dentro
-    (110, 80, "acima"),            # 137 %
+    (74, 80, "cumprido"),          # 92 %: dentro da margem
+    (70, 80, "aquem"),             # 87 %
+    (91, 80, "cumprido"),          # 114 %: ainda dentro
+    (94, 80, "acima"),             # 117 %
     (160, 38, "acima"),
 ])
 def test_compara_com_o_planeado(feita, planeada, codigo):
@@ -25,7 +25,7 @@ def test_compara_com_o_planeado(feita, planeada, codigo):
 
 
 def test_dia_de_descanso():
-    assert avaliar_cumprimento(20, 0, CFG).codigo == "descanso_leve"      # rodar leve não conta como falha
+    assert avaliar_cumprimento(18, 0, CFG).codigo == "descanso_leve"      # rodar leve não conta como falha
     c = avaliar_cumprimento(90, 0, CFG)
     assert c.codigo == "treinou_no_descanso" and c.pct is None
 

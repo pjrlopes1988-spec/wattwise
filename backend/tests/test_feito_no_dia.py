@@ -38,8 +38,11 @@ def test_hoje_compara_o_feito_com_o_planeado(cliente, atleta):
     j = cliente.get(f"/atletas/{atleta}/hoje").json()
     c = j["cumprimento"]
     assert c["carga_feita"] == round(v["carga"]) and c["carga_planeada"] == round(_cfg_carga(j))
+    from ww.config import carregar
+    lim = carregar().cumprimento
     esperado = ("treinou_no_descanso" if not j["treino"] else
-                "acima" if v["carga"] > 1.3 * _cfg_carga(j) else "aquem" if v["carga"] < 0.8 * _cfg_carga(j) else "cumprido")
+                "acima" if v["carga"] > lim.acima_de * _cfg_carga(j) else
+                "aquem" if v["carga"] < lim.aquem_abaixo_de * _cfg_carga(j) else "cumprido")
     assert c["codigo"] == esperado
 
 

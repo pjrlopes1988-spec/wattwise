@@ -251,9 +251,9 @@ intervals:
 
 # Treino feito comparado com o planeado, pela carga do dia (D-100)
 cumprimento:
-  aquem_abaixo_de: 0.80              # menos de 80 % da carga planeada: "ficou aquém"
-  acima_de: 1.30                     # mais de 130 % da carga planeada: "carga acima do planeado"
-  carga_tolerada_descanso: 30        # em dia de descanso, até 30 de carga (rodar leve) não é alerta
+  aquem_abaixo_de: 0.90              # menos de 90 % da carga planeada: "ficou aquém"
+  acima_de: 1.15                     # mais de 115 % da carga planeada: "carga acima do planeado"
+  carga_tolerada_descanso: 20        # em dia de descanso, até 20 de carga (rodar leve) não é alerta
 
 # Contas de utilizador: cada pessoa inscreve-se no site e vê só os seus dados (D-078)
 contas:
