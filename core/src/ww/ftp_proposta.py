@@ -12,7 +12,7 @@ Regras:
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from typing import Literal
@@ -51,6 +51,7 @@ def avaliar(
     cfg: Config,
     dias_com_dados_potencia: int,
     modo: str = "automatico",
+    esforco_recente: bool = False,
 ) -> Proposta | None:
     # Modo manual: o atleta gere o FTP; a app nunca propõe mudanças (mostra o eFTP só como informação) (D-071)
     if modo == "manual" or estimativa is None or ftp_atual <= 0:
@@ -67,7 +68,8 @@ def avaliar(
         # Sem histórico suficiente, um eFTP baixo pode ser só uma sessão que não foi máxima (D-034)
         if dias_com_dados_potencia < c.descida_minimo_dias_dados:
             return None
-        recentes = any((hoje - e.data).days <= cfg.eftp.decaimento_carencia_dias for e in estimativa.esforcos)
+        recentes = esforco_recente or any((hoje - e.data).days <= cfg.eftp.decaimento_carencia_dias
+                                          for e in estimativa.esforcos)
         # D-120: sem esforços recentes, ou com o eFTP muito abaixo, o mais provável é faltarem esforços máximos
         # (o CP só com treino subestima o de prova): pede-se um teste em vez de descer o FTP
         if not recentes:
@@ -95,3 +97,19 @@ def estado_sem_resposta(proposta: Proposta, hoje: date, cfg: Config) -> Estado:
     if (hoje - proposta.criada_em).days < cfg.eftp.dias_para_resposta:
         return "pendente"
     return "aplicada_automaticamente" if proposta.tipo == "descida" else "expirada"
+
+
+def ha_esforco_recente(esforcos: Iterable[tuple[date, int, float]], hoje: date, cfg: Config) -> bool:
+    """Houve nas últimas semanas um esforço perto do melhor do atleta (D-121a)?
+
+    O melhor de cada duração pode ser de há 2 meses; se nas últimas 4 semanas o atleta chegou a `esforco_recente_pct`
+    desse melhor num esforço de pelo menos `esforco_recente_min_s`, continua a ir a fundo: o FTP não está "desatualizado".
+    esforcos: (data, duração em s, potência) de cada volta dos últimos 90 dias.
+    """
+    c = cfg.eftp
+    melhor: dict[int, float] = {}
+    lista = [(d, s, p) for d, s, p in esforcos if s >= c.esforco_recente_min_s and (hoje - d).days <= 90]
+    for _, s, p in lista:
+        melhor[s] = max(p, melhor.get(s, 0.0))
+    return any((hoje - d).days <= c.decaimento_carencia_dias and p >= melhor[s] * c.esforco_recente_pct / 100
+               for d, s, p in lista)

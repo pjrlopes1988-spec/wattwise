@@ -156,8 +156,8 @@ export interface BalancoProva { nome: string; data: string; sensacao: number; pr
 /** O que o motor viu hoje: sono, VFC, FC de repouso e sensações, com a origem (D-112). */
 export interface ProntidaoJ {
   sono: { horas: number | null; qualidade: number | null; fonte: 'intervals' | 'atleta' | null };
-  vfc: { ms: number | null; estado: string } | null;
-  fc_repouso: { bpm: number | null; estado: string } | null;
+  vfc: { ms: number | null; estado: string; fonte?: 'intervals' | 'atleta' } | null;
+  fc_repouso: { bpm: number | null; estado: string; fonte?: 'intervals' | 'atleta' } | null;
   sensacoes: { cansaco: number | null; dores: number | null; stress: number | null; humor: number | null; fonte: 'intervals' | 'atleta' } | null;
 }
 /** Resumo mensal da evolução (D-111). */
@@ -184,7 +184,7 @@ export interface TreinoGaleria {
   id: string; nome: string; subtitulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number;
   dificuldade: number; descricao: string; guia: Guia; disciplinas?: string[]; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
-export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
+export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; notas_atleta?: string[]; treinos: TreinoDia[] }
 export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null>;
   indisponiveis?: string[]; mudancas?: [string, string][]; forca?: Record<string, { bloco: string; nome: string; minutos: number }>;
   mudou?: MudancaPlano & { total: number } | null }

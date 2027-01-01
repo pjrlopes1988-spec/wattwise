@@ -63,3 +63,12 @@ def test_carga_pela_sensacao_quadratica():
     assert CFG.carga_forma.rpe_forma == "quadratica"
     r = 9 / CFG.carga_forma.rpe_limiar
     assert r * r * 100 == pytest.approx(165.3, abs=0.1)        # 1 h a RPE 9 (antes: 128,6)
+
+
+def test_esforco_recente_perto_do_melhor_conta_como_recente():
+    from ww.ftp_proposta import ha_esforco_recente
+    velho = (D - timedelta(days=50), 1200, 215.0)
+    assert ha_esforco_recente([velho, (D - timedelta(days=6), 1200, 210.0)], D, CFG)        # 98% do melhor
+    assert not ha_esforco_recente([velho, (D - timedelta(days=6), 1200, 190.0)], D, CFG)    # 88%: não foi a fundo
+    assert not ha_esforco_recente([velho, (D - timedelta(days=6), 60, 400.0)], D, CFG)      # curto demais
+    assert not ha_esforco_recente([velho], D, CFG)

@@ -78,17 +78,19 @@ export function Botao({ texto, aoTocar, icone, desativado = false, secundario = 
 }
 
 /** Grupo de opções (escala 1–5, sim/não, indoor/outdoor…). A escolhida fica grafite com texto lima. */
-export function Opcoes<V extends string | number>({ valores, valor, aoMudar, rotulo, perigo, rotulos }:
-  { valores: V[]; valor: V | null; aoMudar: (v: V) => void; rotulo: string; perigo?: (v: V) => boolean; rotulos?: Record<string, string> }) {
+export function Opcoes<V extends string | number>({ valores, valor, aoMudar, rotulo, perigo, rotulos, colunas }:
+  { valores: V[]; valor: V | null; aoMudar: (v: V) => void; rotulo: string; perigo?: (v: V) => boolean; rotulos?: Record<string, string>;
+    colunas?: number }) {
+  // colunas: parte as opções em linhas (ex.: 6 disciplinas em 2 linhas de 3), para os nomes longos caberem
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={rotulo} style={{ flexDirection: 'row', gap: 6 }}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={rotulo} style={{ flexDirection: 'row', gap: 6, flexWrap: colunas ? 'wrap' : 'nowrap' }}>
       {valores.map((v) => {
         const sel = v === valor;
         const vermelho = sel && perigo?.(v);
         return (
           <Pressable key={String(v)} accessibilityRole="radio" accessibilityState={{ checked: sel }} accessibilityLabel={`${rotulo}: ${v}`}
             onPress={() => aoMudar(v)}
-            style={[estilos.opcao, sel && { backgroundColor: vermelho ? cor.perigo : cor.tinta }]}>
+            style={[estilos.opcao, colunas ? { flexGrow: 1, flexBasis: `${100 / colunas - 3}%` } : null, sel && { backgroundColor: vermelho ? cor.perigo : cor.tinta }]}>
             <T estilo={{ fontFamily: letra.negrito, fontSize: 14.5, color: sel ? (vermelho ? '#FFFFFF' : cor.lima) : cor.tinta }}>
               {rotulos?.[String(v)] ?? String(v)}
             </T>

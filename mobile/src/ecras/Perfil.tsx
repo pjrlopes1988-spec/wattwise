@@ -99,8 +99,9 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
   const [erro, setErro] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const linha = (k: string, v: string) => (
-    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', minHeight: 30, alignItems: 'center' }}>
-      <T estilo={{ color: cor.tinta2, fontSize: 13 }}>{k}</T><T estilo={{ fontFamily: letra.semi, fontSize: 13.5 }}>{v}</T>
+    <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', minHeight: 30, alignItems: 'center', gap: 12 }}>
+      <T estilo={{ color: cor.tinta2, fontSize: 13 }}>{k}</T>
+      <T estilo={{ fontFamily: letra.semi, fontSize: 13.5, flexShrink: 1, textAlign: 'right' }}>{v}</T>
     </View>
   );
   async function guardar() {

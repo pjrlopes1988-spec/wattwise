@@ -1095,3 +1095,12 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - A fórmula da Condição e da Fadiga passa a exponencial (`fator_media: exponencial`), igual à do Intervals.icu. A diferença é de ~0,1 ponto.
   - Bases separadas da FC da manhã e da FC do sono: já estavam feitas (D-090), as duas nunca se misturam.
 - **Estado:** Provisória (o Paulo valida os valores).
+
+### D-121a — Correções vistas ao preparar o guia para atletas (02/01/2027)
+- **Registo:** a disciplina passa a 2 linhas de 3 botões ("Estrada" ficava cortado).
+- **Calendário:** os dias antes do início do plano dizem "Antes do plano" e não recebem "Era dia de descanso" (não havia nada proposto). As notas do motor continuam em `notas` (treinador, testes); o atleta lê `notas_atleta`, em frases simples, uma por linha.
+- **Perfil:** valores longos (equipamento) quebram linha à direita em vez de se sobreporem ao nome.
+- **Como acordaste:** "do teu relógio, via Intervals.icu" só quando algum valor veio mesmo do Intervals (a VFC e a FC de repouso passam a ter `fonte`).
+- **FC de repouso observada (D-121):** atualiza logo a seguir ao questionário da manhã com FC de repouso, não só depois da volta seguinte.
+- **Pedido de teste de FTP (D-120):** já não se pede teste por "FTP desatualizado" se nas últimas 4 semanas houve um esforço de ≥ 3 min a ≥ 97% do melhor dos 90 dias nessa duração (`eftp.esforco_recente_pct`, `esforco_recente_min_s`). Antes só contavam os esforços que definiam a estimativa, que muitas vezes tinham mais de 28 dias.
+- **Estado:** Provisória.

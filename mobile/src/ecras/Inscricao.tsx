@@ -97,7 +97,7 @@ export function Inscricao({ aoCriar, sair }: { aoCriar: () => void; sair: () => 
           ))}
           <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{DESC_NIVEL[nivel]}</T></View>
         <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Disciplina principal</T>
-          <Opcoes rotulo="Disciplina" valores={DISCIPLINAS} valor={disc} aoMudar={setDisc} rotulos={ROT_DISC} /></View>
+          <Opcoes rotulo="Disciplina" valores={DISCIPLINAS} valor={disc} aoMudar={setDisc} rotulos={ROT_DISC} colunas={3} /></View>
       </Cartao>
 
       <Cartao estilo={{ gap: 10, padding: 16 }}>

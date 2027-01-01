@@ -75,7 +75,7 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
         rotulos={{ semana: 'Semana', mes: 'Mês', plano: 'Plano' }} />
       {r.dados.mudou ? <PlanoMudou key={r.dados.mudou.em + r.dados.mudou.total} atleta={atleta} m={r.dados.mudou} /> : null}
 
-      {vista === 'semana' ? <VistaSemana forca={r.dados.forca ?? {}} atleta={atleta} indisp={indisp} mudancas={(r.dados.mudancas ?? []).length} recarregar={recarregar} feitas={r.dados.feitas ?? {}} cumprimento={r.dados.cumprimento ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
+      {vista === 'semana' ? <VistaSemana inicioPlano={r.dados.inicio} forca={r.dados.forca ?? {}} atleta={atleta} indisp={indisp} mudancas={(r.dados.mudancas ?? []).length} recarregar={recarregar} feitas={r.dados.feitas ?? {}} cumprimento={r.dados.cumprimento ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
         anterior={is > 0 ? () => { setISemana(is - 1); setDiaAberto(null); } : undefined}
         seguinte={is < semanas.length - 1 ? () => { setISemana(is + 1); setDiaAberto(null); } : undefined} /> : null}
 
@@ -91,8 +91,8 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
 }
 
 // ------------------------------------------------------------ semana
-function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, seguinte, feitas, cumprimento, atleta, indisp, mudancas, recarregar, forca }:
-  { forca: Record<string, { nome: string; minutos: number }>; atleta: number; indisp: Set<string>; mudancas: number; recarregar: () => Promise<unknown>; feitas: Record<string, Feita[]>; cumprimento: Record<string, Cumprimento | null>; s: SemanaJ; total: number; hoje: string; porDia: Record<string, TreinoDia>; diaAberto: string | null; abrirDia: (d: string) => void;
+function VistaSemana({ inicioPlano, s, total, hoje, porDia, diaAberto, abrirDia, anterior, seguinte, feitas, cumprimento, atleta, indisp, mudancas, recarregar, forca }:
+  { inicioPlano: string; forca: Record<string, { nome: string; minutos: number }>; atleta: number; indisp: Set<string>; mudancas: number; recarregar: () => Promise<unknown>; feitas: Record<string, Feita[]>; cumprimento: Record<string, Cumprimento | null>; s: SemanaJ; total: number; hoje: string; porDia: Record<string, TreinoDia>; diaAberto: string | null; abrirDia: (d: string) => void;
     anterior?: () => void; seguinte?: () => void }) {
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(s.inicio, i));
   const max = Math.max(1, ...dias.map((d) => Math.max(0, ...(porDia[d]?.opcoes.map((o) => o.carga) ?? [0]))));
@@ -120,7 +120,7 @@ function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, se
           })}
         </View>
       </Heroi>
-      {s.notas.length ? <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>{s.notas.join(' ')}</T> : null}
+      {(s.notas_atleta ?? []).map((n) => <T key={n} estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>{n}</T>)}
       <Cartao estilo={{ gap: 0, paddingVertical: 4 }}>
         {dias.map((d, i) => {
           const t = porDia[d];
@@ -135,8 +135,8 @@ function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, se
                 </View>
                 <View style={{ width: 4, height: 32, borderRadius: 2, backgroundColor: o ? COR_TIPO[o.tipo] ?? cor.neutro : cor.neutro }} />
                 <View style={{ flex: 1 }}>
-                  <T estilo={{ fontFamily: letra.negrito, fontSize: 14.5 }}>{o ? o.nome : indisp.has(d) ? 'Não posso treinar' : 'Descanso'}</T>
-                  <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{o ? `${o.subtitulo || ROT_TIPO[o.tipo] || o.tipo} · ${o.minutos} min${t.opcoes.length > 1 ? ' · outdoor ou indoor' : ''}` : 'Sem treino'}</T>
+                  <T estilo={{ fontFamily: letra.negrito, fontSize: 14.5 }}>{o ? o.nome : indisp.has(d) ? 'Não posso treinar' : d < inicioPlano ? 'Antes do plano' : 'Descanso'}</T>
+                  <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{o ? `${o.subtitulo || ROT_TIPO[o.tipo] || o.tipo} · ${o.minutos} min${t.opcoes.length > 1 ? ' · outdoor ou indoor' : ''}` : d < inicioPlano ? 'O plano começou a ' + curta(inicioPlano) : 'Sem treino'}</T>
                   {forca[d] ? <T estilo={{ fontSize: 12, color: '#7C2D12', fontFamily: letra.semi }}>+ {forca[d].nome} · {forca[d].minutos} min</T> : null}
                   {(feitas[d] ?? []).map((f) => (
                     <T key={f.id} estilo={{ fontSize: 12, color: cor.ok, fontFamily: letra.semi }}>✓ Feito: {resumoFeita(f)}</T>

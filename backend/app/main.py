@@ -7,6 +7,7 @@ A área do treinador e a ligação com a chave do Intervals.icu ficam só para a
 
 
 import gc
+import re
 import asyncio
 import logging
 import os
@@ -36,7 +37,7 @@ from ww.dedup import AtividadeRef, procurar_duplicado
 from ww.eftp import EsforcoMax, esforcos_da_atividade, estimar
 from ww.estagnacao import Estimulo, avaliar_estagnacao
 from ww.ftp_proposta import Proposta, estado_sem_resposta
-from ww.ftp_proposta import avaliar as propor_ftp
+from ww.ftp_proposta import avaliar as propor_ftp, ha_esforco_recente
 from ww.regresso import estado_regresso
 from ww.resumo_mensal import limites_mes, nome_mes, projetar_ftp, resumo_mes
 from ww.explicacao import explicar
@@ -637,7 +638,10 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             SessaoAvaliadaDB.tipo.in_(["limiar", "sweetspot"]), SessaoAvaliadaDB.resultado.in_(["bem", "facil"]))) or 0
         prop = propor_ftp(atleta.ftp.valor, r.historico, por_atividade=r.por_atividade,
                        confirmado_por_treinos_limiar=limiar_ok >= 2, hoje=h, cfg=cfg,
-                       dias_com_dados_potencia=(h - min(com_pot)).days if com_pot else 0, modo=atleta.ftp_modo)
+                       dias_com_dados_potencia=(h - min(com_pot)).days if com_pot else 0, modo=atleta.ftp_modo,
+                       esforco_recente=ha_esforco_recente(
+                           [(a.data, int(dur), float(p)) for a in todas if a.resumo.get("qualidade_ok", True)
+                            for dur, p in a.resumo.get("esforcos", [])], h, cfg))
         if prop is None:
             perfil.pop("_proposta_ftp", None)
         else:
@@ -1443,6 +1447,46 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     # ------------------------------------------------------------ plano e semana
 
+    ROT_TIPO_PT = {"tempo": "tempo", "sweetspot": "sweet spot", "limiar": "limiar", "vo2max": "VO2máx",
+                   "anaerobio": "anaeróbio", "forca": "força", "resistencia": "resistência"}
+
+    def notas_para_atleta(notas: Any) -> list[str]:
+        """As notas do motor são técnicas (para o treinador e os testes); o atleta lê-as em frases simples."""
+        out: list[str] = []
+        for n in notas:
+            if m := re.match(r"só (\d+) de (\d+) sessões-chave", n):
+                txt = (f"Esta semana só cabe {m[1]} dos {m[2]} treinos de qualidade, pelos dias que tens livres." if m[1] == "1"
+                       else f"Esta semana só cabem {m[1]} dos {m[2]} treinos de qualidade, pelos dias que tens livres.")
+            elif n.startswith("carga limitada pela disponibilidade"):
+                txt = "Com o tempo que tens, a carga fica um pouco abaixo do ideal. Mais horas no Perfil dão mais margem."
+            elif n == "mini-afinação para prova B":
+                txt = "Semana um pouco mais leve, para chegares fresco à prova B."
+            elif n.startswith("regresso depois da paragem"):
+                txt = "Regresso depois da paragem: semana mais leve."
+            elif n.startswith("bloco de estímulo: "):
+                txt = f"Bloco de novo estímulo: mais {ROT_TIPO_PT.get(n.split(': ', 1)[1], n.split(': ', 1)[1])}."
+            elif m := re.match(r"(\d+) dia\(s\) de descanso mínimo", n):
+                txt = f"Pelo menos {m[1]} {'dia' if m[1] == '1' else 'dias'} de descanso nesta semana."
+            elif n == "sem dias disponíveis":
+                txt = "Não tens dias livres nesta semana."
+            elif "nenhum treino" in n and "cabe em" in n:
+                txt = "Num dos dias o treino de qualidade não cabe no tempo que tens; fica um treino de resistência."
+            elif n.startswith("rampa acima do limite por causa da prova "):
+                txt = f"A carga sobe um pouco mais do que o costume por causa da prova {n.rsplit('prova ', 1)[1]}."
+            elif n.startswith("ATENÇÃO: rampa"):
+                txt = "A carga sobe mais depressa do que o ideal nesta semana."
+            elif n == "rampa: sessão-chave aliviada":
+                txt = "Um treino de qualidade ficou mais leve, para a carga não subir depressa demais."
+            elif n == "rampa: resistência encurtada":
+                txt = "Um treino de resistência ficou mais curto, para a carga não subir depressa demais."
+            elif n.startswith("verificar prontidão"):
+                txt = "Depois da prova A, a carga só volta a subir quando estiveres recuperado."
+            else:
+                continue                      # nota só para o treinador
+            if txt not in out:
+                out.append(txt)
+        return out
+
     @app.get("/atletas/{aid}/plano", dependencies=[Depends(pago)])
     def plano(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
@@ -1456,12 +1500,16 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 por_dia.setdefault(a.data, []).append(a)
         agenda = {t.data: t for t in p.treinos()}
         feitas = {d.isoformat(): [feita_json(a, atleta_de_json(reg.perfil)) for a in xs] for d, xs in por_dia.items()}
-        cumprimento = {d.isoformat(): cumprimento_json(xs, carga_proposta(s, aid, d, agenda.get(d))) for d, xs in por_dia.items()}
+        # antes do plano existir não havia nada proposto: sem "era dia de descanso" nesses dias
+        decididos = set(s.scalars(select(DecisaoDB.data).where(DecisaoDB.atleta_id == aid, DecisaoDB.data < p.inicio)))
+        cumprimento = {d.isoformat(): cumprimento_json(xs, carga_proposta(s, aid, d, agenda.get(d)))
+                       for d, xs in por_dia.items() if d >= p.inicio or d in decididos}
         return {"inicio": p.inicio.isoformat(), "fim": p.fim.isoformat(), "nivel_regras": p.nivel_regras,
                 "registo": list(p.registo),
                 "semanas": [{"numero": x.numero, "inicio": x.inicio.isoformat(), "fase": x.fase,
                              "carga_alvo": round(x.carga_alvo), "carga_planeada": round(x.carga_planeada),
                              "condicao_fim": round(x.condicao_fim, 1), "notas": list(x.notas),
+                             "notas_atleta": notas_para_atleta(x.notas),
                              "verificar_prontidao": x.verificar_prontidao,
                              "treinos": [tp_json(t, atleta) for t in x.treinos]} for x in p.semanas],
                 "feitas": feitas, "cumprimento": cumprimento,
@@ -1517,6 +1565,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             reg_b.dados = dados
         else:
             s.add(BemEstarDB(atleta_id=aid, data=d, dados=dados))
+        if body.fc_repouso is not None:
+            s.flush()
+            atualizar_fc_observada(s, obter(s, aid))   # a FC de repouso estimada dá lugar à medida logo (D-121)
         s.commit()
         return {"ok": True, "alarme": bool(set(body.alarmes) & set(cfg.motor.alarmes))}
 
@@ -1571,10 +1622,12 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             "sono": {"horas": v.get("sono_h") if v else None, "qualidade": v.get("sono_qualidade") if v else None,
                      "fonte": "intervals" if orig.get("sono_h") == "intervals" else ("atleta" if v and v.get("sono_h") else None)},
             "vfc": None if lb_vfc is None else {"ms": round(lb_vfc.em_ms(lb_vfc.media7) or 0, 1) if lb_vfc.media7 is not None else None,
-                                                 "estado": lb_vfc.estado},
+                                                 "estado": lb_vfc.estado,
+                                                 "fonte": "intervals" if orig.get("rmssd") == "intervals" else "atleta"},
             "fc_repouso": None if est_fcr is None else {"bpm": round(est_fcr.linha_base.media7, 1)
                                                         if est_fcr.linha_base.media7 is not None else None,
-                                                        "estado": est_fcr.linha_base.estado},
+                                                        "estado": est_fcr.linha_base.estado,
+                                                        "fonte": "intervals" if orig.get("fc_repouso") == "intervals" else "atleta"},
             "sensacoes": None if not any(x is not None for x in sens.values()) else {
                 **sens, "fonte": "intervals" if all(orig.get(k) == "intervals" for k, x in sens.items() if x is not None)
                 else "atleta"},

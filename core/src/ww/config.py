@@ -89,6 +89,8 @@ class Eftp(_Base):
     perfil_minimo_atividades: int = Field(ge=1)
     decaimento_carencia_dias: int = Field(ge=0)
     decaimento_pct_por_semana: float = Field(ge=0, lt=10)
+    esforco_recente_pct: float = 97.0
+    esforco_recente_min_s: int = 180
     decaimento_so_com_queda_condicao_pct: float = 10.0
     faixa_pct: float = 5.0
     subida_sem_confirmacao_max_pct: float = Field(ge=0)

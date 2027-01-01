@@ -27,7 +27,8 @@ export function CartaoProntidao({ p, h }: { p: ProntidaoJ; h: Hoje }) {
   const s = p.sensacoes;
   const temAlgo = p.sono.horas != null || p.sono.qualidade != null || p.vfc || p.fc_repouso || s;
   if (!temAlgo) return null;
-  const doRelogio = p.sono.fonte === 'intervals' || s?.fonte === 'intervals' || (p.vfc && !h.dados_em_falta.includes('vfc'));
+  // só diz "do teu relógio" quando algum valor veio mesmo do Intervals.icu (o questionário manual não conta)
+  const doRelogio = p.sono.fonte === 'intervals' || s?.fonte === 'intervals' || p.vfc?.fonte === 'intervals' || p.fc_repouso?.fonte === 'intervals';
   const mudou = h.estado === 'amarelo' || h.estado === 'vermelho';
   const est = (e?: string) => (e ? EST[e] : undefined);
   const sens = s ? [

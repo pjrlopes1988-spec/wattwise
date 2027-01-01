@@ -67,6 +67,10 @@ eftp:
   # D-121: o decaimento só se aplica se a Condição caiu mais do que isto face ao máximo das últimas 6 semanas;
   # quem continua a treinar sem esforços a fundo não perde FTP (fica "desatualizado" e pede-se um teste)
   decaimento_so_com_queda_condicao_pct: 10.0
+  # D-121a: esforço "recente" = nas últimas 4 semanas, um esforço de ≥ 3 min a ≥ 97% do melhor dos 90 dias
+  # nessa duração; com ele não se pede teste por FTP desatualizado
+  esforco_recente_pct: 97.0
+  esforco_recente_min_s: 180
   faixa_pct: 5.0                 # eFTP mostrado como intervalo ± 5% (erro típico do CP de campo, Karsten 2015)
   # Subidas acima disto precisam de 2.º esforço (outra atividade) ou de treinos de limiar cumpridos
   subida_sem_confirmacao_max_pct: 3.0

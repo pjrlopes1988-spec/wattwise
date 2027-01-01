@@ -70,7 +70,7 @@ function Adicionar({ linha, aoAdicionar }: { linha: LinhaPainel; aoAdicionar: (i
       <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Nível</T>
         <Opcoes rotulo="Nível" valores={NIVEIS} valor={nivel} aoMudar={setNivel} rotulos={ROT_NIVEL} /></View>
       <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Disciplina principal</T>
-        <Opcoes rotulo="Disciplina" valores={DISCIPLINAS} valor={disc} aoMudar={setDisc} rotulos={ROT_DISC} /></View>
+        <Opcoes rotulo="Disciplina" valores={DISCIPLINAS} valor={disc} aoMudar={setDisc} rotulos={ROT_DISC} colunas={3} /></View>
       {faltam.includes('data_nascimento') ? (
         <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13 }}>Data de nascimento</T>
           <TextInput accessibilityLabel="Data de nascimento" placeholder="AAAA-MM-DD" value={nasc} onChangeText={setNasc} style={campo} /></View>

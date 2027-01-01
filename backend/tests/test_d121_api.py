@@ -69,3 +69,19 @@ def test_noite_bem_abaixo_do_habitual_da_sinal(cliente, atleta):
     cliente.post(f"/atletas/{atleta}/manha", json={"data": date.today().isoformat(), "sono_h": 6.3})
     h = cliente.get(f"/atletas/{atleta}/hoje").json()
     assert any(x["codigo"] == "sono_curto" for x in h["sinais"])
+
+
+def test_fc_repouso_atualiza_logo_apos_a_manha(cliente):
+    aid = _criar(cliente, fc_repouso=None)
+    for i in range(7):
+        cliente.post(f"/atletas/{aid}/manha", json={"data": (date.today() - timedelta(days=i)).isoformat(), "fc_repouso": 47})
+    assert cliente.get(f"/atletas/{aid}").json()["perfil"]["fc_repouso"] == {"valor": 47.0, "fonte": "dispositivo"}
+
+
+def test_notas_da_semana_em_linguagem_simples_e_sem_aviso_antes_do_plano(cliente, atleta):
+    _volta(cliente, atleta, date.today() - timedelta(days=1), 200, 140)   # antes do plano existir? só se for antes do início
+    p = cliente.get(f"/atletas/{atleta}/plano").json()
+    for s in p["semanas"]:
+        assert all("sessões-chave" not in n and "rampa" not in n for n in s["notas_atleta"])
+    ini = date.fromisoformat(p["inicio"])
+    assert all(date.fromisoformat(d) >= ini for d, c in p["cumprimento"].items() if c)
