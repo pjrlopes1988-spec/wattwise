@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Acesso, api, AtletaJ } from '../api';
+import { PreferenciaForca } from '../componentes/Forca';
 import { Notificacoes } from '../componentes/Notificacoes';
 import { DISCIPLINAS, Niveis, ROT_RESULTADO, ROT_TIPO } from '../api';
 import { CartaoSubscricao } from '../componentes/Subscricao';
@@ -347,6 +348,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
 
       <MeusDados key={JSON.stringify(a.perfil) + a.peso_intervals_em} a={a} aoGuardar={carregar} />
       <Notificacoes atleta={atleta} />
+      <PreferenciaForca atleta={atleta} local={a.perfil.forca_local} mob={a.perfil.mobilidade} aoMudar={carregar} />
       <OsTeusNiveis atleta={atleta} />
 
       <TempoTreino key={`${a.horas_semana}-${a.perfil.disponibilidade.join()}-${a.perfil.dia_longo}`} a={a} aoGuardar={carregar} />

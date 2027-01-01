@@ -42,6 +42,9 @@ def atleta_de_json(j: dict[str, Any]) -> Atleta:
         dias_indisponiveis=tuple(date.fromisoformat(x) for x in j.get("dias_indisponiveis", [])),
         paragem=(Paragem(date.fromisoformat(j["paragem"]["inicio"]), date.fromisoformat(j["paragem"]["fim"]),
                          j["paragem"]["motivo"]) if j.get("paragem") else None),
+        forca_local=j.get("forca_local"),
+        forca_desde=date.fromisoformat(j["forca_desde"]) if j.get("forca_desde") else None,
+        mobilidade=bool(j.get("mobilidade", True)),
     )
 
 
@@ -69,4 +72,6 @@ def atleta_para_json(a: Atleta) -> dict[str, Any]:
         "dias_indisponiveis": [d.isoformat() for d in a.dias_indisponiveis],
         "paragem": ({"inicio": a.paragem.inicio.isoformat(), "fim": a.paragem.fim.isoformat(), "motivo": a.paragem.motivo}
                     if a.paragem else None),
+        "forca_local": a.forca_local, "forca_desde": a.forca_desde.isoformat() if a.forca_desde else None,
+        "mobilidade": a.mobilidade,
     }

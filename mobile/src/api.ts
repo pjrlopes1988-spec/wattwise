@@ -102,7 +102,14 @@ export interface Hoje {
   prontidao?: ProntidaoJ;
   prova?: ProvaDia | null;
   balanco_prova?: BalancoPendente | null;
+  forca?: SessaoForca | null; forca_adiada?: string | null; mobilidade?: RotinaMobilidade | null;
 }
+/** Força e mobilidade (D-114). */
+export interface SessaoForca {
+  bloco: string; nome: string; minutos: number; series: number; esforco: string; descanso_s: number; local: 'casa' | 'ginasio';
+  exercicios: { id: string; nome: string; dica: string; prescricao: string }[]; feito: boolean; reduzida: boolean;
+}
+export interface RotinaMobilidade { tipo: 'curta' | 'longa'; minutos: number; exercicios: { id: string; nome: string; dica: string; segundos: number }[]; feito: boolean }
 /** Plano para o dia de prova (D-113). */
 export interface GuiaProva {
   disciplina: string; horas: number; ftp: number | null;
@@ -155,7 +162,7 @@ export interface TreinoGaleria {
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
 export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null>;
-  indisponiveis?: string[]; mudancas?: [string, string][] }
+  indisponiveis?: string[]; mudancas?: [string, string][]; forca?: Record<string, { bloco: string; nome: string; minutos: number }> }
 /** Uma volta feita (ficheiro ou Intervals), seja ou não o treino planeado (D-099). */
 export interface Feita {
   id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
@@ -226,6 +233,7 @@ export interface PerfilJ {
   fc_limiar: { valor: number } | null; provas: ProvaJ[]; onde_treina: string | null; ciclo: string | null;
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
   disponibilidade: number[]; dia_longo: number | null; outras_disciplinas?: string[];
+  forca_local?: 'casa' | 'ginasio' | null; mobilidade?: boolean;
   sexo: 'M' | 'F'; data_nascimento: string; fc_max: { valor: number; fonte: string } | null; fc_repouso: { valor: number; fonte: string } | null;
   equipamento: { potenciometro: boolean; rolo_inteligente: boolean; cinta_fc: boolean };
 }
@@ -330,6 +338,10 @@ export const api = {
     pedir(`/atletas/${id}/provas/duracao`, { method: 'PUT', body: JSON.stringify({ nome, data, duracao_h }) }),
   balancoProva: (id: number, corpo: { nome: string; data: string; sensacao: number; problemas: string[] }) =>
     pedir<BalancoProva>(`/atletas/${id}/provas/balanco`, { method: 'POST', body: JSON.stringify(corpo) }),
+  prefForca: (id: number, local: 'casa' | 'ginasio' | null, mobilidade: boolean) =>
+    pedir(`/atletas/${id}/forca`, { method: 'PUT', body: JSON.stringify({ local, mobilidade }) }),
+  forcaFeito: (id: number, data: string, tipo: 'forca' | 'mobilidade', feito: boolean) =>
+    pedir(`/atletas/${id}/forca/feito`, { method: 'POST', body: JSON.stringify({ data, tipo, feito }) }),
   apagarParagem: (id: number) => pedir(`/atletas/${id}/paragem`, { method: 'DELETE' }),
   responderFTP: (id: number, aceitar: boolean) =>
     pedir(`/atletas/${id}/ftp/proposta`, { method: 'POST', body: JSON.stringify({ aceitar }) }),

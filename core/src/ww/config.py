@@ -458,7 +458,38 @@ class DiaProva(_Base):
     problemas: dict[str, str]
 
 
+class BlocoForca(_Base):
+    nome: str
+    minutos: int
+    series: int = Field(ge=1, le=6)
+    reps: dict[str, str]
+    esforco: str
+    descanso_s: int
+    exercicios: list[str]
+
+
+class RotinaMobilidade(_Base):
+    minutos: int
+    segundos: int
+    exercicios: list[str]
+
+
+class Forca(_Base):
+    sessoes_por_fase: dict[str, int]
+    semanas_adaptacao: int
+    dias_sem_forca_antes_prova: dict[str, int]
+    dias_entre_sessoes: int
+    bicicleta_max_min_mesmo_dia_intenso: int
+    blocos: dict[str, BlocoForca]
+    segundos_core: str
+    bloco_por_fase: dict[str, str]
+    mobilidade_curta: RotinaMobilidade
+    mobilidade_longa: RotinaMobilidade
+    series_menos_amarelo: int
+
+
 class Config(_Base):
+    forca: Forca
     dia_prova: DiaProva
     potencia: Potencia
     frequencia_cardiaca: FrequenciaCardiaca

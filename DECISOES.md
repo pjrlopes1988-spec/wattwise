@@ -967,3 +967,36 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Dá uma **lição**, que aparece no plano da prova seguinte ("Da última prova").
   - Fica em `perfil._balancos`.
 - **Erro corrigido:** `validar` recusava o perfil inteiro quando uma prova já tinha passado. Depois da 1.ª prova, o atleta deixava de conseguir juntar provas, mudar a disponibilidade ou os dados. Agora, ao editar, as provas e o objetivo que já existiam não são recusados pela data. Uma prova nova no passado continua a ser recusada.
+
+## D-114 — Força e mobilidade (01/01/2027)
+- **Escolhas do Paulo:**
+  - cada atleta escolhe no Perfil força "Não / Em casa / Ginásio";
+  - a força entra por fase do plano;
+  - a mobilidade é mais curta nos dias com treino e mais longa nos dias de descanso.
+- **Exercícios** (`config/exercicios.yaml`): genéricos, com versão de casa (peso do corpo, elástico, mochila ou garrafão) e de ginásio (barra, halteres, máquina), dica de execução e "cada perna/lado" nos unilaterais.
+  - Força: agachamento, peso morto romeno, afundo búlgaro, subida ao banco, ponte/hip thrust, gémeos, remada, flexões.
+  - Core: prancha, prancha lateral, dead bug, bird dog, pallof.
+  - Mobilidade: 10 exercícios para anca, costas, peito e pernas.
+- **Sessões por fase** (`forca` no motor.yaml):
+  - base 2 por semana ("carga", 3 × 6–8 pesado no ginásio; em casa 3 × 10–12 a descer em 3 s);
+  - construção e específico 1 ("manutenção", 2 × 5–6);
+  - afinação 1 ("ativação", leve, 15 min);
+  - recuperação 0.
+  - As 2 primeiras semanas depois de ligar a força são de "adaptação" (2 × 12–15, moderado).
+- **Dias** (`ww.forca.planear_forca`):
+  - nunca no dia longo, num teste ou numa prova;
+  - nunca na véspera de um treino intenso, teste ou prova;
+  - nunca nos dias antes de uma prova (A 4, B 3, C 2, D 1);
+  - nunca num dia sem disponibilidade ou marcado como indisponível;
+  - 48 h entre sessões.
+  - Preferência:
+    1. o dia de uma sessão intensa até 90 min ("dias duros duros", força depois da bicicleta);
+    2. um dia de resistência ou recuperação;
+    3. um dia sem bicicleta mas com disponibilidade.
+  - A força não conta para a carga de treino (TSS) nem tira minutos à bicicleta.
+- **Prontidão:** dia amarelo, menos uma série; vermelho ou bloqueado, sem força ("fica para a próxima sessão"), só mobilidade.
+- **Mobilidade:** 8 min (5 exercícios × 60 s) nos dias com bicicleta; 20 min (10 × 90 s) nos dias de descanso. Ligada por defeito; desliga-se no Perfil.
+- **Onde aparece:**
+  - Hoje: cartões "Força" e "Mobilidade", com "Marcar como feito" (`perfil._forca_feito`);
+  - calendário: "+ Força: … · N min" no dia;
+  - API: `PUT /atletas/{id}/forca`, `POST /atletas/{id}/forca/feito`; `/plano` devolve `forca`; `/hoje` devolve `forca`, `forca_adiada` e `mobilidade`.

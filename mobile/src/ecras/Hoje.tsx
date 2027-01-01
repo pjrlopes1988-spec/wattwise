@@ -8,6 +8,7 @@ import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T 
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { CartaoProntidao } from '../componentes/Prontidao';
 import { CartaoBalanco, CartaoProva } from '../componentes/DiaProva';
+import { CartaoForca, CartaoMobilidade } from '../componentes/Forca';
 import { AvisoEstimulo, AvisoFTP, AvisoRegresso, CartaoPropostaFTP, MarcarParagem } from '../componentes/Autonomia';
 import { cor, letra, sombra } from '../tema';
 
@@ -235,6 +236,8 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       </>
       )}
 
+      <CartaoForca atleta={atleta} data={h.data} f={h.forca} adiada={h.forca_adiada} aoMudar={carregar} />
+      {h.mobilidade ? <CartaoMobilidade atleta={atleta} data={h.data} m={h.mobilidade} aoMudar={carregar} /> : null}
       <MarcarParagem atleta={atleta} regresso={h.regresso} hoje={h.data} aoMudar={carregar} />
 
       {h.frescura_pct !== null ? (

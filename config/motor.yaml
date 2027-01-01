@@ -454,3 +454,55 @@ dia_prova:
     pernas: "As pernas não responderam"
     mecanico: "Problema mecânico"
     calor: "Calor"
+
+# ------------------------------------------------------------------ força e mobilidade (D-114)
+forca:
+  # Sessões por semana em cada fase do plano (semanas de recuperação: só mobilidade)
+  sessoes_por_fase: {base: 2, construcao: 1, especifico: 1, afinacao: 1, recuperacao: 0}
+  semanas_adaptacao: 2              # as primeiras semanas depois de ativar a força: cargas moderadas
+  dias_sem_forca_antes_prova: {A: 4, B: 3, C: 2, D: 1}
+  dias_entre_sessoes: 2             # pelo menos 48 h entre sessões de força
+  bicicleta_max_min_mesmo_dia_intenso: 90   # força no mesmo dia de uma sessão intensa só se esta for curta
+  # Blocos: séries × repetições, esforço (repetições que ficavam "na reserva"), descanso e exercícios
+  blocos:
+    adaptacao:
+      nome: "Força: adaptação"
+      minutos: 35
+      series: 2
+      reps: {ginasio: "12–15", casa: "12–15"}
+      esforco: "moderado: ficavam 4–5 repetições por fazer"
+      descanso_s: 60
+      exercicios: [agachamento, peso_morto_romeno, step_up, ponte_gluteo, remada, prancha, dead_bug]
+    forca:
+      nome: "Força: carga"
+      minutos: 45
+      series: 3
+      reps: {ginasio: "6–8", casa: "10–12, a descer em 3 s"}
+      esforco: "pesado: ficavam 2 repetições por fazer"
+      descanso_s: 120
+      exercicios: [agachamento, peso_morto_romeno, afundo_bulgaro, gemeos, remada, prancha_lateral, pallof]
+    manutencao:
+      nome: "Força: manutenção"
+      minutos: 25
+      series: 2
+      reps: {ginasio: "5–6", casa: "8–10, a descer em 3 s"}
+      esforco: "pesado mas curto: ficavam 2–3 repetições por fazer"
+      descanso_s: 120
+      exercicios: [agachamento, peso_morto_romeno, afundo_bulgaro, prancha, bird_dog]
+    leve:
+      nome: "Força: ativação"
+      minutos: 15
+      series: 2
+      reps: {ginasio: "5", casa: "6–8"}
+      esforco: "leve e rápido na subida: sem cansar"
+      descanso_s: 90
+      exercicios: [agachamento, step_up, prancha]
+  segundos_core: "30–45 s"          # prancha e prancha lateral: segundos em vez de repetições
+  bloco_por_fase: {base: forca, construcao: manutencao, especifico: manutencao, afinacao: leve}
+  # Mobilidade: curta nos dias com bicicleta, mais longa nos dias de descanso ou só de recuperação
+  mobilidade_curta: {minutos: 8, segundos: 60, exercicios: [flexor_anca, pombo, gato_vaca, rotacao_toracica, peito]}
+  mobilidade_longa:
+    minutos: 20
+    segundos: 90
+    exercicios: [gato_vaca, flexor_anca, pombo, figura4, isquios, quadriceps, gemeos_parede, rotacao_toracica, peito, crianca]
+  series_menos_amarelo: 1           # dia amarelo: menos uma série; vermelho ou bloqueado: sem força, só mobilidade

@@ -151,6 +151,9 @@ class Atleta:
     outras_disciplinas: tuple[Disciplina, ...] = ()   # também as faz (D-104)
     dias_indisponiveis: tuple[date, ...] = ()           # dias em que não pode treinar (D-105)
     paragem: "Paragem | None" = None                    # a última paragem (doença, lesão, pausa) (D-106)
+    forca_local: Literal["casa", "ginasio"] | None = None   # força: em casa ou no ginásio; None = não faz (D-114)
+    forca_desde: date | None = None                          # quando ativou a força (semanas de adaptação)
+    mobilidade: bool = True
 
     def idade(self, em: date) -> int:
         d = self.data_nascimento

@@ -1,0 +1,74 @@
+# Exercícios de força, core e mobilidade para ciclistas (D-114). Cada exercício de força e core tem a versão
+# de casa (peso do corpo, elástico, mochila, halteres leves) e a de ginásio. Textos PT-PT.
+forca:
+  agachamento:
+    casa: "Agachamento goblet (com mochila ou garrafão ao peito)"
+    ginasio: "Agachamento com barra"
+    dica: "Pés à largura dos ombros, joelhos na direção dos pés, desce até as coxas ficarem paralelas ao chão."
+  peso_morto_romeno:
+    casa: "Peso morto romeno numa perna (garrafão ou halter)"
+    ginasio: "Peso morto romeno com barra"
+    dica: "Costas direitas, anca para trás, joelhos ligeiramente fletidos; sente a parte de trás das coxas."
+    cada: {casa: "cada perna"}
+  afundo_bulgaro:
+    casa: "Afundo búlgaro (pé de trás numa cadeira)"
+    ginasio: "Afundo búlgaro com halteres"
+    dica: "O joelho da frente não passa muito da ponta do pé; tronco direito."
+    cada: {casa: "cada perna", ginasio: "cada perna"}
+  step_up:
+    casa: "Subida a uma cadeira ou degrau alto"
+    ginasio: "Subida ao banco com halteres"
+    dica: "Empurra com a perna de cima, sem dar impulso com a de baixo."
+    cada: {casa: "cada perna", ginasio: "cada perna"}
+  ponte_gluteo:
+    casa: "Ponte de glúteo numa perna"
+    ginasio: "Hip thrust com barra"
+    dica: "Aperta os glúteos no topo durante 1 s; não arqueies a lombar."
+    cada: {casa: "cada perna"}
+  gemeos:
+    casa: "Elevação de gémeos numa perna, num degrau"
+    ginasio: "Elevação de gémeos na máquina"
+    dica: "Desce devagar até sentir o alongamento."
+    cada: {casa: "cada perna"}
+  remada:
+    casa: "Remada com elástico"
+    ginasio: "Remada com halter, apoiado no banco"
+    dica: "Puxa com as costas, omoplatas juntas; compensa a posição curvada na bicicleta."
+    cada: {ginasio: "cada braço"}
+  flexoes:
+    casa: "Flexões (de joelhos, se for preciso)"
+    ginasio: "Supino com halteres"
+    dica: "Corpo em linha; desce até o peito quase tocar no chão."
+core:
+  prancha:
+    casa: "Prancha de antebraços"
+    ginasio: "Prancha de antebraços"
+    dica: "Corpo em linha, glúteos e abdominais contraídos. Segundos em vez de repetições."
+  prancha_lateral:
+    casa: "Prancha lateral"
+    ginasio: "Prancha lateral"
+    dica: "Anca alta; cada lado."
+    cada: {casa: "cada lado", ginasio: "cada lado"}
+  dead_bug:
+    casa: "Dead bug (deitado, braço e perna opostos)"
+    ginasio: "Dead bug (deitado, braço e perna opostos)"
+    dica: "Lombar encostada ao chão o tempo todo."
+  bird_dog:
+    casa: "Bird dog (de gatas, braço e perna opostos)"
+    ginasio: "Bird dog (de gatas, braço e perna opostos)"
+    dica: "Sem rodar a anca; 2 s esticado."
+  pallof:
+    casa: "Pallof press com elástico"
+    ginasio: "Pallof press no cabo"
+    dica: "Resiste à rotação: o tronco não roda."
+mobilidade:
+  flexor_anca: {nome: "Alongamento do flexor da anca, ajoelhado", dica: "Anca para a frente, glúteo contraído. Cada lado."}
+  pombo: {nome: "Postura do pombo", dica: "Alonga o glúteo e a anca. Cada lado."}
+  gato_vaca: {nome: "Gato-vaca", dica: "De gatas, alterna arredondar e arquear as costas, devagar."}
+  rotacao_toracica: {nome: "Rotação torácica deitado de lado", dica: "Abre o braço de cima como um livro. Cada lado."}
+  isquios: {nome: "Alongamento dos isquiotibiais", dica: "Perna esticada num apoio baixo, costas direitas."}
+  peito: {nome: "Abertura do peito numa porta", dica: "Antebraço no aro da porta, roda o tronco para o outro lado."}
+  figura4: {nome: "Figura 4 deitado", dica: "Tornozelo sobre o joelho oposto, puxa a perna de baixo."}
+  gemeos_parede: {nome: "Alongamento dos gémeos na parede", dica: "Calcanhar no chão, perna de trás esticada."}
+  quadriceps: {nome: "Alongamento do quadríceps, de lado", dica: "Puxa o pé para o glúteo, joelhos juntos."}
+  crianca: {nome: "Postura da criança", dica: "Respira fundo e solta a lombar."}

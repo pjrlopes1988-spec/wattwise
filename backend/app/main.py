@@ -47,6 +47,7 @@ from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, deci
 from dataclasses import asdict
 
 from ww.dia_prova import balanco, guia_prova
+from ww.forca import mobilidade, planear_forca, sessao
 from ww.perfil import (calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
@@ -698,6 +699,63 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         mud = [(date.fromisoformat(a), date.fromisoformat(b)) for a, b in reg.perfil.get("_mudancas", [])]
         return aplicar_mudancas(p, mud, cfg, frozenset(atleta.dias_indisponiveis))[0] if mud else p
 
+    # ------------------------------------------------------------ força e mobilidade (D-114)
+    def dias_forca(reg: AtletaDB, p: Plano) -> dict[date, str]:
+        atleta = atleta_de_json(reg.perfil)
+        return planear_forca(p, atleta, cfg, frozenset(atleta.dias_indisponiveis))
+
+    def forca_do_dia(reg: AtletaDB, p: Plano, d: date, estado: str, tem_bicicleta: bool) -> dict[str, Any]:
+        atleta = atleta_de_json(reg.perfil)
+        feitos = reg.perfil.get("_forca_feito", {}).get(d.isoformat(), [])
+        bloco = dias_forca(reg, p).get(d)
+        forca, adiada = None, None
+        if bloco is not None and atleta.forca_local:
+            if estado in ("vermelho", "bloqueado"):
+                adiada = "Hoje o corpo precisa de recuperar: a força fica para a próxima sessão. Faz só a mobilidade."
+            else:
+                menos = cfg.forca.series_menos_amarelo if estado == "amarelo" else 0
+                forca = {**sessao(bloco, atleta.forca_local, cfg, series_menos=menos), "feito": "forca" in feitos,
+                         "reduzida": bool(menos)}
+        mob = None
+        if atleta.mobilidade:
+            mob = {**mobilidade(tem_bicicleta, cfg), "feito": "mobilidade" in feitos}
+        return {"forca": forca, "forca_adiada": adiada, "mobilidade": mob}
+
+    class PrefForca(BaseModel):
+        local: str | None = None
+        mobilidade: bool = True
+
+    @app.put("/atletas/{aid}/forca", dependencies=[Depends(dono)])
+    def pref_forca(aid: int, body: PrefForca, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        if body.local not in (None, "casa", "ginasio"):
+            raise HTTPException(422, "escolhe casa ou ginásio")
+        novo = {**reg.perfil, "forca_local": body.local, "mobilidade": body.mobilidade}
+        if body.local and not reg.perfil.get("forca_local"):
+            novo["forca_desde"] = hoje_utc().isoformat()      # recomeçar: semanas de adaptação
+        reg.perfil = novo
+        s.commit()
+        return {"forca_local": body.local, "mobilidade": body.mobilidade}
+
+    class FeitoForca(BaseModel):
+        data: date
+        tipo: str
+        feito: bool = True
+
+    @app.post("/atletas/{aid}/forca/feito", dependencies=[Depends(dono)])
+    def forca_feito(aid: int, body: FeitoForca, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        if body.tipo not in ("forca", "mobilidade"):
+            raise HTTPException(422, "tipo inválido")
+        todos = {k: list(v) for k, v in reg.perfil.get("_forca_feito", {}).items()
+                 if date.fromisoformat(k) >= hoje_utc() - timedelta(days=400)}
+        dia = set(todos.get(body.data.isoformat(), []))
+        (dia.add if body.feito else dia.discard)(body.tipo)
+        todos[body.data.isoformat()] = sorted(dia)
+        reg.perfil = {**reg.perfil, "_forca_feito": todos}
+        s.commit()
+        return {"data": body.data.isoformat(), "feitos": sorted(dia)}
+
     def historico_sessoes(s: Session, aid: int, ate: date | None = None) -> list[tuple[date, str, Any]]:
         q = select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid)
         if ate is not None:
@@ -1273,6 +1331,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                              "treinos": [tp_json(t, atleta) for t in x.treinos]} for x in p.semanas],
                 "feitas": feitas, "cumprimento": cumprimento,
                 "indisponiveis": [d for d in reg.perfil.get("dias_indisponiveis", []) if d >= hoje_utc().isoformat()],
+                "forca": {d.isoformat(): {"bloco": b, "nome": cfg.forca.blocos[b].nome, "minutos": cfg.forca.blocos[b].minutos}
+                          for d, b in dias_forca(reg, p).items()},
                 "mudancas": [m for m in reg.perfil.get("_mudancas", []) if max(m) >= hoje_utc().isoformat()]}
 
     # ------------------------------------------------------------ manhã (bem-estar) e hoje (decisão)
@@ -1409,7 +1469,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "prontidao": prontidao,
                 "regresso": estado_regresso(atleta.paragem, d, cfg), "proposta_ftp": proposta_ftp_json(reg),
                 "aviso_ftp": aviso_ftp_json(reg), "estimulo": estimulo_json(reg),
-                "prova": prova_json(reg, d), "balanco_prova": balanco_pendente(s, reg, d)}
+                "prova": prova_json(reg, d), "balanco_prova": balanco_pendente(s, reg, d),
+                **forca_do_dia(reg, p, d, dec.estado, treino is not None and (treino.get("papel") not in ("descanso", None)))}
 
     # ---------- galeria e troca do treino do dia (D-081) ----------
     LEVES = ("recuperacao", "resistencia")
