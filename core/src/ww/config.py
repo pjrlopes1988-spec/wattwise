@@ -310,6 +310,7 @@ class Progresso(_Base):
     dias_recordes: int = Field(ge=1, le=365)
     dias_zonas: int = Field(ge=1, le=365)
     dias_bem_estar: int = Field(ge=7, le=365)
+    semanas_cumprimento: int = Field(ge=1, le=52)
 
 
 class IntervalsIcu(_Base):

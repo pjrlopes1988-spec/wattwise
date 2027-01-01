@@ -60,3 +60,16 @@ def test_resumo_dos_ultimos_dias():
     r = resumir_dias([(80, 80), (50, 80), (0, 60), (120, 80), (40, 0), (0, 0)], CFG)
     assert (r.cumpridos, r.aquem, r.acima, r.falhados, r.no_descanso) == (1, 1, 1, 1, 1)
     assert r.pct == round((80 + 50 + 0 + 120 + 40) / (80 + 80 + 60 + 80) * 100)
+
+
+def test_semanas_de_cumprimento():
+    from datetime import date, timedelta
+    from ww.cumprimento import semanas_cumprimento
+    hoje = date(2027, 1, 13)                                   # quarta-feira
+    seg = date(2027, 1, 11)
+    dias = {seg - timedelta(days=7): (80, 80), seg - timedelta(days=6): (40, 80),     # semana anterior
+            seg: (90, 80), seg + timedelta(days=1): (0, 70)}                           # semana atual
+    r = semanas_cumprimento(dias, hoje, 3, CFG)
+    assert [x.inicio for x in r] == [seg - timedelta(days=7), seg]                    # semanas sem nada não aparecem
+    assert r[0].resumo.pct == 75 and r[0].resumo.cumpridos == 1 and r[0].resumo.aquem == 1
+    assert r[1].feita == 90 and r[1].planeada == 150 and r[1].resumo.falhados == 1

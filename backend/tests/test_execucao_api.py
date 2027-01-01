@@ -42,3 +42,16 @@ def test_painel_resume_os_ultimos_dias(cliente, atleta):
     c = linha["cumprimento_7d"]
     assert set(c) >= {"pct", "cumpridos", "aquem", "acima", "falhados", "no_descanso", "hoje"}
     assert c["hoje"] is not None
+
+
+def test_progresso_traz_as_semanas_de_cumprimento(cliente, atleta):
+    cliente.get(f"/atletas/{atleta}/hoje")
+    _enviar(cliente, atleta, [(1800, 180)])
+    sem = cliente.get(f"/atletas/{atleta}/progresso").json()["cumprimento_semanas"]
+    assert sem and sem[-1]["feita"] > 0
+    assert set(sem[-1]) >= {"inicio", "feita", "planeada", "pct", "cumpridos", "aquem", "acima", "falhados", "no_descanso"}
+
+
+def test_dias_sem_plano_nem_decisao_nao_contam_como_falhados(cliente, atleta):
+    linha = next(a for a in cliente.get("/treinador/atletas").json()["atletas"] if a["wattwise_id"] == atleta)
+    assert linha["cumprimento_7d"]["falhados"] == 0          # atleta novo: o plano começa agora

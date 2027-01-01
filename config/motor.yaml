@@ -283,6 +283,7 @@ progresso:
   # Ecrã Progresso (D-089): janelas dos gráficos e quadros
   dias_forma: 90                     # condição, fadiga e frescura reais
   semanas: 12                        # horas e carga por semana
+  semanas_cumprimento: 8             # carga feita vs proposta, semana a semana (D-102)
   janela_curva_dias: 90              # curva de potência: últimos 90 dias contra os 90 anteriores
   duracoes_curva_s: [5, 15, 60, 300, 1200, 1800]   # têm de estar em eftp.duracoes_curva_s (as guardadas de cada volta)
   dias_recordes: 28                  # recorde: melhor dos últimos 28 dias acima de todo o histórico anterior

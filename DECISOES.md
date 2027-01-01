@@ -757,3 +757,9 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - **Hoje:** no cartão da volta, "Intervalo a intervalo · X de N no alvo", com o alvo em watts, a média feita e o minuto da quebra.
 - **Painel do treinador:** cada atleta mostra os últimos 7 dias (`cumprimento_7d`): a % da carga planeada que fez, quantos treinos foram cumpridos, ficaram aquém, acima, falhados (dia com treino planeado sem volta) ou feitos em dia de descanso, e alertas de hoje e de ontem. Hoje só conta depois de haver volta, porque o dia ainda não acabou. A regra de resumo está em `ww/cumprimento.resumir_dias`.
 - O resultado pela carga (D-100) e o intervalo a intervalo são independentes. Um treino pode ter a carga cumprida e um intervalo abaixo do alvo, e a app mostra as duas coisas.
+
+## D-102 — Cumprimento do plano semana a semana no Progresso (01/01/2027)
+- **Pedido do Paulo:** a opção 4 da lista de melhorias.
+- **Regra no motor:** `ww/cumprimento.semanas_cumprimento` agrupa por semana (segunda a domingo) a carga feita e a proposta de cada dia e resume-a com `resumir_dias`. Semanas sem nada ficam de fora. Número de semanas em `progresso.semanas_cumprimento` (8).
+- **Dias que contam** (`dias_avaliaveis`, partilhado com o painel do treinador): só os dias em que se sabe o que foi proposto, ou seja, há decisão guardada ou o dia está dentro do plano atual. Antes do plano não há "falhados". Hoje só conta depois de haver volta. O painel do treinador (D-101) passou a usar a mesma regra.
+- **Progresso:** cartão "Cumprimento do plano" com a % desta semana, a carga feita e a planeada, as contagens e a média das 4 semanas anteriores. Tem um gráfico de barras por semana com uma linha nos 100 %: verde dentro da margem de "cumprido", amarelo fora. Os limites vêm da configuração (`limites_cumprimento`), não estão escritos na app.

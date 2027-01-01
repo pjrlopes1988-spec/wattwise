@@ -58,6 +58,7 @@ export function Progresso({ atleta }: { atleta: number }) {
       ) : null}
       <Forma d={d} L={L} />
       <Semanas d={d} L={L + 8} />
+      <Cumprimento d={d} L={L + 8} />
       <Recordes d={d} />
       <Curva d={d} />
       <Zonas d={d} />
@@ -152,6 +153,47 @@ function Semanas({ d, L }: { d: ProgressoJ; L: number }) {
       </View>
     </Cartao>
   );
+}
+
+/** Carga feita vs proposta, semana a semana (D-102). Verde dentro da margem de "cumprido", amarelo fora. */
+function Cumprimento({ d, L }: { d: ProgressoJ; L: number }) {
+  const s = d.cumprimento_semanas ?? [];
+  if (!s.length) return null;
+  const esta = s[s.length - 1];
+  const atual = esta.inicio === segundaDe(d.hoje);
+  const ant = s.slice(atual ? -5 : -4, atual ? -1 : undefined).filter((x) => x.pct !== null);
+  const media = ant.length ? Math.round(ant.reduce((t, x) => t + (x.pct ?? 0), 0) / ant.length) : null;
+  const A = 110, gap = 6, n = Math.max(s.length, 4), w = (L - gap * (n - 1)) / n, topo = 150;
+  const [lo, hi] = d.limites_cumprimento ?? [90, 115];
+  const bom = (p: number | null) => p !== null && p >= lo && p <= hi;
+  const linha = A - (100 / topo) * (A - 4);
+  const contas = [esta.cumpridos ? `${esta.cumpridos} ${esta.cumpridos === 1 ? 'cumprido' : 'cumpridos'}` : null, esta.aquem ? `${esta.aquem} aquém` : null,
+    esta.acima ? `${esta.acima} acima` : null, esta.falhados ? `${esta.falhados} ${esta.falhados === 1 ? 'falhado' : 'falhados'}` : null,
+    esta.no_descanso ? `${esta.no_descanso} no descanso` : null].filter(Boolean).join(' · ');
+  return (
+    <Cartao estilo={{ gap: 10, padding: 18 }}>
+      <EtiquetaSecao>CUMPRIMENTO DO PLANO</EtiquetaSecao>
+      <View style={{ flexDirection: 'row', gap: 18, flexWrap: 'wrap' }}>
+        <Mini rotulo={atual ? 'Esta semana' : `Semana de ${dataCurta(esta.inicio)}`} valor={esta.pct !== null ? `${esta.pct}%` : '—'}
+          nota={`carga ${esta.feita} de ${esta.planeada}${contas ? ` · ${contas}` : ''}`} />
+        {media !== null ? <Mini rotulo={`Média das ${ant.length} anteriores`} valor={`${media}%`} /> : null}
+      </View>
+      <Svg width={L} height={A} accessibilityLabel="Percentagem da carga planeada feita em cada semana">
+        <Rect x={0} y={linha} width={L} height={1} fill="#9CA3AF" />
+        {s.map((x, i) => {
+          const h = x.pct === null ? 0 : Math.max(3, (Math.min(x.pct, topo) / topo) * (A - 4));
+          return <Rect key={x.inicio} x={i * (w + gap)} y={A - h} width={w} height={h} rx={4} fill={bom(x.pct) ? cor.ok : cor.aviso} />;
+        })}
+      </Svg>
+      <T estilo={{ fontSize: 11.5, color: cor.tinta2, lineHeight: 16 }}>
+        A linha é 100 % do planeado. Verde: entre {lo} % e {hi} %. Amarelo: abaixo ou acima. Só contam os dias desde o início do plano.
+      </T>
+    </Cartao>
+  );
+}
+function segundaDe(iso: string) {
+  const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
 }
 
 function Mini({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: string }) {

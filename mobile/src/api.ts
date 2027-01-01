@@ -60,6 +60,9 @@ export interface Progresso {
   hoje: string; peso_kg: number; ftp: number | null; eftp: number | null;
   forma: { agora: DiaForma | null; dias: DiaForma[] };
   semanas: { inicio: string; horas: number; carga: number; voltas: number }[];
+  limites_cumprimento?: [number, number];
+  cumprimento_semanas?: { inicio: string; feita: number; planeada: number; pct: number | null; cumpridos: number; aquem: number;
+    acima: number; falhados: number; no_descanso: number }[];
   curva: { duracao_s: number; atual: number | null; anterior: number | null }[]; janela_curva_dias: number;
   recordes: { duracao_s: number; potencia: number; anterior: number; data: string }[]; dias_recordes: number;
   zonas: { segundos: number[]; baixa_s: number; limiar_s: number; alta_s: number; voltas: number; dias: number };

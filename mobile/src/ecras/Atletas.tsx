@@ -310,8 +310,8 @@ const ONTEM: Record<string, string> = {
 };
 /** Últimos dias do atleta: carga cumprida e alertas (D-101). */
 function ResumoCumprimento({ r }: { r: NonNullable<LinhaPainel['cumprimento_7d']> }) {
-  const partes = [r.cumpridos ? `${r.cumpridos} cumpridos` : null, r.aquem ? `${r.aquem} aquém` : null, r.acima ? `${r.acima} acima` : null,
-    r.falhados ? `${r.falhados} falhados` : null, r.no_descanso ? `${r.no_descanso} no descanso` : null].filter(Boolean);
+  const partes = [r.cumpridos ? `${r.cumpridos} ${r.cumpridos === 1 ? 'cumprido' : 'cumpridos'}` : null, r.aquem ? `${r.aquem} aquém` : null, r.acima ? `${r.acima} acima` : null,
+    r.falhados ? `${r.falhados} ${r.falhados === 1 ? 'falhado' : 'falhados'}` : null, r.no_descanso ? `${r.no_descanso} no descanso` : null].filter(Boolean);
   const alerta = r.aquem + r.acima + r.falhados + r.no_descanso > 0;
   const ontem = r.ontem && ONTEM[r.ontem.codigo];
   const hoje = r.hoje && ONTEM[r.hoje.codigo];

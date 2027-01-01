@@ -6,6 +6,7 @@ Os limites estão em config/motor.yaml (cumprimento).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal
 
 from ww.config import Config
@@ -57,3 +58,26 @@ def resumir_dias(dias: list[tuple[float, float]], cfg: Config) -> ResumoDias:
     plan = sum(p for _, p in dias)
     pct = round(sum(f for f, _ in dias) / plan * 100) if plan > 0 else None
     return ResumoDias(pct, conta["cumprido"], conta["aquem"], conta["acima"], falhados, conta["treinou_no_descanso"])
+
+
+@dataclass(frozen=True)
+class SemanaCumprimento:
+    inicio: date
+    feita: int
+    planeada: int
+    resumo: ResumoDias
+
+
+def semanas_cumprimento(dias: dict[date, tuple[float, float]], hoje: date, n: int, cfg: Config) -> list[SemanaCumprimento]:
+    """As últimas `n` semanas (segunda a domingo) com dias conhecidos: (carga feita, carga planeada) por dia.
+    Quem chama só passa os dias já avaliáveis (hoje só se já houver volta)."""
+    from datetime import timedelta
+    seg = hoje - timedelta(days=hoje.weekday())
+    out = []
+    for k in range(n - 1, -1, -1):
+        ini = seg - timedelta(days=7 * k)
+        xs = [v for d, v in dias.items() if ini <= d < ini + timedelta(days=7)]
+        if not xs or not any(f or p for f, p in xs):
+            continue
+        out.append(SemanaCumprimento(ini, round(sum(f for f, _ in xs)), round(sum(p for _, p in xs)), resumir_dias(xs, cfg)))
+    return out

@@ -42,7 +42,7 @@ from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, deci
 from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
-from ww.cumprimento import avaliar_cumprimento, resumir_dias
+from ww.cumprimento import avaliar_cumprimento, resumir_dias, semanas_cumprimento
 from ww.execucao import comparar_intervalos
 from ww.horas import HorasInvalidas, repartir_horas
 from ww.progresso import Volta, bem_estar as tendencias, curva, recordes, semanas, zonas
@@ -396,29 +396,41 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 execucoes.pop(next(iter(execucoes)))
         return execucoes[chave]
 
+    def dias_avaliaveis(s: Session, aid: int, reg: AtletaDB, desde: date, ate: date) -> dict[date, tuple[float, float]]:
+        """(carga feita, carga proposta) de cada dia em que se sabe o que foi proposto: há decisão guardada ou o dia
+        está no plano atual. Hoje só entra se já houver volta (o dia ainda não acabou)."""
+        p = plano_de(reg, s)
+        agenda = {x.data: x for x in p.treinos()}
+        decididos = set(s.scalars(select(DecisaoDB.data).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= desde,
+                                                               DecisaoDB.data <= ate)))
+        feitas: dict[date, float] = {}
+        for a in atividades(s, aid):
+            if desde <= a.data <= ate:
+                feitas[a.data] = feitas.get(a.data, 0.0) + (a.carga or 0.0)
+        out = {}
+        x = desde
+        while x <= ate:
+            conhecido = x in decididos or p.inicio <= x <= p.fim
+            if conhecido and not (x == hoje_utc() and x not in feitas):
+                out[x] = (feitas.get(x, 0.0), carga_proposta(s, aid, x, agenda.get(x)))
+            x += timedelta(days=1)
+        return out
+
     def resumo_dias_json(s: Session, aid: int, reg: AtletaDB, d: date) -> dict[str, Any]:
         """Últimos dias para o painel do treinador: hoje só conta se já houver volta (o dia ainda não acabou)."""
-        agenda = {x.data: x for x in plano_de(reg, s).treinos()}
         carga_dia: dict[date, list[AtividadeDB]] = {}
         for a in atividades(s, aid):
             carga_dia.setdefault(a.data, []).append(a)
         n = cfg.execucao.dias_resumo_treinador
-        dias, hoje_c = [], None
-        for k in range(n - 1, -1, -1):
-            x = d - timedelta(days=k)
-            feitas = carga_dia.get(x, [])
-            if x == d and not feitas:
-                continue
-            planeada = carga_proposta(s, aid, x, agenda.get(x))
-            dias.append((sum(a.carga or 0.0 for a in feitas), planeada))
-            if x == d:
-                hoje_c = cumprimento_json(feitas, planeada)
-        r = resumir_dias(dias, cfg)
+        dias = dias_avaliaveis(s, aid, reg, d - timedelta(days=n - 1), d)
+        r = resumir_dias(list(dias.values()), cfg)
+        hoje_c = cumprimento_json(carga_dia.get(d, []), dias[d][1]) if d in dias else None
         ontem = d - timedelta(days=1)
-        o_feitas = carga_dia.get(ontem, [])
-        o_plan = carga_proposta(s, aid, ontem, agenda.get(ontem))
-        ontem_c = cumprimento_json(o_feitas, o_plan) or ({"codigo": "falhado", "carga_feita": 0,
-                                                           "carga_planeada": round(o_plan), "pct": 0} if o_plan > 0 else None)
+        ontem_c = None
+        if ontem in dias:
+            o_plan = dias[ontem][1]
+            ontem_c = cumprimento_json(carga_dia.get(ontem, []), o_plan) or (
+                {"codigo": "falhado", "carga_feita": 0, "carga_planeada": round(o_plan), "pct": 0} if o_plan > 0 else None)
         return {"dias": n, "pct": r.pct, "cumpridos": r.cumpridos, "aquem": r.aquem, "acima": r.acima,
                 "falhados": r.falhados, "no_descanso": r.no_descanso, "hoje": hoje_c, "ontem": ontem_c}
 
@@ -719,6 +731,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         bem = {b.data: b.dados for b in s.scalars(select(BemEstarDB).where(
             BemEstarDB.atleta_id == aid, BemEstarDB.data > h - timedelta(days=pr.dias_bem_estar)))}
         z = zonas(voltas, h, pr.dias_zonas, cfg.seiler.potencia_ultima_zona)
+        seg = h - timedelta(days=h.weekday())
+        sem_c = semanas_cumprimento(dias_avaliaveis(s, aid, reg, seg - timedelta(days=7 * (pr.semanas_cumprimento - 1)), h),
+                                    h, pr.semanas_cumprimento, cfg)
         return {
             "hoje": h.isoformat(), "peso_kg": atleta.peso_kg,
             "ftp": atleta.ftp.valor if atleta.ftp else None, "eftp": eftp(s, aid, atleta, h),
@@ -728,6 +743,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             "curva": [{"duracao_s": c.duracao_s, "atual": c.atual, "anterior": c.anterior}
                       for c in curva(voltas, h, pr.janela_curva_dias, pr.duracoes_curva_s)],
             "janela_curva_dias": pr.janela_curva_dias,
+            "limites_cumprimento": [round(cfg.cumprimento.aquem_abaixo_de * 100), round(cfg.cumprimento.acima_de * 100)],
+            "cumprimento_semanas": [{"inicio": x.inicio.isoformat(), "feita": x.feita, "planeada": x.planeada,
+                                     "pct": x.resumo.pct, "cumpridos": x.resumo.cumpridos, "aquem": x.resumo.aquem,
+                                     "acima": x.resumo.acima, "falhados": x.resumo.falhados,
+                                     "no_descanso": x.resumo.no_descanso} for x in sem_c],
             "recordes": [{"duracao_s": r.duracao_s, "potencia": r.potencia, "anterior": r.anterior, "data": r.data.isoformat()}
                          for r in recordes(voltas, h, pr.dias_recordes, pr.duracoes_curva_s)],
             "dias_recordes": pr.dias_recordes,
