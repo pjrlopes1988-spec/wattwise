@@ -7,6 +7,7 @@ import { api, Avaliacao, ComCache, EventoNivel, Execucao, Hoje as HojeJ, mensage
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { CartaoProntidao } from '../componentes/Prontidao';
+import { CartaoBalanco, CartaoProva } from '../componentes/DiaProva';
 import { AvisoEstimulo, AvisoFTP, AvisoRegresso, CartaoPropostaFTP, MarcarParagem } from '../componentes/Autonomia';
 import { cor, letra, sombra } from '../tema';
 
@@ -87,6 +88,8 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       {h.proposta_ftp ? <CartaoPropostaFTP atleta={atleta} p={h.proposta_ftp} aoResponder={carregar} /> : null}
       {h.aviso_ftp && !h.proposta_ftp ? <AvisoFTP de={h.aviso_ftp.de} para={h.aviso_ftp.para} /> : null}
       {h.estimulo ? <AvisoEstimulo e={h.estimulo} /> : null}
+      {h.balanco_prova ? <CartaoBalanco atleta={atleta} b={h.balanco_prova} aoMudar={carregar} /> : null}
+      {h.prova ? <CartaoProva atleta={atleta} p={h.prova} aoMudar={carregar} /> : null}
       {h.prontidao ? <CartaoProntidao p={h.prontidao} h={h} /> : null}
 
       {h.feitas?.length ? (

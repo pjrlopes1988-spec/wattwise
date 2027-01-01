@@ -365,3 +365,92 @@ resumo_mensal:
   semanas_tendencia: 8            # projeção para a prova: tendência do eFTP nas últimas 8 semanas
   max_pct_semana: 0.5             # ...no máximo +0,5% do FTP por semana
   max_semanas_projecao: 16        # ...e nunca mais de 16 semanas para a frente
+
+# ------------------------------------------------------------------ dia de prova (D-113)
+dia_prova:
+  # Potência sustentável num esforço contínuo (contrarrelógio, cronoescalada), em fração do FTP pela duração
+  # (min). Interpola-se em log do tempo. PROVISÓRIO: o Paulo valida.
+  ftp_pct_por_minutos: [[10, 1.10], [20, 1.03], [30, 1.00], [40, 0.98], [60, 0.95], [90, 0.90], [120, 0.86]]
+  faixa_pct: 0.02                  # faixa à volta do alvo (±2%)
+  partida_extra_pct: 0.05          # primeiros 2–3 min: no máximo alvo + 5%
+  subidas_extra_pct: 0.08          # em subida ou vento contra: até alvo + 8%; em descida/vento a favor, menos
+  # Provas em grupo: potência normalizada esperada (IF = NP/FTP) pela duração (h), ±margem
+  if_grupo_por_horas: [[1.0, 0.95], [2.0, 0.88], [3.0, 0.82], [5.0, 0.76], [8.0, 0.70]]
+  if_grupo_margem: 0.03
+  # Subidas longas (> 5 min) na 1.ª metade: não passar desta fração do FTP
+  subidas_grupo_pct_por_horas: [[1.0, 1.05], [2.0, 1.00], [4.0, 0.95], [8.0, 0.90]]
+  conselhos_contra:
+    - "Os primeiros 2–3 minutos custam pouco por causa da adrenalina: não passes do limite de partida."
+    - "Nas subidas e com vento contra podes ir um pouco acima do alvo; nas descidas e com vento a favor, um pouco abaixo."
+    - "No último 10% da prova dá o que tiveres."
+  conselho_cronoescalada: "Se a inclinação abranda, mantém a potência: é aí que se ganha tempo."
+  conselho_sem_ftp: "Ainda não temos o teu FTP: vai pelo esforço. Começa num ritmo que aguentarias a prova toda e aperta só no último quarto."
+  conselhos_grupo:
+    estrada:
+      - "Poupa-te na 1.ª metade: vai na roda, come e bebe cedo."
+      - "Nas subidas longas da 1.ª metade não passes do limite; responde só aos ataques que decidem a prova."
+    gravel:
+      - "Começa controlado: os primeiros quilómetros partem o grupo, mas a prova decide-se no fim."
+      - "Nas subidas longas não passes do limite e come com regularidade, mesmo sem fome."
+    btt_xco:
+      - "A partida é muito rápida para ganhar posição antes do primeiro trilho: aquece bem."
+      - "Depois da 1.ª volta estabiliza perto do limiar e guarda energia para a última volta."
+    btt_maratona:
+      - "É uma prova longa: a 1.ª hora deve parecer fácil."
+      - "Nas subidas longas da 1.ª metade não passes do limite. Come desde o início, a cada 20–30 min."
+  # Aquecimento: provas curtas (≤ 90 min) e XCO precisam de ativações; as longas só de rodar
+  aquecimento_longo_ate_min: 90
+  aquecimento_curta:
+    minutos: 20
+    blocos: ["10 min a rodar fácil", "3 × 1 min ao ritmo de prova, com 1 min fácil entre cada", "2 arranques de 10 s", "3–4 min fácil"]
+  aquecimento_longa:
+    minutos: 10
+    blocos: ["8 min a rodar fácil", "2 × 30 s mais forte"]
+  aquecimento_terminar_antes_min: 10
+  # Alimentação (consenso ACSM/AND/DC, Thomas et al. 2016; Jeukendrup 2014)
+  refeicao_antes_g_kg: 2           # 1–4 g/kg de hidratos 1–4 h antes
+  refeicao_antes_horas: 3
+  hidratos_g_h_por_minutos: [[45, 0], [75, 20], [150, 60], [600, 80]]   # até 45 min nada; 1–2,5 h 30–60 g/h; mais: até 90 g/h
+  hidratos_treinar_intestino_acima_g_h: 60
+  conselho_treinar_intestino: "Mais de 60 g/h só se já o treinaste nos treinos longos; usa misturas de glicose e frutose."
+  comer_a_partir_min: 75
+  gel_g: 25
+  liquidos_ml_h: [400, 800]        # ACSM: 0,4–0,8 L/h; mais com calor
+  bidao_ml: 750
+  carga_hidratos_a_partir_min: 90  # provas > 90 min: reforço de hidratos nas 36–48 h antes
+  carga_hidratos_g_kg: [7, 10]
+  conselhos_alimentacao:
+    - "No dia da prova não experimentes nada novo: come e bebe o que já usaste nos treinos."
+    - "Com calor, bebe mais e junta sal (eletrólitos)."
+  checklist:
+    - "Bicicleta revista e pneus com a pressão certa"
+    - "Medidor de potência calibrado (zero offset) e dispositivos carregados"
+    - "Dorsal, licença e documentos"
+    - "Comida e bidões preparados"
+    - "Roupa para o tempo previsto"
+    - "Chegar com tempo para aquecer"
+  dias_antes_mostrar: 7            # o plano de prova aparece no Hoje nos 7 dias antes
+  dias_balanco: 3                  # "como correu a prova?" até 3 dias depois
+  pacing_tolerancia: 0.05          # CR: diferença entre metades acima de 5% → mal gerido
+  licoes:
+    partida: "Na próxima prova contra o relógio, segura a partida: não passes do limite nos primeiros minutos."
+    conservador: "Na próxima, começa mais perto do alvo: tinhas margem."
+    comecei_forte: "Na próxima, segura a partida: não passes do limite nos primeiros minutos."
+    fome: "Na próxima, começa a comer mais cedo e com regularidade, mesmo sem fome."
+    caibras: "Na próxima, bebe com regularidade, junta eletrólitos e não passes dos limites nas subidas da 1.ª metade."
+    pernas: "Se as pernas não responderam, vê se a semana antes foi leve o suficiente e se dormiste bem."
+    mecanico: "Problemas mecânicos acontecem: revê a bicicleta 2–3 dias antes, não na véspera."
+    calor: "Com calor, baixa o alvo 3–5%, bebe mais e junta eletrólitos."
+  sensacoes:
+    - "Disseste que correu muito mal. Acontece: o que importa é o que tiras disto."
+    - "Disseste que correu mal."
+    - "Disseste que correu razoavelmente."
+    - "Disseste que correu bem."
+    - "Disseste que correu muito bem. Parabéns!"
+  problemas:
+    comecei_forte: "Comecei forte demais"
+    fome: "Faltou energia / fome"
+    caibras: "Cãibras"
+    pernas: "As pernas não responderam"
+    mecanico: "Problema mecânico"
+    calor: "Calor"

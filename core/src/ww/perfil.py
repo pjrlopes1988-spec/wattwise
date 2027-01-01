@@ -157,8 +157,11 @@ class Atleta:
         return em.year - d.year - ((em.month, em.day) < (d.month, d.day))
 
 
-def validar(a: Atleta, hoje: date, cfg: Config) -> None:
+def validar(a: Atleta, hoje: date, cfg: Config, anterior: "Atleta | None" = None) -> None:
+    """Valida o perfil. Com `anterior` (o perfil antes da edição), as provas e o objetivo que já lá estavam não
+    são rejeitados só por a data ter passado: uma prova feita não impede mudar o resto do perfil."""
     erros = []
+    ja_havia = {(p.nome, p.data) for p in anterior.provas} if anterior is not None else set()
     if not a.nome.strip():
         erros.append("nome em falta")
     idade = a.idade(hoje)
@@ -177,13 +180,13 @@ def validar(a: Atleta, hoje: date, cfg: Config) -> None:
     if a.objetivo.tipo == "prova" and not a.provas:
         if a.objetivo.data_prova is None:
             erros.append("objetivo 'prova' sem data")
-        elif a.objetivo.data_prova <= hoje:
+        elif a.objetivo.data_prova <= hoje and not (anterior is not None and anterior.objetivo.data_prova == a.objetivo.data_prova):
             erros.append("a data da prova já passou")
     datas_provas = [e.data for p in a.provas for e in p.dias()]
     for p in a.provas:
         if p.prioridade not in PRIORIDADES:
             erros.append(f"prova '{p.nome}': prioridade tem de ser A, B, C ou D")
-        if p.data <= hoje:
+        if p.data <= hoje and (p.nome, p.data) not in ja_havia:
             erros.append(f"prova '{p.nome}': a data já passou")
         if not p.nome.strip():
             erros.append("prova sem nome")

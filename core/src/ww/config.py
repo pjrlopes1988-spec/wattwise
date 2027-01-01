@@ -421,7 +421,45 @@ class Contas(_Base):
     convite_atleta_dias: int = Field(ge=1, le=60)
 
 
+class DiaProva(_Base):
+    ftp_pct_por_minutos: list[list[float]]
+    faixa_pct: float = Field(gt=0, lt=0.2)
+    partida_extra_pct: float = Field(ge=0, lt=0.3)
+    subidas_extra_pct: float = Field(ge=0, lt=0.3)
+    if_grupo_por_horas: list[list[float]]
+    if_grupo_margem: float = Field(ge=0, lt=0.2)
+    subidas_grupo_pct_por_horas: list[list[float]]
+    conselhos_contra: list[str]
+    conselho_cronoescalada: str
+    conselho_sem_ftp: str
+    conselhos_grupo: dict[str, list[str]]
+    aquecimento_longo_ate_min: int
+    aquecimento_curta: dict
+    aquecimento_longa: dict
+    aquecimento_terminar_antes_min: int
+    refeicao_antes_g_kg: float
+    refeicao_antes_horas: int
+    hidratos_g_h_por_minutos: list[list[int]]
+    hidratos_treinar_intestino_acima_g_h: int
+    conselho_treinar_intestino: str
+    comer_a_partir_min: int
+    gel_g: int
+    liquidos_ml_h: list[int]
+    bidao_ml: int
+    carga_hidratos_a_partir_min: int
+    carga_hidratos_g_kg: list[float]
+    conselhos_alimentacao: list[str]
+    checklist: list[str]
+    dias_antes_mostrar: int
+    dias_balanco: int
+    pacing_tolerancia: float
+    licoes: dict[str, str]
+    sensacoes: list[str]
+    problemas: dict[str, str]
+
+
 class Config(_Base):
+    dia_prova: DiaProva
     potencia: Potencia
     frequencia_cardiaca: FrequenciaCardiaca
     carga_forma: CargaForma

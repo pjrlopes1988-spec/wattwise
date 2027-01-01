@@ -100,7 +100,28 @@ export interface Hoje {
   regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
   estimulo?: EstimuloJ | null;
   prontidao?: ProntidaoJ;
+  prova?: ProvaDia | null;
+  balanco_prova?: BalancoPendente | null;
 }
+/** Plano para o dia de prova (D-113). */
+export interface GuiaProva {
+  disciplina: string; horas: number; ftp: number | null;
+  ritmo: { tipo: 'alvo' | 'limites'; alvo: number | null; faixa: [number, number] | null; partida_max: number | null;
+    subidas_max: number | null; np_min: number | null; np_max: number | null; conselhos: string[] };
+  aquecimento: { minutos: number; blocos: string[]; terminar_antes_min: number };
+  alimentacao: { carga_dias_antes_g: [number, number] | null; antes_g: number; antes_horas: number; durante_g_h: number; total_g: number;
+    geis: number; liquidos_ml_h: [number, number]; bidoes: number; conselhos: string[] };
+  checklist: string[];
+}
+export interface ProvaDia {
+  nome: string; prioridade: string; data: string; dias: number; etapa: number; etapas: number; descricao: string; disciplina: string;
+  duracao_estimada: boolean; guia: GuiaProva; licao_anterior: string | null;
+}
+export interface BalancoPendente {
+  nome: string; data: string; etapa: number; etapas: number; problemas: Record<string, string>;
+  volta: { minutos: number; potencia_media: number | null; np: number | null } | null;
+}
+export interface BalancoProva { nome: string; data: string; sensacao: number; problemas: string[]; pacing: string | null; frases: string[]; licao: string | null }
 /** O que o motor viu hoje: sono, VFC, FC de repouso e sensações, com a origem (D-112). */
 export interface ProntidaoJ {
   sono: { horas: number | null; qualidade: number | null; fonte: 'intervals' | 'atleta' | null };
@@ -305,6 +326,10 @@ export const api = {
     pedir<{ datas: string[] }>(`/atletas/${id}/indisponiveis`, { method: 'PUT', body: JSON.stringify({ datas }) }),
   paragem: (id: number, corpo: { inicio: string; fim: string; motivo: string }) =>
     pedir<{ regresso: Regresso | null }>(`/atletas/${id}/paragem`, { method: 'PUT', body: JSON.stringify(corpo) }),
+  duracaoProva: (id: number, nome: string, data: string, duracao_h: number) =>
+    pedir(`/atletas/${id}/provas/duracao`, { method: 'PUT', body: JSON.stringify({ nome, data, duracao_h }) }),
+  balancoProva: (id: number, corpo: { nome: string; data: string; sensacao: number; problemas: string[] }) =>
+    pedir<BalancoProva>(`/atletas/${id}/provas/balanco`, { method: 'POST', body: JSON.stringify(corpo) }),
   apagarParagem: (id: number) => pedir(`/atletas/${id}/paragem`, { method: 'DELETE' }),
   responderFTP: (id: number, aceitar: boolean) =>
     pedir(`/atletas/${id}/ftp/proposta`, { method: 'POST', body: JSON.stringify({ aceitar }) }),

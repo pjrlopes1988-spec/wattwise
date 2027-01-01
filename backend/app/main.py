@@ -44,7 +44,10 @@ from ww.exportar import nome_ficheiro, para_erg, para_mrc, para_zwo
 from ww.fit.reader import ErroFIT, ler_bytes
 from ww.metrics.load import faixa_frescura, fator, serie_forma
 from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, decidir, guarda_rampa, reorganizar_semana
-from ww.perfil import (Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
+from dataclasses import asdict
+
+from ww.dia_prova import balanco, guia_prova
+from ww.perfil import (calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
 from ww.adaptacao import ajustes_por_tipo, classificar_sessao
@@ -802,7 +805,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         elif body.disponibilidade is not None:
             novo.pop("horas_semana", None)       # minutos dia a dia: deixa de haver total semanal escolhido
         try:
-            validar(atleta_de_json(novo), hoje_utc(), cfg)
+            validar(atleta_de_json(novo), hoje_utc(), cfg, anterior=atleta_de_json(reg.perfil))
         except PerfilInvalido as e:
             raise HTTPException(422, str(e))
         if body.ftp_modo is not None and body.ftp_modo not in ("automatico", "manual"):
@@ -865,7 +868,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             novo["peso_kg"] = round(body.peso_kg, 1)
             novo["_peso_manual_em"] = hoje_utc().isoformat()
         try:
-            validar(atleta_de_json(novo), hoje_utc(), cfg)
+            validar(atleta_de_json(novo), hoje_utc(), cfg, anterior=atleta_de_json(reg.perfil))
         except PerfilInvalido as e:
             raise HTTPException(422, str(e))
         reg.perfil = novo
@@ -978,7 +981,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(422, "a prova precisa de data (ou de etapas)")
         novo = {**reg.perfil, "provas": reg.perfil.get("provas", []) + [p]}
         try:
-            validar(atleta_de_json(novo), hoje_utc(), cfg)
+            validar(atleta_de_json(novo), hoje_utc(), cfg, anterior=atleta_de_json(reg.perfil))
         except PerfilInvalido as e:
             raise HTTPException(422, str(e))
         reg.perfil = novo
@@ -997,6 +1000,123 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         replanear(reg, s)
         s.commit()
         return {"provas": ficam}
+
+    # ------------------------------------------------------------ dia de prova (D-113)
+    def dias_de_prova(atleta: Atleta) -> list[tuple[Any, Any, int, int]]:
+        """(prova, etapa, n, total) para cada dia de prova do atleta, por data."""
+        out = []
+        for p in calendario_provas(atleta):
+            ds = p.dias()
+            out += [(p, e, i + 1, len(ds)) for i, e in enumerate(ds)]
+        return sorted(out, key=lambda x: x[1].data)
+
+    def disciplina_do_dia(atleta: Atleta, p: Any, e: Any) -> str:
+        desc = (e.descricao or "").lower()
+        if "crono" in desc or "escalada" in desc:
+            return "cronoescalada"
+        if "cr " in f"{desc} " or "contra" in desc:
+            return "contrarrelogio"
+        return p.disciplina or atleta.disciplina
+
+    def ftp_para_prova(atleta: Atleta, d: date) -> float | None:
+        return ftp_em_vigor(atleta, d) if atleta.equipamento.potenciometro else None
+
+    def guia_json(atleta: Atleta, p: Any, e: Any, d: date) -> dict[str, Any]:
+        horas = e.duracao_h or p.duracao_h or cfg.provas.duracao_por_defeito_h
+        g = guia_prova(disciplina_do_dia(atleta, p, e), horas, ftp=ftp_para_prova(atleta, d), peso_kg=atleta.peso_kg, cfg=cfg)
+        return asdict(g)
+
+    def prova_json(reg: AtletaDB, d: date) -> dict[str, Any] | None:
+        atleta = completar(atleta_de_json(reg.perfil), d, cfg)
+        seg = next(((p, e, n, t) for p, e, n, t in dias_de_prova(atleta)
+                    if 0 <= (e.data - d).days <= cfg.dia_prova.dias_antes_mostrar), None)
+        if seg is None:
+            return None
+        p, e, n, t = seg
+        licao = next((b["licao"] for b in reversed(reg.perfil.get("_balancos", [])) if b.get("licao")), None)
+        return {"nome": p.nome, "prioridade": p.prioridade, "data": e.data.isoformat(), "dias": (e.data - d).days,
+                "etapa": n, "etapas": t, "descricao": e.descricao, "disciplina": disciplina_do_dia(atleta, p, e),
+                "duracao_estimada": (e.duracao_h or p.duracao_h) is None, "guia": guia_json(atleta, p, e, e.data),
+                "licao_anterior": licao}
+
+    def volta_da_prova(s: Session, aid: int, d: date) -> dict[str, Any] | None:
+        """A volta mais longa desse dia, com a potência média de cada metade (para o ritmo)."""
+        vs = [a for a in atividades(s, aid) if a.data == d]
+        if not vs:
+            return None
+        a = max(vs, key=lambda x: x.duracao_s)
+        r = a.resumo
+        m1 = m2 = None
+        if r.get("tem_potencia") and a.ficheiro:
+            try:
+                import numpy as np
+                pot = np.nan_to_num(ler_bytes(a.ficheiro, cfg.qualidade.pausa_minima_s).potencia, nan=0.0)
+                meio = len(pot) // 2
+                if meio:
+                    m1, m2 = float(pot[:meio].mean()), float(pot[meio:].mean())
+            except ErroFIT:
+                pass
+        return {"minutos": round(a.duracao_s / 60), "potencia_media": r.get("potencia_media"),
+                "np": r.get("potencia_ponderada"), "metade1": m1, "metade2": m2}
+
+    def balanco_pendente(s: Session, reg: AtletaDB, d: date) -> dict[str, Any] | None:
+        atleta = completar(atleta_de_json(reg.perfil), d, cfg)
+        feitos = {(b["nome"], b["data"]) for b in reg.perfil.get("_balancos", [])}
+        for p, e, n, t in reversed(dias_de_prova(atleta)):
+            if 0 <= (d - e.data).days <= cfg.dia_prova.dias_balanco and (p.nome, e.data.isoformat()) not in feitos:
+                v = volta_da_prova(s, reg.id, e.data)
+                if e.data == d and v is None:
+                    return None          # hoje ainda não há volta: pergunta-se depois
+                return {"nome": p.nome, "data": e.data.isoformat(), "etapa": n, "etapas": t, "volta": v,
+                        "problemas": cfg.dia_prova.problemas}
+        return None
+
+    class DuracaoProva(BaseModel):
+        nome: str
+        data: date
+        duracao_h: float = Field(gt=0, le=24)
+
+    @app.put("/atletas/{aid}/provas/duracao", dependencies=[Depends(dono)])
+    def duracao_prova(aid: int, body: DuracaoProva, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        provas = [dict(p) for p in reg.perfil.get("provas", [])]
+        alvo = next((p for p in provas if p["nome"] == body.nome and p["data"] == body.data.isoformat()), None)
+        if alvo is None:
+            raise HTTPException(404, "prova não encontrada")
+        alvo["duracao_h"] = body.duracao_h
+        reg.perfil = {**reg.perfil, "provas": provas}
+        replanear(reg, s)
+        s.commit()
+        return {"ok": True}
+
+    class BalancoProva(BaseModel):
+        nome: str
+        data: date
+        sensacao: int = Field(ge=1, le=5)
+        problemas: list[str] = []
+
+    @app.post("/atletas/{aid}/provas/balanco", dependencies=[Depends(dono)])
+    def balanco_prova(aid: int, body: BalancoProva, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        atleta = completar(atleta_de_json(reg.perfil), body.data, cfg)
+        dia = next(((p, e) for p, e, _, _ in dias_de_prova(atleta) if p.nome == body.nome and e.data == body.data), None)
+        if dia is None:
+            raise HTTPException(404, "prova não encontrada")
+        if set(body.problemas) - set(cfg.dia_prova.problemas):
+            raise HTTPException(422, "problema desconhecido")
+        p, e = dia
+        disc = disciplina_do_dia(atleta, p, e)
+        g = guia_json(atleta, p, e, e.data)
+        v = volta_da_prova(s, aid, e.data) or {}
+        b = balanco(disciplina=disc, alvo=g["ritmo"]["alvo"], potencia_media=v.get("potencia_media"), np=v.get("np"),
+                    metade1=v.get("metade1"), metade2=v.get("metade2"), sensacao=body.sensacao, problemas=body.problemas,
+                    cfg=cfg)
+        reg_b = {"nome": body.nome, "data": body.data.isoformat(), "disciplina": disc, "sensacao": body.sensacao,
+                 "problemas": body.problemas, "pacing": b.pacing, "frases": list(b.frases), "licao": b.licao}
+        outros = [x for x in reg.perfil.get("_balancos", []) if (x["nome"], x["data"]) != (body.nome, body.data.isoformat())]
+        reg.perfil = {**reg.perfil, "_balancos": (outros + [reg_b])[-cfg.dia_prova.dias_antes_mostrar * 10:]}
+        s.commit()
+        return reg_b
 
     class NovoFTP(BaseModel):
         valor: float
@@ -1288,7 +1408,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d),
                 "prontidao": prontidao,
                 "regresso": estado_regresso(atleta.paragem, d, cfg), "proposta_ftp": proposta_ftp_json(reg),
-                "aviso_ftp": aviso_ftp_json(reg), "estimulo": estimulo_json(reg)}
+                "aviso_ftp": aviso_ftp_json(reg), "estimulo": estimulo_json(reg),
+                "prova": prova_json(reg, d), "balanco_prova": balanco_pendente(s, reg, d)}
 
     # ---------- galeria e troca do treino do dia (D-081) ----------
     LEVES = ("recuperacao", "resistencia")

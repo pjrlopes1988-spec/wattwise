@@ -940,3 +940,30 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Ecrã Hoje:** cartão "Como acordaste" com sono, VFC, FC de repouso e sensações, a origem ("do teu relógio, via Intervals.icu") e se isso mudou o treino. O botão passa a "Do relógio · mudar" quando as sensações vieram do Intervals.
 - **Notificação da manhã:** corre a decisão do dia antes de enviar. Se o treino foi ajustado diz porquê, por exemplo "Treino ajustado: VFC abaixo do normal e pouco sono".
 - **Privacidade:** a política de privacidade lista os novos campos importados.
+
+## D-113 — Dia de prova: plano de ritmo, aquecimento, alimentação e balanço (01/01/2027)
+- **Quando aparece:** no Hoje, nos 7 dias antes de cada dia de prova (cada etapa conta como um dia). Fechado por defeito; aberto nos 2 últimos dias, com a lista "Antes de sair". Sem duração registada, pede-a com botões (20 min … 6 h+): `PUT /atletas/{id}/provas/duracao`.
+- **Tipo do dia:** o da prova (D-104). Uma etapa com "CR"/"contra" na descrição conta como contrarrelógio; com "crono"/"escalada", como cronoescalada.
+- **Ritmo** (`ww.dia_prova`, valores em `dia_prova` no motor.yaml; **PROVISÓRIOS, o Paulo valida**):
+  - **Contrarrelógio e cronoescalada:**
+    - alvo em W pela duração, em fração do FTP (10 min 110%, 20 min 103%, 30 min 100%, 40 min 98%, 60 min 95%, 90 min 90%, 120 min 86%; interpolado em log do tempo), com faixa ±2%;
+    - partida no máximo +5%; subida ou vento contra até +8%.
+  - **Provas em grupo** (estrada, gravel, XCO, maratona):
+    - sem alvo fixo, só a potência normalizada esperada pela duração (IF 0,95 a 1 h … 0,70 a 8 h, ±0,03);
+    - um limite para as subidas longas da 1.ª metade (105% do FTP a 1 h … 90% a 8 h);
+    - conselhos por disciplina.
+  - Sem potenciómetro ou sem FTP: só conselhos pelo esforço.
+- **Aquecimento:** provas até 90 min e XCO: 20 min com 3 × 1 min ao ritmo de prova e 2 arranques. Provas mais longas: 10 min. Acabar 10 min antes da partida.
+- **Alimentação** (consenso ACSM/AND/DC, Thomas et al. 2016; Jeukendrup 2014):
+  - refeição 3 h antes com 2 g/kg de hidratos;
+  - provas > 90 min: 7–10 g/kg/dia nos 2 dias antes;
+  - durante: nada até 45 min, 20 g/h até 75 min, 60 g/h até 2,5 h, 80 g/h acima (com o aviso de treinar o intestino acima de 60 g/h), em géis de 25 g;
+  - líquidos 400–800 ml/h, em bidões de 750 ml;
+  - nada de novo no dia da prova.
+- **Balanço** (até 3 dias depois; no próprio dia só depois de haver volta): "Como correu?" (1–5) e o que aconteceu (partida forte, fome, cãibras, pernas, mecânico, calor). `POST /atletas/{id}/provas/balanco`.
+  - Usa a volta mais longa do dia.
+  - No contrarrelógio compara as duas metades; diferença > 5% conta como partida forte ou conservadora.
+  - Compara a média com o alvo; muito acima do alvo sugere FTP acima do registado.
+  - Dá uma **lição**, que aparece no plano da prova seguinte ("Da última prova").
+  - Fica em `perfil._balancos`.
+- **Erro corrigido:** `validar` recusava o perfil inteiro quando uma prova já tinha passado. Depois da 1.ª prova, o atleta deixava de conseguir juntar provas, mudar a disponibilidade ou os dados. Agora, ao editar, as provas e o objetivo que já existiam não são recusados pela data. Uma prova nova no passado continua a ser recusada.
