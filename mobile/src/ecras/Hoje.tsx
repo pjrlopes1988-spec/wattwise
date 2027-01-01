@@ -246,8 +246,9 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
             <View>
               <T estilo={{ fontFamily: letra.titulo, fontSize: 26 }}>{h.frescura_pct > 0 ? '+' : ''}{Math.round(h.frescura_pct)}%</T>
+              {h.frescura != null ? <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{h.frescura > 0 ? '+' : ''}{Math.round(h.frescura)} pontos</T> : null}
               <T estilo={{ fontSize: 12, fontFamily: letra.semi, color: h.frescura_pct < -30 ? cor.avisoTexto : cor.ok }}>
-                {h.frescura_pct < -30 ? 'muita fadiga' : h.frescura_pct < -10 ? 'zona ótima' : h.frescura_pct < 5 ? 'neutra' : 'fresco'}
+                {h.frescura_pct < -30 ? 'muito cansaço acumulado' : h.frescura_pct < -10 ? 'a construir' : h.frescura_pct < 5 ? 'equilibrado' : 'fresco'}
               </T>
             </View>
             <Svg width={200} height={40} accessibilityLabel={`Frescura ${Math.round(h.frescura_pct)}%`}>
@@ -256,6 +257,9 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
               <Polyline points="100,4 100,36" stroke="#9CA3AF" strokeWidth={1} />
             </Svg>
           </View>
+          <T estilo={{ fontSize: 11.5, color: cor.tinta3, lineHeight: 16, paddingTop: 6 }}>
+            Condição menos Fadiga. As faixas são uma orientação de treino, não uma medição do corpo: confirma com as tuas sensações.
+          </T>
         </Cartao>
       ) : null}
     </ScrollView>

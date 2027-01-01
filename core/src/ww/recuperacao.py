@@ -47,6 +47,9 @@ class LinhaBase:
     dias_com_dados: int         # dias com medição até esta data (calibração)
     fonte: str | None = None
     metrica: str | None = None
+    faixa_inf_larga: float | None = None       # D-120: faixa larga (sinal forte quando dura N dias)
+    faixa_sup_larga: float | None = None
+    dias_seguidos_abaixo_larga: int = 0
 
     def em_ms(self, v: float | None) -> float | None:
         """Converte de ln para ms (só para a VFC), para mostrar ao atleta."""
@@ -67,6 +70,7 @@ def linha_base(
     janela_faixa: int,
     largura_dp: float,
     dias_calibracao: int,
+    largura_larga_dp: float | None = None,
 ) -> list[LinhaBase]:
     """Cálculo genérico (um valor por dia) usado para a VFC e para a FC de repouso."""
     datas = sorted(valores)
@@ -78,7 +82,7 @@ def linha_base(
         hist = [valores[x] for x in datas if d - timedelta(days=janela_faixa) < x <= d]
         valor_dia = valores.get(d)
 
-        media7 = inf = sup = None
+        media7 = inf = sup = inf_l = sup_l = None
         estado: Estado
         if n_total < dias_calibracao:
             estado = "a_calibrar"
@@ -90,11 +94,16 @@ def linha_base(
             dp = statistics.stdev(hist) if len(hist) > 1 else 0.0
             inf, sup = mu - largura_dp * dp, mu + largura_dp * dp
             estado = "abaixo" if media7 < inf else "acima" if media7 > sup else "normal"
+            if largura_larga_dp is not None:
+                inf_l, sup_l = mu - largura_larga_dp * dp, mu + largura_larga_dp * dp
 
         seguidos = 0
         if estado in ("abaixo", "acima"):
             seguidos = anterior.dias_seguidos_fora + 1 if anterior and anterior.estado == estado else 1
-        lb = LinhaBase(d, estado, media7, inf, sup, valor_dia, seguidos, n_total)
+        abaixo_l = inf_l is not None and media7 is not None and media7 < inf_l
+        seguidos_l = (anterior.dias_seguidos_abaixo_larga + 1 if anterior else 1) if abaixo_l else 0
+        lb = LinhaBase(d, estado, media7, inf, sup, valor_dia, seguidos, n_total,
+                       faixa_inf_larga=inf_l, faixa_sup_larga=sup_l, dias_seguidos_abaixo_larga=seguidos_l)
         out.append(lb)
         anterior = lb
     return out
@@ -123,6 +132,7 @@ def vfc(medicoes: Iterable[MedicaoVFC], inicio: date, fim: date, cfg: Recuperaca
             janela_faixa=cfg.vfc_janela_faixa_dias,
             largura_dp=cfg.vfc_largura_faixa_dp,
             dias_calibracao=cfg.vfc_dias_calibracao,
+            largura_larga_dp=cfg.vfc_largura_faixa_larga_dp,
         )}
         for chave, s in series.items()
     }

@@ -80,6 +80,25 @@ class Prontidao:
     doente: bool
 
 
+FONTE_DO_SINAL = {"vfc_abaixo": "vfc", "vfc_acima": "vfc", "fc_repouso_alta": "fc_repouso", "sono_curto": "sono",
+                  "sono_mau": "sono", "cansaco": "questionario", "dores": "questionario", "stress": "questionario",
+                  "humor": "questionario", "frescura_negativa": "frescura", "frescura_muito_negativa": "frescura"}
+
+
+def _vermelho(sinais: list[Sinal], m: Any) -> bool:
+    """D-120: vermelho só com fontes diferentes de acordo (a doença continua a bastar sozinha)."""
+    if any(x.codigo == "doenca" for x in sinais):
+        return True
+    fontes = {FONTE_DO_SINAL.get(x.codigo, x.codigo) for x in sinais}
+    pontos = sum(m.pesos_fontes.get(f, 1.0) for f in fontes)
+    itens_q = sum(1 for x in sinais if FONTE_DO_SINAL.get(x.codigo) == "questionario")
+    if itens_q >= m.questionario_itens_muito_mau:
+        pontos += m.questionario_pontos_muito_mau - m.pesos_fontes.get("questionario", 1.0)
+    if any(x.forte for x in sinais):
+        return pontos >= m.pontos_para_vermelho_com_forte
+    return pontos >= m.pontos_para_vermelho
+
+
 def avaliar(s: SinaisDia, anterior: EstadoAtleta, cfg: Config) -> tuple[Prontidao, EstadoAtleta]:
     m = cfg.motor
     q = s.questionario
@@ -105,9 +124,14 @@ def avaliar(s: SinaisDia, anterior: EstadoAtleta, cfg: Config) -> tuple[Prontida
     if s.vfc is None or s.vfc.estado in ("a_calibrar", "sem_dados_recentes"):
         falta.append("vfc" if s.vfc is None or s.vfc.estado == "sem_dados_recentes" else "vfc_a_calibrar")
     elif s.vfc.estado == "abaixo":
+        # D-120: abaixo da faixa estreita → sinal; abaixo da larga N dias seguidos → forte
         sinais.append(Sinal("vfc_abaixo", round(s.vfc.em_ms(s.vfc.media7) or 0, 1),
                             round(s.vfc.em_ms(s.vfc.faixa_inf) or 0, 1),
-                            forte=s.vfc.dias_seguidos_fora >= m.vfc_dias_abaixo_vermelho))
+                            forte=s.vfc.dias_seguidos_abaixo_larga >= m.vfc_dias_abaixo_vermelho))
+    elif s.vfc.estado == "acima":
+        # nos estudos, a VFC acima do normal também pede treino leve (pode ser sobrecarga); nunca é forte
+        sinais.append(Sinal("vfc_acima", round(s.vfc.em_ms(s.vfc.media7) or 0, 1),
+                            round(s.vfc.em_ms(s.vfc.faixa_sup) or 0, 1)))
 
     # FC de repouso
     if s.fc_repouso is None or s.fc_repouso.linha_base.estado in ("a_calibrar", "sem_dados_recentes"):
@@ -152,7 +176,7 @@ def avaliar(s: SinaisDia, anterior: EstadoAtleta, cfg: Config) -> tuple[Prontida
     else:
         falta.append("frescura")
 
-    if any(x.forte for x in sinais) or len(sinais) >= m.sinais_para_vermelho:
+    if _vermelho(sinais, m):
         estado: Estado = "vermelho"
     elif sinais:
         estado = "amarelo"

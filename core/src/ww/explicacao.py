@@ -13,6 +13,7 @@ SINAIS = {
     "sono_curto": "dormiste {valor} h (abaixo de {limiar} h)",
     "sono_mau": "o teu sono foi de má qualidade",
     "vfc_abaixo": "a tua VFC está abaixo do teu normal ({valor} ms)",
+    "vfc_acima": "a tua VFC está acima do teu normal ({valor} ms), o que também pode ser cansaço acumulado",
     "fc_repouso_alta": "a tua FC de repouso está acima do normal ({valor})",
     "cansaco": "indicaste cansaço {valor}/5",
     "dores": "indicaste dores musculares {valor}/5",

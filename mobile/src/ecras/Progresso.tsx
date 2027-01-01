@@ -14,7 +14,7 @@ const FAIXAS: Record<Faixa, [string, string, string]> = {   // nome, cor, explic
   fresco: ['Fresco', '#34D399', 'Pronto para um treino duro ou uma prova.'],
   neutra: ['Equilibrado', cor.lima, 'Treino e descanso em equilíbrio.'],
   otima: ['A construir', '#FBBF24', 'Cansaço produtivo: é assim que a condição sobe.'],
-  risco: ['Cansaço elevado', '#F87171', 'Muita carga seguida: atenção à recuperação.'],
+  risco: ['Muito cansaço acumulado', '#F87171', 'Muita carga seguida: confirma com as tuas sensações e dá prioridade à recuperação.'],
   a_calibrar: ['A calibrar', cor.heroiMuted, 'Com mais semanas de voltas, a frescura fica fiável.'],
 };
 const NOMES_ZONAS = ['Recuperação', 'Resistência', 'Tempo', 'Limiar', 'VO2máx', 'Anaeróbio', 'Neuromuscular'];
@@ -109,7 +109,7 @@ function Forma({ d, L }: { d: ProgressoJ; L: number }) {
       </View>
       <T estilo={{ fontSize: 13, color: cor.heroiSuave, lineHeight: 19 }}>
         <T estilo={{ color: c, fontFamily: letra.negrito, fontSize: 13 }}>{nome}. </T>{expl} A condição (verde) é o que construíste nas
-        últimas 6 semanas; a fadiga (roxo), o cansaço dos últimos 7 dias; a frescura é a diferença entre as duas.
+        últimas 6 semanas; a fadiga (roxo), o cansaço dos últimos 7 dias; a frescura é a diferença entre as duas. São estimativas a partir da carga dos treinos: orientam, mas as tuas sensações contam.
       </T>
     </Heroi>
   );

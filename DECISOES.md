@@ -1070,3 +1070,13 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - Com as cargas das capturas (20/12 186, 22/12 83, 24/12 115, 26/12 195, 27/12 177, 31/12 16, 01/01 80), a Fadiga de 7 dias dá ~51–54 com qualquer das fórmulas (x/7 ou exponencial) e constantes de 4 a 7 dias. 62 só se explica com mais carga no Intervals, provavelmente entre 28 e 31/12.
 - A comparação passa a mostrar, nos últimos 14 dias, os dias em que a carga total é diferente nas duas apps; se não houver nenhum, diz que a diferença vem do cálculo do Intervals.
 - As 3 voltas de outubro (carga +3 com NP e IF iguais) passam a ter a causa: tempo em movimento contado de forma diferente.
+
+## D-120 — Mudanças de prioridade alta a partir da evidência científica (01/01/2027)
+- **Origem:** pesquisa pedida pelo Paulo, relatório em `reports/Validade científica das métricas de carga.md` (referências confirmadas na PubMed).
+- **FTP:** quando não há esforços recentes, ou o eFTP fica mais de 5% abaixo do FTP (`eftp.teste_se_descida_maior_pct`), a app deixa de propor uma descida (que se aplicava sozinha) e **pede um teste**. O pedido fica à vista 14 dias e nunca muda o FTP; "Marcar teste" põe o teste na semana seguinte (`_teste_em`, registado em "O plano mudou" como `teste_ftp`). Base: o FTP de 20 min erra o limiar no indivíduo em ±9–12% (Borszcz 2018; Lillo-Beviá 2022) e o CP só com dados de treino subestima o de prova.
+  - Descidas pequenas (≤5%) com esforços recentes continuam como antes.
+- **eFTP de um só esforço:** só com esforços de pelo menos 12 min (`duracao_minima_1_esforco_s: 720`). Com o W′ da população, um esforço de 5 min pode errar o CP ~8%.
+- **VFC (o ln(rMSSD) e a base por dispositivo já existiam, D-026):** média de 7 dias contra a base das últimas **4 semanas ± 0,5 DP** (Vesterinen 2016, Javaloyes 2019, Nuuttila 2022); ± 1,0 DP (Kiviniemi 2007) durante 3 dias seguidos conta como sinal forte. Calibração de 14 → **28 dias**. A VFC **acima** da faixa passa a dar sinal (âmbar, nunca forte), como nos ensaios.
+- **Vermelho só com fontes diferentes de acordo:** cada fonte conta uma vez, com peso — VFC 1, questionário 1, Frescura 1, FC de repouso 0,5, sono 0,5 (Saw 2016; Bosquet 2008; Walsh 2021). Vermelho com ≥ 2 pontos, ou ≥ 1,5 se houver um sinal forte. Um sinal forte sozinho passa a âmbar. O questionário com 3 ou mais itens maus vale 2 pontos (vermelho sozinho). A doença continua a dar vermelho sozinha; os alarmes continuam a bloquear.
+- **Frescura:** as faixas passam a ser apresentadas como orientação (convenções sem validação): "zona ótima" → "a construir", "muita fadiga" → "muito cansaço acumulado", com o valor absoluto em pontos e uma nota no Hoje e no Progresso.
+- **Estado:** Provisória (o Paulo valida os valores).

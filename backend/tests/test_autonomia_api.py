@@ -56,3 +56,18 @@ def test_proposta_de_ftp_recusar_e_modo_manual(cliente, atleta):
     assert cliente.get(f"/atletas/{atleta}/hoje").json()["proposta_ftp"] is None       # recusada há pouco
     assert cliente.get(f"/atletas/{atleta}").json()["perfil"]["ftp"]["valor"] == 250
     assert cliente.post(f"/atletas/{atleta}/ftp/proposta", json={"aceitar": True}).status_code == 404
+
+
+def test_ftp_sem_esforcos_recentes_pede_teste_que_entra_na_proxima_semana(cliente, atleta):
+    """D-120: nunca desce o FTP às cegas; aceitar marca um teste na semana seguinte."""
+    _esforco(cliente, atleta, date.today() - timedelta(days=50), 200)
+    p = cliente.get(f"/atletas/{atleta}/hoje").json()["proposta_ftp"]
+    assert p and p["tipo"] == "teste" and p["motivo"] == "ftp_desatualizado" and p["ftp_proposto"] == 250
+    r = cliente.post(f"/atletas/{atleta}/ftp/proposta", json={"aceitar": True})
+    assert r.status_code == 200, r.text
+    seg = date.fromisoformat(r.json()["teste_em"])
+    assert seg.weekday() == 0 and seg > date.today()
+    assert cliente.get(f"/atletas/{atleta}").json()["perfil"]["ftp"]["valor"] == 250     # o FTP não mudou
+    plano = cliente.get(f"/atletas/{atleta}/plano").json()
+    semana = [t for s in plano["semanas"] for t in s["treinos"] if seg <= date.fromisoformat(t["data"]) < seg + timedelta(days=7)]
+    assert any(t["papel"] == "teste" for t in semana)

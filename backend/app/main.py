@@ -633,6 +633,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(404, "não há proposta de FTP")
         h = hoje_utc()
         perfil = {k: v for k, v in reg.perfil.items() if k != "_proposta_ftp"}
+        if body.aceitar and pend["tipo"] == "teste":
+            # D-120: o teste entra na próxima semana; o FTP só muda com o resultado do teste
+            perfil["_teste_em"] = (h + timedelta(days=7 - h.weekday())).isoformat()
+            reg.perfil = perfil
+            replanear(reg, s, "teste_ftp")
+            s.commit()
+            return {"ftp": reg.perfil["ftp"], "teste_em": perfil["_teste_em"]}
         if body.aceitar:
             novo = aplicar_ftp(atleta_de_json(reg.perfil), pend["ftp_proposto"], h, "eftp")
             perfil = {**atleta_para_json(novo), **{k: v for k, v in perfil.items() if k.startswith("_") or k == "horas_semana"}}
@@ -647,7 +654,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         p = reg.perfil.get("_proposta_ftp")
         if not p:
             return None
-        return {**p, "responder_ate": (date.fromisoformat(p["criada_em"]) + timedelta(days=cfg.eftp.dias_para_resposta)).isoformat()}
+        dias = cfg.eftp.dias_pedido_teste if p["tipo"] == "teste" else cfg.eftp.dias_para_resposta
+        return {**p, "responder_ate": (date.fromisoformat(p["criada_em"]) + timedelta(days=dias)).isoformat()}
 
     def aviso_ftp_json(reg: AtletaDB) -> dict[str, Any] | None:
         a = reg.perfil.get("_aviso_ftp")
@@ -703,7 +711,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         meta = reg.perfil.get("_plano", {})
         inicio = date.fromisoformat(meta["inicio"]) if meta else hoje_utc()
         p = gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0),
-                  ajustes=ajustes_do_atleta(s, reg.id)[0], estimulo=estimulo_de(reg))
+                  ajustes=ajustes_do_atleta(s, reg.id)[0], estimulo=estimulo_de(reg),
+                  teste_em=date.fromisoformat(reg.perfil["_teste_em"]) if reg.perfil.get("_teste_em") else None)
         mud = [(date.fromisoformat(a), date.fromisoformat(b)) for a, b in reg.perfil.get("_mudancas", [])]
         return aplicar_mudancas(p, mud, cfg, frozenset(atleta.dias_indisponiveis))[0] if mud else p
 
@@ -1514,6 +1523,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "treino_original": tp_json(dec.treino_original, atleta), "treino": treino,
                 "treino_proposto": proposto, "trocado": trocado, "aviso_troca": aviso_troca,
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1),
+                "frescura": round(ctl - atl, 1),
                 "feitas": [feita_json(a) for a in do_dia],
                 "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None)),
                 "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d),

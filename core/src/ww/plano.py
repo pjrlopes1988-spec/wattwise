@@ -356,6 +356,7 @@ def gerar(
     fadiga_inicial: float = 0.0,
     ajustes: dict[str, int] | None = None,
     estimulo: "Estimulo | None" = None,
+    teste_em: date | None = None,
 ) -> Plano:
     from ww.regresso import janela_regresso
     c = cfg.plano
@@ -539,7 +540,8 @@ def gerar(
             n_chave = max(0, n_chave - sum(cp.conta_como_sessao_chave[p.prioridade] for p in provas_sem
                                            if p.prioridade != "A"))
             com_teste = (teste is not None and i == 0) or bool(em_estimulo and estimulo.teste
-                                                                and seg == estimulo.inicio)
+                                                                and seg == estimulo.inicio) \
+                or (teste_em is not None and seg == teste_em)      # D-120: teste pedido pelo atleta
             if com_teste:
                 n_chave = max(n_chave, 1)
             # disciplina desta semana (D-104): a da próxima prova; sem provas por diante, a principal

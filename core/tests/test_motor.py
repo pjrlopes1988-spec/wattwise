@@ -15,7 +15,8 @@ D = date(2027, 1, 12)          # terça
 
 
 def vfc(estado="normal", seguidos=0):
-    return LinhaBase(D, estado, math.log(55), math.log(60), math.log(80), math.log(55), seguidos, 30)
+    return LinhaBase(D, estado, math.log(55), math.log(60), math.log(80), math.log(55), seguidos, 30,
+                     dias_seguidos_abaixo_larga=seguidos)
 
 
 def fcr(estado="normal", alerta=False):
@@ -55,19 +56,44 @@ def test_um_sinal_amarelo(cfg, alteracao, codigo):
     assert p.estado == "amarelo" and [s.codigo for s in p.sinais] == [codigo]
 
 
-def test_dois_sinais_vermelho(cfg):
-    p, _ = avaliar(bom(sono_h=5.0, questionario=Questionario(cansaco=5)), EstadoAtleta(), cfg)
+def test_dois_sinais_principais_vermelho(cfg):
+    """D-120: VFC e questionário de acordo → vermelho."""
+    p, _ = avaliar(bom(vfc=vfc("abaixo"), questionario=Questionario(cansaco=5)), EstadoAtleta(), cfg)
     assert p.estado == "vermelho"
 
 
-@pytest.mark.parametrize("alteracao", [
-    dict(vfc=vfc("abaixo", 3)),                 # 3 dias seguidos abaixo da faixa
-    dict(fc_repouso=fcr("acima", alerta=True)),  # elevação sustentada
-    dict(frescura_pct=-50),                     # frescura muito negativa
+def test_questionario_dois_itens_maus_amarelo_tres_vermelho(cfg):
+    p, _ = avaliar(bom(questionario=Questionario(cansaco=5, dores=5)), EstadoAtleta(), cfg)
+    assert p.estado == "amarelo" and len(p.sinais) == 2
+    p, _ = avaliar(bom(questionario=Questionario(cansaco=5, dores=5, stress=4)), EstadoAtleta(), cfg)
+    assert p.estado == "vermelho"
+
+
+def test_sinais_secundarios_com_um_principal_ficam_amarelo(cfg):
+    p, _ = avaliar(bom(sono_h=5.0, questionario=Questionario(cansaco=5)), EstadoAtleta(), cfg)
+    assert p.estado == "amarelo"          # sono (0,5) + questionário (1) = 1,5 < 2
+
+
+@pytest.mark.parametrize("alteracao,outra", [
+    (dict(vfc=vfc("abaixo", 3)), dict(sono_h=5.0)),                 # 3 dias abaixo da faixa larga + pouco sono
+    (dict(fc_repouso=fcr("acima", alerta=True)), dict(questionario=Questionario(cansaco=5))),
+    (dict(frescura_pct=-50), dict(sono_h=5.0)),                     # frescura muito negativa + pouco sono
 ])
-def test_sinal_forte_vermelho_direto(cfg, alteracao):
+def test_sinal_forte_sozinho_amarelo_com_outra_fonte_vermelho(cfg, alteracao, outra):
     p, _ = avaliar(bom(**alteracao), EstadoAtleta(), cfg)
-    assert p.estado == "vermelho" and any(s.forte for s in p.sinais)
+    assert p.estado == "amarelo" and any(s.forte for s in p.sinais)
+    p2, _ = avaliar(bom(**alteracao, **outra), EstadoAtleta(), cfg)
+    assert p2.estado == "vermelho"
+
+
+def test_dois_sinais_secundarios_ficam_amarelo(cfg):
+    p, _ = avaliar(bom(fc_repouso=fcr("acima", alerta=True), sono_h=5.0), EstadoAtleta(), cfg)
+    assert p.estado == "amarelo"
+
+
+def test_vfc_acima_do_normal_da_sinal_mas_nunca_forte(cfg):
+    p, _ = avaliar(bom(vfc=vfc("acima")), EstadoAtleta(), cfg)
+    assert p.estado == "amarelo" and p.sinais[0].codigo == "vfc_acima" and not p.sinais[0].forte
 
 
 def test_dados_em_falta_decide_com_o_que_ha(cfg):
@@ -127,7 +153,7 @@ def test_amarelo_adia_teste(cfg):
 
 
 def test_vermelho_recuperacao_ativa(cfg):
-    d = decidir(tp("vo2_5x4"), _p(cfg, frescura_pct=-50), LIB, cfg)
+    d = decidir(tp("vo2_5x4"), _p(cfg, frescura_pct=-50, sono_h=5.0), LIB, cfg)
     assert d.estado == "vermelho" and d.treino_final.papel == "recuperacao"
     assert d.treino_final.minutos == cfg.motor.vermelho_recuperacao_min and not d.treino_final.alta_intensidade
 
@@ -145,14 +171,14 @@ def test_prova_desaconselhada_com_doenca_mantida_com_alerta(cfg):
     p1, _ = avaliar(bom(questionario=Questionario(doenca=True)), EstadoAtleta(), cfg)
     assert decidir(prova, p1, LIB, cfg).regras == ("doenca_prova_desaconselhada",)
     assert decidir(prova, _p(cfg, sono_h=5.0), LIB, cfg).regras == ("prova_mantida_com_alerta",)
-    d = decidir(prova, _p(cfg, frescura_pct=-50), LIB, cfg)
+    d = decidir(prova, _p(cfg, frescura_pct=-50, sono_h=5.0), LIB, cfg)
     assert d.regras == ("vermelho_prova_desaconselhada",) and d.treino_final is None
 
 
 def test_alteracao_aplica_as_duas_versoes(cfg):
     t = trocar_ambiente(tp("limiar_2x20"), "outdoor", LIB, cfg)
     t = TreinoPlaneado(D, LIB["limiar_2x20"], "sessao_chave", True, "outdoor", alternativa=LIB["limiar_2x20_indoor"])
-    d = decidir(t, _p(cfg, frescura_pct=-50), LIB, cfg)
+    d = decidir(t, _p(cfg, frescura_pct=-50, sono_h=5.0), LIB, cfg)
     op = d.treino_final.opcoes()
     assert op["outdoor"].ambiente == "outdoor" and op["indoor"].ambiente == "indoor"
     assert op["outdoor"].tipo == op["indoor"].tipo == "recuperacao"
@@ -223,7 +249,7 @@ def test_frescura_com_condicao_baixa_usa_valor_absoluto(cfg):
     p, _ = avaliar(bom(frescura_pct=-100, frescura=-16, condicao=16), EstadoAtleta(), cfg)
     assert p.estado == "verde"
     p2, _ = avaliar(bom(frescura_pct=-200, frescura=-42, condicao=21), EstadoAtleta(), cfg)
-    assert p2.estado == "vermelho" and p2.sinais[0].codigo == "frescura_muito_negativa" and p2.sinais[0].valor == -42
+    assert p2.estado == "amarelo" and p2.sinais[0].forte and p2.sinais[0].codigo == "frescura_muito_negativa" and p2.sinais[0].valor == -42
     # com Condição suficiente usa-se a %
     p3, _ = avaliar(bom(frescura_pct=-35, frescura=-21, condicao=60), EstadoAtleta(), cfg)
     assert p3.estado == "amarelo" and p3.sinais[0].codigo == "frescura_negativa"

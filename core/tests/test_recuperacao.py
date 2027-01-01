@@ -45,11 +45,11 @@ def _base(dias=60, fonte="garmin", metrica="rmssd"):
     return [MedicaoVFC(dia(i), fonte, metrica, 55.0 if i % 2 else 66.0) for i in range(dias)]
 
 
-def test_vfc_calibracao_14_dias(cfg):
-    lb = vfc(_base(20), dia(0), dia(19), cfg.recuperacao)
-    assert lb[12].estado == "a_calibrar"   # 13 dias de dados
-    assert lb[13].estado == "normal"       # 14.º dia
-    assert lb[13].fonte == "garmin" and lb[13].metrica == "rmssd"
+def test_vfc_calibracao_28_dias(cfg):
+    lb = vfc(_base(34), dia(0), dia(33), cfg.recuperacao)
+    assert lb[26].estado == "a_calibrar"   # 27 dias de dados
+    assert lb[27].estado == "normal"       # 28.º dia (4 semanas de base, D-120)
+    assert lb[27].fonte == "garmin" and lb[27].metrica == "rmssd"
 
 
 def test_vfc_usa_ln(cfg):
@@ -72,11 +72,11 @@ def test_vfc_abaixo_varios_dias_seguidos(cfg):
 
 def test_vfc_mudanca_de_fonte_recalibra(cfg):
     # 30 dias de Garmin (rMSSD) e depois Apple Health (SDNN): não se misturam
-    meds = _base(30) + [MedicaoVFC(dia(30 + i), "apple_health", "sdnn", 45.0 + i % 3) for i in range(20)]
-    lb = vfc(meds, dia(29), dia(49), cfg.recuperacao)
+    meds = _base(30) + [MedicaoVFC(dia(30 + i), "apple_health", "sdnn", 45.0 + i % 3) for i in range(34)]
+    lb = vfc(meds, dia(29), dia(63), cfg.recuperacao)
     assert lb[0].fonte == "garmin" and lb[0].estado == "normal"
     assert lb[1].fonte == "apple_health" and lb[1].estado == "a_calibrar"
-    assert lb[14].estado == "normal" and lb[14].metrica == "sdnn"   # 14.º dia de Apple
+    assert lb[27].estado == "a_calibrar" and lb[28].estado != "a_calibrar" and lb[28].metrica == "sdnn"   # 28.º dia de Apple
 
 
 def test_vfc_varias_medicoes_no_dia_fazem_media_em_ln(cfg):

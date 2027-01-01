@@ -20,9 +20,10 @@ from typing import Literal
 from ww.config import Config
 from ww.eftp import Estimativa
 
-Tipo = Literal["subida", "descida"]
+Tipo = Literal["subida", "descida", "teste"]
 Estado = Literal["pendente", "aplicada_automaticamente", "expirada"]
-Motivo = Literal["novo_esforco", "subida_confirmada", "subida_limitada_aguarda_confirmacao", "sem_esforcos_recentes"]
+Motivo = Literal["novo_esforco", "subida_confirmada", "subida_limitada_aguarda_confirmacao", "sem_esforcos_recentes",
+                 "ftp_desatualizado", "diferenca_grande"]
 
 
 @dataclass(frozen=True)
@@ -67,9 +68,14 @@ def avaliar(
         if dias_com_dados_potencia < c.descida_minimo_dias_dados:
             return None
         recentes = any((hoje - e.data).days <= cfg.eftp.decaimento_carencia_dias for e in estimativa.esforcos)
-        motivo: Motivo = "novo_esforco" if recentes else "sem_esforcos_recentes"
+        # D-120: sem esforços recentes, ou com o eFTP muito abaixo, o mais provável é faltarem esforços máximos
+        # (o CP só com treino subestima o de prova): pede-se um teste em vez de descer o FTP
+        if not recentes:
+            return Proposta(hoje, ftp_atual, ftp_atual, est, "teste", "ftp_desatualizado", atividades)
+        if -variacao > c.teste_se_descida_maior_pct:
+            return Proposta(hoje, ftp_atual, ftp_atual, est, "teste", "diferenca_grande", atividades)
         proposto = max(est, ftp_atual * (1.0 - c.descida_max_pct / 100.0))
-        return Proposta(hoje, ftp_atual, proposto, est, "descida", motivo, atividades)
+        return Proposta(hoje, ftp_atual, proposto, est, "descida", "novo_esforco", atividades)
 
     limite = ftp_atual * (1.0 + c.subida_sem_confirmacao_max_pct / 100.0)
     if est <= limite:
@@ -84,6 +90,8 @@ def avaliar(
 
 def estado_sem_resposta(proposta: Proposta, hoje: date, cfg: Config) -> Estado:
     """O que acontece a uma proposta que o atleta ainda não aceitou nem recusou."""
+    if proposta.tipo == "teste":      # pedido de teste: fica à vista uns dias; nunca muda o FTP sozinho
+        return "pendente" if (hoje - proposta.criada_em).days < cfg.eftp.dias_pedido_teste else "expirada"
     if (hoje - proposta.criada_em).days < cfg.eftp.dias_para_resposta:
         return "pendente"
     return "aplicada_automaticamente" if proposta.tipo == "descida" else "expirada"

@@ -42,8 +42,15 @@ def test_um_esforco_com_populacao_recupera_cp(cfg):
     assert r.epoca.esforcos[0].atividade_id == "a1"
 
 
+def test_esforco_curto_nao_chega_sozinho(cfg):
+    """D-120: com um só esforço, menos de 12 min não estima o FTP (W' da população erra demais)."""
+    e = [esf("curto", 3, 360, p_modelo(360, cp=300))]
+    r = estimar(e, hoje=HOJE, inicio_epoca=EPOCA, peso_kg=PESO, cfg=cfg)
+    assert r.epoca is None
+
+
 def test_usa_o_esforco_mais_forte(cfg):
-    e = [esf("fraco", 3, 1200, p_modelo(1200, cp=230)), esf("forte", 10, 600, p_modelo(600, cp=255))]
+    e = [esf("fraco", 3, 1200, p_modelo(1200, cp=230)), esf("forte", 10, 900, p_modelo(900, cp=255))]
     r = estimar(e, hoje=HOJE, inicio_epoca=EPOCA, peso_kg=PESO, cfg=cfg)
     assert r.epoca.ftp == pytest.approx(255.0, rel=1e-6)
     assert r.epoca.esforcos[0].atividade_id == "forte"

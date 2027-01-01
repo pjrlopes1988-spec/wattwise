@@ -136,7 +136,8 @@ def _estimar(
     if metodo == "morton_1_esforco":
         melhor: tuple[float, EsforcoMax] | None = None
         for e in esforcos:
-            if not (mpc.duracao_minima_esforco_s <= e.duracao_s <= mpc.duracao_maxima_esforco_s):
+            if not (max(mpc.duracao_minima_esforco_s, mpc.duracao_minima_1_esforco_s) <= e.duracao_s
+                    <= mpc.duracao_maxima_esforco_s):
                 continue
             cp = _cp_um_esforco(e, perfil, e.potencia * pesos[id(e)])
             if cp is not None and (melhor is None or cp > melhor[0]):

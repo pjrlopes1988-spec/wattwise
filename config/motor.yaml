@@ -34,11 +34,15 @@ carga_forma:
     transicao_acima: 25
     fresco_acima: 5
     neutra_acima: -10
-    otima_acima: -30   # abaixo disto: risco elevado
+    otima_acima: -30   # abaixo disto: "muito cansaço acumulado"
+  # D-120: estas faixas são convenções de treinador (Coggan/TrainingPeaks), sem validação científica:
+  # a app mostra-as como orientação e nunca como "risco"
 
 modelo_potencia_critica:
   duracao_minima_esforco_s: 300
   duracao_maxima_esforco_s: 1800
+  # D-120: com um só esforço e W' da população, 5 min pode errar o CP ~8%; com 12–20 min, ~2–4%
+  duracao_minima_1_esforco_s: 720
   # FTP = CP x fator. A VALIDAR pelo Paulo e na comparação com o Intervals.icu (D-010)
   ftp_fator_cp: 1.0
   # Valores de população para o ajuste com um único esforço, sem histórico (D-010). A VALIDAR.
@@ -66,6 +70,10 @@ eftp:
   # Proteção contra descidas por sessões não máximas (D-034)
   descida_minimo_dias_dados: 42  # sem 6 semanas de dados de potência na app, não se propõem descidas
   descida_max_pct: 5.0           # cada proposta desce no máximo 5%
+  # D-120: eFTP mais de 5% abaixo, ou sem esforços recentes → pede-se um teste (não se desce o FTP).
+  # O CP estimado só com treino subestima o de prova (esforços de treino raramente são máximos).
+  teste_se_descida_maior_pct: 5.0
+  dias_pedido_teste: 14          # o pedido fica à vista 14 dias
   fator_teste_20min: 0.95
   # FTP definido manualmente pelo atleta (D-071)
   ftp_manual_w_kg_min: 1.0           # fora de 1–7 W/kg: recusado (quase de certeza erro de escrita)
@@ -107,9 +115,13 @@ recuperacao:
   # VFC (spec 6.4): média de 7 dias comparada com a faixa normal dos últimos 60 dias (D-026)
   vfc_janela_media_dias: 7
   vfc_minimo_valores_na_media: 4     # menos medições na semana → sem estado
-  vfc_janela_faixa_dias: 60
-  vfc_largura_faixa_dp: 1.0          # faixa = média ± 1,0 desvio-padrão. A VALIDAR.
-  vfc_dias_calibracao: 14            # antes disto: "a calibrar", o motor não usa a VFC
+  # D-120: como nos estudos que guiam o treino pela VFC (Vesterinen 2016, Javaloyes 2019, Nuuttila 2022):
+  # média de 7 dias de ln(rMSSD) contra a base das últimas 4 semanas ± 0,5 DP (faixa estreita, decide
+  # treino duro ou leve); ± 1,0 DP (faixa larga, Kiviniemi 2007) durante N dias seguidos conta como sinal forte
+  vfc_janela_faixa_dias: 28
+  vfc_largura_faixa_dp: 0.5
+  vfc_largura_faixa_larga_dp: 1.0
+  vfc_dias_calibracao: 28            # antes disto: "a calibrar", o motor não usa a VFC (4 semanas de base)
   # FC de repouso: mesma abordagem; "elevada" = média de 7 dias acima da faixa
   fcr_largura_faixa_dp: 1.0
   fcr_dias_elevada_alerta: 3         # dias seguidos elevada → sinal de alerta
@@ -247,8 +259,8 @@ provas:
 motor:
   versao: "1.0"
   # Prontidão (spec 7.4) — cada sinal fora do normal conta 1; alguns são "fortes" (vermelho direto) (D-065)
-  vfc_dias_abaixo_vermelho: 3        # VFC (média 7 d) abaixo da faixa N dias seguidos → vermelho
-  frescura_pct_sinal: -30            # frescura abaixo disto (zona de risco) → sinal
+  vfc_dias_abaixo_vermelho: 3        # VFC (média 7 d) abaixo da faixa LARGA N dias seguidos → sinal forte
+  frescura_pct_sinal: -30            # frescura abaixo disto (muito cansaço acumulado) → sinal
   frescura_pct_vermelho: -45         # "muito negativa" → vermelho
   # Com a Condição baixa (início de plano) a % é instável (ex.: Condição 16, Fadiga 32 → −118%);
   # abaixo deste valor o motor usa a frescura absoluta (D-066)
@@ -261,7 +273,18 @@ motor:
   sono_qualidade_mau: 4              # qualidade do sono 4 ("má") → sinal
   intervals_pior_mais_alto: [1, 3, 4, 5]   # cansaço/dores/stress 1 baixo, 2 médio, 3 alto, 4 extremo → escala 1–5
   intervals_humor: [5, 4, 3, 1]            # humor 1 ótimo, 2 bom, 3 ok, 4 mal-disposto → escala 1–5
-  sinais_para_vermelho: 2            # 2 ou mais sinais → vermelho
+  sinais_para_vermelho: 2            # (antigo, antes do D-120; já não decide o vermelho)
+  # D-120: vermelho só com sinais de fontes diferentes de acordo. Cada fonte conta uma vez, com este peso;
+  # a VFC e o questionário são os sinais principais (Saw 2016: as medidas subjetivas seguem a carga melhor
+  # do que a FC/VFC); a FC de repouso e o sono são secundários (Bosquet 2008; Walsh 2021).
+  pesos_fontes: {vfc: 1.0, questionario: 1.0, frescura: 1.0, fc_repouso: 0.5, sono: 0.5}
+  pontos_para_vermelho: 2.0          # soma dos pesos das fontes com sinal
+  pontos_para_vermelho_com_forte: 1.5   # com um sinal forte, basta mais uma fonte secundária
+  # questionário com 3 ou mais itens maus (cansaço, dores, stress, humor) vale por duas fontes: o atleta
+  # diz, em várias dimensões, que não está bem → vermelho mesmo sem outros sinais
+  questionario_itens_muito_mau: 3
+  questionario_pontos_muito_mau: 2.0
+  # a doença continua a dar vermelho sozinha; os alarmes continuam a bloquear
   # Ações
   amarelo_fator_carga: 0.75          # amarelo: versão mais fácil com até 75% da carga
   amarelo_fator_resistencia: 0.75    # amarelo em dia de resistência: 75% da duração
@@ -540,6 +563,7 @@ historico_plano:
   mostrar_dias: 7           # o aviso "o plano mudou" aparece no calendário durante 7 dias
   motivos:
     preferencias: "Mudaste as tuas preferências (dias, horas, ciclo, intensidade ou onde treinas)."
+    teste_ftp: "Pediste um teste de FTP: entra na próxima semana."
     objetivo: "Mudaste o teu objetivo: as fases e o tipo de treinos de qualidade acompanham-no."
     dados: "Mudaste os teus dados (nível, disciplina, equipamento ou valores de referência)."
     paragem: "Marcaste uma paragem: o plano deixa esses dias livres e prepara um regresso gradual."

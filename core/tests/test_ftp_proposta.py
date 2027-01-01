@@ -33,9 +33,9 @@ def test_descida(cfg):
     assert p.variacao_pct == pytest.approx(-4.0)
 
 
-def test_descida_por_decaimento(cfg):
+def test_sem_esforcos_recentes_pede_teste_e_nao_desce(cfg):
     p = av(250, est(240, dias_atras=60), cfg=cfg)
-    assert p.motivo == "sem_esforcos_recentes"
+    assert p.tipo == "teste" and p.motivo == "ftp_desatualizado" and p.ftp_proposto == 250
 
 
 def test_subida_pequena_proposta_por_inteiro(cfg):
@@ -70,11 +70,17 @@ def test_sem_resposta(cfg, tipo, dias, esperado):
     assert estado_sem_resposta(p, HOJE + timedelta(days=dias), cfg) == esperado
 
 
-def test_descida_limitada_a_5pct_por_proposta(cfg):
-    # Caso real (17/11/2026): FTP 334, sessão não máxima dá eFTP 279 (−16%)
+def test_diferenca_grande_pede_teste(cfg):
+    # Caso real (17/11/2026): FTP 334, sessão não máxima dá eFTP 279 (−16%) → teste, não descida (D-120)
     p = av(334, est(279), cfg=cfg)
-    assert p.ftp_proposto == pytest.approx(334 * 0.95)   # 317,3
+    assert p.tipo == "teste" and p.motivo == "diferenca_grande" and p.ftp_proposto == 334
     assert p.estimativa == 279
+
+
+def test_pedido_de_teste_nunca_se_aplica_sozinho(cfg):
+    p = Proposta(HOJE, 334, 334, 300, "teste", "diferenca_grande", ())
+    assert estado_sem_resposta(p, HOJE + timedelta(days=5), cfg) == "pendente"
+    assert estado_sem_resposta(p, HOJE + timedelta(days=14), cfg) == "expirada"
 
 
 def test_sem_6_semanas_de_dados_nao_propoe_descidas(cfg):

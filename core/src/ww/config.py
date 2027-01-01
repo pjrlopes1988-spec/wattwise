@@ -73,6 +73,7 @@ class Populacao(_Base):
 
 class ModeloPotenciaCritica(_Base):
     duracao_minima_esforco_s: int = Field(gt=0)
+    duracao_minima_1_esforco_s: int = 720
     duracao_maxima_esforco_s: int = Field(gt=0)
     ftp_fator_cp: float = Field(gt=0.5, le=1.2)
     populacao: Populacao
@@ -92,6 +93,8 @@ class Eftp(_Base):
     dias_para_resposta: int = Field(ge=1)
     descida_minimo_dias_dados: int = Field(ge=0)
     descida_max_pct: float = Field(gt=0)
+    teste_se_descida_maior_pct: float = 5.0
+    dias_pedido_teste: int = 14
     fator_teste_20min: float = Field(gt=0.8, le=1.0)
     ftp_manual_w_kg_min: float = Field(gt=0)
     ftp_manual_w_kg_max: float = Field(gt=0)
@@ -103,6 +106,7 @@ class Recuperacao(_Base):
     vfc_minimo_valores_na_media: int = Field(ge=1)
     vfc_janela_faixa_dias: int = Field(ge=14)
     vfc_largura_faixa_dp: float = Field(gt=0)
+    vfc_largura_faixa_larga_dp: float = 1.0
     vfc_dias_calibracao: int = Field(ge=7)
     fcr_largura_faixa_dp: float = Field(gt=0)
     fcr_dias_elevada_alerta: int = Field(ge=1)
@@ -272,6 +276,11 @@ class Motor(_Base):
     questionario_limiar_mau: int = Field(ge=1, le=5)
     humor_limiar_mau: int = Field(ge=1, le=5)
     sinais_para_vermelho: int = Field(ge=1)
+    pesos_fontes: dict[str, float] = {"vfc": 1.0, "questionario": 1.0, "frescura": 1.0, "fc_repouso": 0.5, "sono": 0.5}
+    pontos_para_vermelho: float = 2.0
+    pontos_para_vermelho_com_forte: float = 1.5
+    questionario_itens_muito_mau: int = 3
+    questionario_pontos_muito_mau: float = 2.0
     amarelo_fator_carga: float = Field(gt=0, lt=1)
     amarelo_fator_resistencia: float = Field(gt=0, lt=1)
     vermelho_recuperacao_min: int = Field(ge=20)

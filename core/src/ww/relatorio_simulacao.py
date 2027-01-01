@@ -37,7 +37,7 @@ NOMES_REGRAS = {
 NOMES_SINAIS = {
     "frescura_negativa": "frescura negativa", "frescura_muito_negativa": "frescura muito negativa",
     "sono_curto": "sono curto", "cansaco": "cansaço", "dores": "dores musculares", "stress": "stress",
-    "humor": "humor baixo", "vfc_abaixo": "VFC abaixo do normal", "fc_repouso_alta": "FC de repouso alta",
+    "humor": "humor baixo", "vfc_abaixo": "VFC abaixo do normal", "vfc_acima": "VFC acima do normal", "fc_repouso_alta": "FC de repouso alta",
     "doenca": "doença", "alarme": "sinal de alarme",
 }
 

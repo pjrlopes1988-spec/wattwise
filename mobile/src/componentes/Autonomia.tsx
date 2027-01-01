@@ -48,12 +48,30 @@ const MOTIVO_FTP: Record<PropostaFTP['motivo'], string> = {
   subida_confirmada: 'Confirmado por mais do que uma volta ou pelos treinos de limiar que tens cumprido.',
   subida_limitada_aguarda_confirmacao: 'Os teus esforços indicam mais, mas por agora sobe só um pouco. Se outra volta confirmar, propõe-se o resto.',
   sem_esforcos_recentes: 'Há semanas sem esforços fortes: o valor estimado desceu devagar.',
+  ftp_desatualizado: 'Há semanas sem esforços a fundo, por isso não dá para saber se o teu FTP ainda está certo.',
+  diferenca_grande: 'Os teus esforços recentes ficam bem abaixo do teu FTP. Pode ser só por não teres ido a fundo, ou o FTP estar alto.',
 };
 
 export function CartaoPropostaFTP({ atleta, p, aoResponder }: { atleta: number; p: PropostaFTP; aoResponder: () => void }) {
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
   const sobe = p.tipo === 'subida';
+  if (p.tipo === 'teste') {
+    return (
+      <Cartao estilo={{ gap: 10 }}>
+        <EtiquetaSecao>O TEU FTP PRECISA DE UM TESTE</EtiquetaSecao>
+        <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>{Math.round(p.ftp_atual)} W · estimado ~{Math.round(p.estimativa)} W</T>
+        <T estilo={{ fontSize: 12.5, lineHeight: 18, color: cor.tinta2 }}>
+          {MOTIVO_FTP[p.motivo]} Em vez de baixar o FTP às cegas, um teste curto confirma o valor certo. O FTP não muda sem o teu teste.
+        </T>
+        <AvisoErro texto={erro} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <View style={{ flex: 1 }}><Botao texto="Marcar teste" aoTocar={() => responder(true)} desativado={aEnviar} /></View>
+          <View style={{ flex: 1 }}><Botao secundario texto="Agora não" aoTocar={() => responder(false)} desativado={aEnviar} /></View>
+        </View>
+      </Cartao>
+    );
+  }
   async function responder(aceitar: boolean) {
     setErro(null); setAEnviar(true);
     try { await api.responderFTP(atleta, aceitar); aoResponder(); } catch (e) { setErro((e as Error).message); } finally { setAEnviar(false); }

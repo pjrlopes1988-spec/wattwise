@@ -94,7 +94,7 @@ export interface Sinal { codigo: string; valor: unknown; limiar: unknown; forte:
 export interface Hoje {
   data: string; estado: 'verde' | 'amarelo' | 'vermelho' | 'bloqueado'; explicacao: string; procurar_medico: boolean;
   sinais: Sinal[]; dados_em_falta: string[]; regras: string[]; treino_original: TreinoDia | null; treino: TreinoDia | null;
-  frescura_pct: number | null; condicao: number;
+  frescura_pct: number | null; condicao: number; frescura?: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
   feitas?: Feita[]; cumprimento?: Cumprimento | null; avaliacao?: Avaliacao | null; evento?: EventoNivel | null;
   regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
@@ -174,8 +174,8 @@ export interface EstadoNotificacoes { ativa: boolean; dispositivos: number; hora
 /** Regresso depois de uma paragem (D-106). */
 export interface Regresso { fase: 'parado' | 'leve' | 'progressivo'; dia: number; total: number; motivo: 'doenca' | 'lesao' | 'pausa'; inicio: string; fim: string }
 /** Proposta de novo FTP (D-107). */
-export interface PropostaFTP { criada_em: string; ftp_atual: number; ftp_proposto: number; estimativa: number; tipo: 'subida' | 'descida';
-  motivo: 'novo_esforco' | 'subida_confirmada' | 'subida_limitada_aguarda_confirmacao' | 'sem_esforcos_recentes'; responder_ate: string }
+export interface PropostaFTP { criada_em: string; ftp_atual: number; ftp_proposto: number; estimativa: number; tipo: 'subida' | 'descida' | 'teste';
+  motivo: 'novo_esforco' | 'subida_confirmada' | 'subida_limitada_aguarda_confirmacao' | 'sem_esforcos_recentes' | 'ftp_desatualizado' | 'diferenca_grande'; responder_ate: string }
 /** Bloco de estímulo quando o FTP estagna (D-108). */
 export interface EstimuloJ { inicio: string; fim: string; tipos: string[]; enfase: string; teste: boolean; eftp_antes: number; eftp_agora: number; semanas: number }
 export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
