@@ -25,3 +25,34 @@ def test_calendario_mostra_as_voltas_por_dia(cliente, atleta):
     _volta_de_hoje(cliente, atleta)
     p = cliente.get(f"/atletas/{atleta}/plano").json()
     assert [x["minutos"] for x in p["feitas"][date.today().isoformat()]] == [145]
+
+
+# ------------------------------------------------------------ comparação com o planeado (D-100)
+def _cfg_carga(j):
+    return j["treino"]["opcoes"][0]["carga"] if j["treino"] else 0
+
+
+def test_hoje_compara_o_feito_com_o_planeado(cliente, atleta):
+    assert cliente.get(f"/atletas/{atleta}/hoje").json()["cumprimento"] is None
+    v = _volta_de_hoje(cliente, atleta)                       # 2h25 leves: carga bem acima de um treino curto
+    j = cliente.get(f"/atletas/{atleta}/hoje").json()
+    c = j["cumprimento"]
+    assert c["carga_feita"] == round(v["carga"]) and c["carga_planeada"] == round(_cfg_carga(j))
+    esperado = ("treinou_no_descanso" if not j["treino"] else
+                "acima" if v["carga"] > 1.3 * _cfg_carga(j) else "aquem" if v["carga"] < 0.8 * _cfg_carga(j) else "cumprido")
+    assert c["codigo"] == esperado
+
+
+def test_volta_curta_fica_aquem(cliente, atleta):
+    j = cliente.get(f"/atletas/{atleta}/hoje").json()
+    if not j["treino"]:
+        return
+    _volta_de_hoje(cliente, atleta, segundos=600)             # 10 min
+    assert cliente.get(f"/atletas/{atleta}/hoje").json()["cumprimento"]["codigo"] == "aquem"
+
+
+def test_calendario_traz_a_comparacao_por_dia(cliente, atleta):
+    _volta_de_hoje(cliente, atleta)
+    hoje_j = cliente.get(f"/atletas/{atleta}/hoje").json()
+    p = cliente.get(f"/atletas/{atleta}/plano").json()
+    assert p["cumprimento"][date.today().isoformat()] == hoje_j["cumprimento"]

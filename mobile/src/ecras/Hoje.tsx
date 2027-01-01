@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
-import { api, ComCache, Hoje as HojeJ, resumoFeita, Treino } from '../api';
+import { api, ComCache, Hoje as HojeJ, mensagemCumprimento, resumoFeita, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, letra, sombra } from '../tema';
@@ -32,6 +32,7 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
   const [r, setR] = useState<ComCache<HojeJ> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [escolha, setEscolha] = useState<'outdoor' | 'indoor'>('outdoor');
+  const [verPlano, setVerPlano] = useState(false);
 
   const carregar = useCallback(async () => {
     try {
@@ -48,6 +49,8 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
   const est = ESTADOS[h.estado];
   const opcoes = h.treino?.opcoes ?? [];
   const sel = opcoes.find((o) => o.ambiente === escolha) ?? opcoes[0];
+  const cump = h.cumprimento ? mensagemCumprimento(h.cumprimento, h.estado) : null;
+  const ocultar = !!h.cumprimento && h.cumprimento.codigo !== 'aquem' && !verPlano;   // treino de hoje já feito
 
   async function escolher(amb: 'outdoor' | 'indoor') {
     setEscolha(amb);
@@ -84,13 +87,40 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
               {new Date(f.inicio).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })} · {resumoFeita(f)}
             </T>
           ))}
-          <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>
-            {h.treino ? 'Mesmo que não seja o treino de baixo, conta para a tua carga e o plano dos próximos dias ajusta-se ao que fizeste.'
-              : 'Conta para a tua carga e o plano dos próximos dias ajusta-se ao que fizeste.'}
-          </T>
+          {cump ? (
+            <View style={{ gap: 4, padding: 10, borderRadius: 12, backgroundColor: cump.alerta ? cor.avisoFundo : cor.okFundo }}>
+              <T estilo={{ fontFamily: letra.negrito, fontSize: 13.5, color: cump.alerta ? cor.avisoTexto : cor.ok }}>{cump.alerta ? '⚠ ' : '✓ '}{cump.titulo}</T>
+              <T estilo={{ fontSize: 12.5, lineHeight: 18, color: cor.tinta }}>{cump.texto}</T>
+            </View>
+          ) : null}
         </Cartao>
       ) : null}
 
+      {ocultar ? (
+        <Heroi>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: cor.lima }}>
+            <Icone nome="check" cor={cor.tinta} tamanho={15} espessura={2.4} />
+            <T estilo={{ fontFamily: letra.negrito, fontSize: 12 }}>Feito</T>
+          </View>
+          <T estilo={{ fontFamily: letra.titulo, fontSize: 30, color: '#FFFFFF', letterSpacing: -0.5 }}>Treino de hoje feito</T>
+          <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.heroiLinha, paddingTop: 10 }}>
+            {[['CARGA FEITA', String(h.cumprimento!.carga_feita)], ['PLANEADA', String(h.cumprimento!.carga_planeada)],
+              ['CUMPRIDO', h.cumprimento!.pct != null ? `${h.cumprimento!.pct}%` : '—']].map(([k, v]) => (
+              <View key={k} style={{ flex: 1, gap: 1 }}>
+                <EtiquetaSecao claro>{k}</EtiquetaSecao>
+                <T estilo={{ fontFamily: letra.tituloBold, fontSize: 17, color: '#FFFFFF' }}>{v}</T>
+              </View>
+            ))}
+          </View>
+          <T estilo={{ fontSize: 13, lineHeight: 19, color: cor.heroiSuave }}>Agora é recuperar: come, hidrata-te e dorme bem. Amanhã o plano já conta com o que fizeste.</T>
+          {h.treino ? (
+            <Pressable accessibilityRole="button" onPress={() => setVerPlano(true)} style={{ minHeight: 36, justifyContent: 'center' }}>
+              <T estilo={{ color: cor.lima, fontFamily: letra.semi, fontSize: 13 }}>Ver o treino que estava planeado</T>
+            </Pressable>
+          ) : null}
+        </Heroi>
+      ) : (
+      <>
       <Heroi>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: est.fundo }}>
@@ -182,6 +212,8 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       {sel?.guia && h.estado !== 'bloqueado' ? (
         <Cartao><EtiquetaSecao>O TREINO DE HOJE</EtiquetaSecao><GuiaTreino guia={sel.guia} /></Cartao>
       ) : null}
+      </>
+      )}
 
       {h.frescura_pct !== null ? (
         <Cartao>

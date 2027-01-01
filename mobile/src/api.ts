@@ -93,7 +93,7 @@ export interface Hoje {
   sinais: Sinal[]; dados_em_falta: string[]; regras: string[]; treino_original: TreinoDia | null; treino: TreinoDia | null;
   frescura_pct: number | null; condicao: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
-  feitas?: Feita[];
+  feitas?: Feita[]; cumprimento?: Cumprimento | null;
 }
 export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
 export interface TreinoGaleria {
@@ -101,11 +101,35 @@ export interface TreinoGaleria {
   dificuldade: number; descricao: string; guia: Guia; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
-export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]> }
+export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null> }
 /** Uma volta feita (ficheiro ou Intervals), seja ou não o treino planeado (D-099). */
 export interface Feita {
   id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
   potencia_media: number | null; potencia_ponderada: number | null; fc_media: number | null; origem: string;
+}
+/** Treino feito comparado com o proposto (D-100). */
+export interface Cumprimento {
+  codigo: 'cumprido' | 'aquem' | 'acima' | 'descanso_leve' | 'treinou_no_descanso';
+  carga_feita: number; carga_planeada: number; pct: number | null;
+}
+export function mensagemCumprimento(c: Cumprimento, estado?: string): { titulo: string; texto: string; alerta: boolean } {
+  const recuperar = estado === 'vermelho' || estado === 'bloqueado';
+  switch (c.codigo) {
+    case 'cumprido':
+      return { titulo: 'Treino cumprido', alerta: false,
+        texto: `Carga ${c.carga_feita} de ${c.carga_planeada} planeada (${c.pct}%). Bom trabalho.` };
+    case 'aquem':
+      return { titulo: 'Ficou aquém do planeado', alerta: true,
+        texto: `Carga ${c.carga_feita} de ${c.carga_planeada} planeada (${c.pct}%). Não faz mal: o plano dos próximos dias ajusta-se. Se foi por cansaço ou falta de tempo, diz-nos no questionário da manhã.` };
+    case 'acima':
+      return { titulo: 'Carga acima do planeado', alerta: true,
+        texto: `Carga ${c.carga_feita} para ${c.carga_planeada} planeada (${c.pct}%).${recuperar ? ' Hoje era dia de recuperar.' : ''} O motor conta com isto e pode aliviar os próximos dias. Se amanhã te sentires pesado, responde ao questionário da manhã.` };
+    case 'treinou_no_descanso':
+      return { titulo: 'Era dia de descanso', alerta: true,
+        texto: `Fizeste carga ${c.carga_feita}. O descanso também faz parte do treino: é quando o corpo assimila. O motor ajusta os próximos dias.` };
+    default:
+      return { titulo: 'Rolagem leve no dia de descanso', alerta: false, texto: `Carga ${c.carga_feita}: leve, não atrapalha a recuperação.` };
+  }
 }
 export function duracao(min: number): string {
   const h = Math.floor(min / 60), m = min % 60;

@@ -318,6 +318,13 @@ class IntervalsIcu(_Base):
     dias_calendario: int = Field(ge=1, le=28)
 
 
+class Cumprimento(_Base):
+    """Treino feito vs planeado (D-100)."""
+    aquem_abaixo_de: float = Field(gt=0, lt=1)
+    acima_de: float = Field(gt=1)
+    carga_tolerada_descanso: float = Field(ge=0)
+
+
 class Contas(_Base):
     """Contas de utilizador (D-078)."""
     senha_min_caracteres: int = Field(ge=8)
@@ -347,6 +354,7 @@ class Config(_Base):
     qualidade: Qualidade
     intervals: IntervalsIcu
     contas: Contas
+    cumprimento: Cumprimento
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""

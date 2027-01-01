@@ -727,3 +727,18 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Hoje:** cartão "Volta feita hoje" por cima do treino do dia, a dizer que a volta conta para a carga e que o plano dos próximos dias se ajusta.
 - **Calendário (vista Semana):** por baixo do treino de cada dia, "✓ Feito: …".
 - O motor já contava estas voltas (carga real e reorganização da semana). Isto só as mostra.
+
+## D-100 — Alerta quando o treino fica aquém ou passa do planeado; "Treino de hoje feito" (01/01/2027)
+- **Pedido do Paulo:** avisar quando o treino não é cumprido, fica aquém, ou quando a carga é maior do que a planeada.
+- **Regra no motor** (`ww/cumprimento.py`, determinística): compara a soma da carga das voltas do dia com a carga do treino proposto nesse dia. Limites em `cumprimento` (motor.yaml):
+  - menos de 80 % é "aquém";
+  - mais de 130 % é "acima";
+  - no meio é "cumprido";
+  - em dia de descanso, até 30 de carga é "rolagem leve" e acima disso é "era dia de descanso".
+- **Carga proposta:** a da decisão guardada desse dia (com a troca do atleta e a versão escolhida, se houver). Sem decisão guardada, usa a do plano.
+- **Hoje:**
+  - o cartão da volta mostra o resultado, a verde (cumprido) ou a amarelo (alerta), com a percentagem e o que fazer;
+  - quando o treino já está feito (cumprido, acima, ou feito em dia de descanso), o cartão principal passa a "Treino de hoje feito" com a carga feita, a planeada e a percentagem, e um atalho para ver o treino planeado;
+  - se ficou aquém, o treino planeado continua à vista.
+- **Calendário:** os dias com alerta mostram "⚠ …" com a percentagem.
+- As voltas já contavam para o motor. Isto só compara e avisa. Os textos são fixos, não há LLM.

@@ -42,6 +42,7 @@ from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, deci
 from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
+from ww.cumprimento import avaliar_cumprimento
 from ww.horas import HorasInvalidas, repartir_horas
 from ww.progresso import Volta, bem_estar as tendencias, curva, recordes, semanas, zonas
 from ww.quality.clean import limpar
@@ -329,6 +330,25 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "carga": round(a.carga) if a.carga is not None else None, "intensidade": r.get("intensidade"),
                 "potencia_media": num("potencia_media"), "potencia_ponderada": num("potencia_ponderada"),
                 "fc_media": num("fc_media"), "origem": a.origem}
+
+    def carga_proposta(s: Session, aid: int, d: date, tp: TreinoPlaneado | None) -> float:
+        """Carga do treino que a app propôs nesse dia: a decisão guardada (com a troca do atleta), senão o plano."""
+        r = s.scalars(select(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data == d)
+                      .order_by(DecisaoDB.quando.desc())).first()
+        if r is None:
+            return next(iter(tp.opcoes().values())).carga if tp is not None else 0.0
+        troca = r.registo.get("troca_atleta")
+        if troca and lib.get(troca["treino_id"]) is not None:
+            return lib.get(troca["treino_id"]).carga
+        opcoes = (r.registo.get("treino_final") or {}).get("opcoes") or {}
+        if not opcoes:
+            return 0.0
+        return float((opcoes.get(r.escolha) or next(iter(opcoes.values())))["carga"])
+
+    def cumprimento_json(feitas: list[AtividadeDB], planeada: float) -> dict[str, Any] | None:
+        c = avaliar_cumprimento(sum(a.carga or 0.0 for a in feitas), planeada, cfg)
+        return None if c is None else {"codigo": c.codigo, "carga_feita": c.carga_feita,
+                                        "carga_planeada": c.carga_planeada, "pct": c.pct}
 
     def forma_ate(s: Session, aid: int, ate: date) -> tuple[float, float, dict[date, float]]:
         """Condição e Fadiga no fim do dia anterior a `ate`, com a carga real; e a Condição dia a dia."""
@@ -647,10 +667,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         reg = obter(s, aid)
         p = plano_de(reg, s)
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
-        feitas: dict[str, list[dict[str, Any]]] = {}
+        por_dia: dict[date, list[AtividadeDB]] = {}
         for a in atividades(s, aid):
             if a.data >= p.inicio - timedelta(days=p.inicio.weekday()):
-                feitas.setdefault(a.data.isoformat(), []).append(feita_json(a))
+                por_dia.setdefault(a.data, []).append(a)
+        agenda = {t.data: t for t in p.treinos()}
+        feitas = {d.isoformat(): [feita_json(a) for a in xs] for d, xs in por_dia.items()}
+        cumprimento = {d.isoformat(): cumprimento_json(xs, carga_proposta(s, aid, d, agenda.get(d))) for d, xs in por_dia.items()}
         return {"inicio": p.inicio.isoformat(), "fim": p.fim.isoformat(), "nivel_regras": p.nivel_regras,
                 "registo": list(p.registo),
                 "semanas": [{"numero": x.numero, "inicio": x.inicio.isoformat(), "fase": x.fase,
@@ -658,7 +681,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                              "condicao_fim": round(x.condicao_fim, 1), "notas": list(x.notas),
                              "verificar_prontidao": x.verificar_prontidao,
                              "treinos": [tp_json(t, atleta) for t in x.treinos]} for x in p.semanas],
-                "feitas": feitas}
+                "feitas": feitas, "cumprimento": cumprimento}
 
     # ------------------------------------------------------------ manhã (bem-estar) e hoje (decisão)
 
@@ -763,13 +786,15 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data == d))
         s.add(DecisaoDB(atleta_id=aid, data=d, registo=registo))
         s.commit()
+        do_dia = [a for a in atividades(s, aid) if a.data == d]
         return {"data": d.isoformat(), "estado": dec.estado, "explicacao": explicar(dec.registo()),
                 "procurar_medico": dec.procurar_medico, "sinais": registo["sinais"],
                 "dados_em_falta": registo["dados_em_falta"], "regras": registo["regras"],
                 "treino_original": tp_json(dec.treino_original, atleta), "treino": treino,
                 "treino_proposto": proposto, "trocado": trocado, "aviso_troca": aviso_troca,
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1),
-                "feitas": [feita_json(a) for a in atividades(s, aid) if a.data == d]}
+                "feitas": [feita_json(a) for a in do_dia],
+                "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None))}
 
     # ---------- galeria e troca do treino do dia (D-081) ----------
     LEVES = ("recuperacao", "resistencia")

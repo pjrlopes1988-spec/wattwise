@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { api, ComCache, Feita, Plano, resumoFeita, Semana as SemanaJ, TreinoDia } from '../api';
+import { api, ComCache, Cumprimento, Feita, mensagemCumprimento, Plano, resumoFeita, Semana as SemanaJ, TreinoDia } from '../api';
 import { Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, coresZonas, letra, sombra } from '../tema';
@@ -71,7 +71,7 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
       <Opcoes rotulo="Vista" valores={['semana', 'mes', 'plano'] as Vista[]} valor={vista} aoMudar={(v) => { setVista(v); setDiaAberto(null); }}
         rotulos={{ semana: 'Semana', mes: 'Mês', plano: 'Plano' }} />
 
-      {vista === 'semana' ? <VistaSemana feitas={r.dados.feitas ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
+      {vista === 'semana' ? <VistaSemana feitas={r.dados.feitas ?? {}} cumprimento={r.dados.cumprimento ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
         anterior={is > 0 ? () => { setISemana(is - 1); setDiaAberto(null); } : undefined}
         seguinte={is < semanas.length - 1 ? () => { setISemana(is + 1); setDiaAberto(null); } : undefined} /> : null}
 
@@ -87,8 +87,8 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
 }
 
 // ------------------------------------------------------------ semana
-function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, seguinte, feitas }:
-  { feitas: Record<string, Feita[]>; s: SemanaJ; total: number; hoje: string; porDia: Record<string, TreinoDia>; diaAberto: string | null; abrirDia: (d: string) => void;
+function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, seguinte, feitas, cumprimento }:
+  { feitas: Record<string, Feita[]>; cumprimento: Record<string, Cumprimento | null>; s: SemanaJ; total: number; hoje: string; porDia: Record<string, TreinoDia>; diaAberto: string | null; abrirDia: (d: string) => void;
     anterior?: () => void; seguinte?: () => void }) {
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(s.inicio, i));
   const max = Math.max(1, ...dias.map((d) => Math.max(0, ...(porDia[d]?.opcoes.map((o) => o.carga) ?? [0]))));
@@ -136,6 +136,11 @@ function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, se
                   {(feitas[d] ?? []).map((f) => (
                     <T key={f.id} estilo={{ fontSize: 12, color: cor.ok, fontFamily: letra.semi }}>✓ Feito: {resumoFeita(f)}</T>
                   ))}
+                  {cumprimento[d] && mensagemCumprimento(cumprimento[d]!).alerta ? (
+                    <T estilo={{ fontSize: 12, color: cor.avisoTexto, fontFamily: letra.semi }}>
+                      ⚠ {mensagemCumprimento(cumprimento[d]!).titulo}{cumprimento[d]!.pct != null ? ` (${cumprimento[d]!.pct}%)` : ''}
+                    </T>
+                  ) : null}
                 </View>
                 {d === hoje ? <Selo texto="Hoje" fundo={cor.tinta} letraCor={cor.lima} /> : null}
                 {t?.prioridade ? <Selo texto={`Prova ${t.prioridade}`} fundo="#EDE9FE" letraCor="#4C1D95" /> : null}
