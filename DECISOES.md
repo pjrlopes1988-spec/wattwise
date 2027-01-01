@@ -1000,3 +1000,22 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Hoje: cartões "Força" e "Mobilidade", com "Marcar como feito" (`perfil._forca_feito`);
   - calendário: "+ Força: … · N min" no dia;
   - API: `PUT /atletas/{id}/forca`, `POST /atletas/{id}/forca/feito`; `/plano` devolve `forca`; `/hoje` devolve `forca`, `forca_adiada` e `mobilidade`.
+
+## D-115 — Porque é que o plano mudou? (01/01/2027)
+- **Como funciona** (`ww.historico_plano`): guarda-se uma fotografia dos próximos 14 dias do plano (`perfil._agenda`: nome, tipo, minutos, papel). Sempre que o plano pode ter mudado, compara-se com a fotografia e regista-se o que mudou, dia a dia, com o motivo (`perfil._historico_plano`, no máximo 30 registos).
+- **Não conta como mudança:**
+  - diferenças de duração até 5 min;
+  - dias já passados;
+  - dias que só entram na janela com o passar do tempo;
+  - um plano novo (não há fotografia anterior).
+- **Juntar registos:** mudanças com o mesmo motivo no mesmo dia juntam-se num registo. Se o plano voltar ao que era, o registo desaparece.
+- **Motivos** (textos fixos em `historico_plano.motivos`, sem LLM):
+  - preferências; dados; paragem marcada ou apagada;
+  - prova juntada, apagada ou com nova duração;
+  - estímulo por estagnação do FTP;
+  - voltas novas (sincronização ou envio de ficheiro);
+  - "como correu?" que muda os níveis;
+  - treino mudado de dia; dias indisponíveis;
+  - "ajuste automático" para o que não passar por nenhum destes (verificado ao abrir o calendário).
+- **No Calendário:** cartão "O plano mudou" durante 7 dias, com o motivo e, ao tocar, cada dia "antes → depois" ("Novo: …", "Sem treino (era …)") e "Ver as mudanças anteriores". API: `/plano` devolve `mudou`; `GET /atletas/{id}/plano/historico`.
+- **Fora disto:** as mudanças do próprio dia pela prontidão continuam explicadas no Hoje (D-065).

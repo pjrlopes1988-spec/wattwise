@@ -488,7 +488,16 @@ class Forca(_Base):
     series_menos_amarelo: int
 
 
+class HistoricoPlano(_Base):
+    janela_dias: int
+    tolerancia_min: int
+    maximo_registos: int
+    mostrar_dias: int
+    motivos: dict[str, str]
+
+
 class Config(_Base):
+    historico_plano: HistoricoPlano
     forca: Forca
     dia_prova: DiaProva
     potencia: Potencia

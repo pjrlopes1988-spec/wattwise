@@ -162,7 +162,11 @@ export interface TreinoGaleria {
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
 export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null>;
-  indisponiveis?: string[]; mudancas?: [string, string][]; forca?: Record<string, { bloco: string; nome: string; minutos: number }> }
+  indisponiveis?: string[]; mudancas?: [string, string][]; forca?: Record<string, { bloco: string; nome: string; minutos: number }>;
+  mudou?: MudancaPlano & { total: number } | null }
+/** Porque é que o plano mudou? (D-115) */
+export interface TreinoResumo { nome: string; tipo: string; minutos: number; papel: string }
+export interface MudancaPlano { em: string; motivo: string; texto: string; mudancas: { data: string; antes: TreinoResumo | null; depois: TreinoResumo | null }[] }
 /** Uma volta feita (ficheiro ou Intervals), seja ou não o treino planeado (D-099). */
 export interface Feita {
   id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
@@ -342,6 +346,7 @@ export const api = {
     pedir(`/atletas/${id}/forca`, { method: 'PUT', body: JSON.stringify({ local, mobilidade }) }),
   forcaFeito: (id: number, data: string, tipo: 'forca' | 'mobilidade', feito: boolean) =>
     pedir(`/atletas/${id}/forca/feito`, { method: 'POST', body: JSON.stringify({ data, tipo, feito }) }),
+  historicoPlano: (id: number) => pedir<MudancaPlano[]>(`/atletas/${id}/plano/historico`),
   apagarParagem: (id: number) => pedir(`/atletas/${id}/paragem`, { method: 'DELETE' }),
   responderFTP: (id: number, aceitar: boolean) =>
     pedir(`/atletas/${id}/ftp/proposta`, { method: 'POST', body: JSON.stringify({ aceitar }) }),

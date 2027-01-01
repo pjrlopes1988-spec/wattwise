@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { api, ComCache, Cumprimento, Feita, mensagemCumprimento, Plano, resumoFeita, Semana as SemanaJ, TreinoDia } from '../api';
 import { Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
+import { PlanoMudou } from '../componentes/MudancasPlano';
 import { cor, coresZonas, letra, sombra } from '../tema';
 
 const FASES: Record<string, string> = { base: 'Base', construcao: 'Construção', especifico: 'Específico', recuperacao: 'Recuperação', afinacao: 'Afinação' };
@@ -72,6 +73,7 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
       </View>
       <Opcoes rotulo="Vista" valores={['semana', 'mes', 'plano'] as Vista[]} valor={vista} aoMudar={(v) => { setVista(v); setDiaAberto(null); }}
         rotulos={{ semana: 'Semana', mes: 'Mês', plano: 'Plano' }} />
+      {r.dados.mudou ? <PlanoMudou key={r.dados.mudou.em + r.dados.mudou.total} atleta={atleta} m={r.dados.mudou} /> : null}
 
       {vista === 'semana' ? <VistaSemana forca={r.dados.forca ?? {}} atleta={atleta} indisp={indisp} mudancas={(r.dados.mudancas ?? []).length} recarregar={recarregar} feitas={r.dados.feitas ?? {}} cumprimento={r.dados.cumprimento ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
         anterior={is > 0 ? () => { setISemana(is - 1); setDiaAberto(null); } : undefined}

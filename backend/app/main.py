@@ -48,6 +48,7 @@ from dataclasses import asdict
 
 from ww.dia_prova import balanco, guia_prova
 from ww.forca import mobilidade, planear_forca, sessao
+from ww.historico_plano import agenda as agenda_plano, registar as registar_historico
 from ww.perfil import (calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
@@ -486,6 +487,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         a.resumo = {**a.resumo, "rpe": body.rpe}
         s.flush()
         avaliar_dia(s, aid, a.data)
+        registar_mudancas(s, s.get(AtletaDB, aid), "avaliacao")
         s.commit()
         return {"avaliacao": avaliacao_json(s, aid, a.data), "evento": evento_do_dia(s, aid, a.data)}
 
@@ -676,7 +678,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "inicio": novo.inicio.isoformat(), "fim": novo.fim.isoformat(), "tipos": list(novo.tipos),
                 "enfase": novo.enfase, "teste": novo.teste, "criado_em": novo.criado_em.isoformat(),
                 "eftp_antes": round(antes.ftp), "eftp_agora": round(agora.ftp), "semanas": e.semanas_sem_progresso}}
-            replanear(reg, s)
+            replanear(reg, s, "estimulo")
 
     def estimulo_json(reg: AtletaDB) -> dict[str, Any] | None:
         j = reg.perfil.get("_estimulo")
@@ -689,6 +691,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 f(s, reg)
             except Exception:
                 logging.getLogger("wattwise").exception("%s falhou (atleta %s)", f.__name__, reg.id)
+        registar_mudancas(s, reg, "voltas")
 
     def plano_de(reg: AtletaDB, s: Session) -> Plano:
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
@@ -766,9 +769,32 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         """O que o atleta tem conseguido até ontem: a sessão de hoje só muda o plano a partir de amanhã (D-103)."""
         return ajustes_por_tipo(historico_sessoes(s, aid, hoje_utc()), cfg)
 
-    def replanear(reg: AtletaDB, s: Session) -> None:
+    def replanear(reg: AtletaDB, s: Session, motivo: str = "automatico") -> None:
         pendentes.add(reg.id)
         _replanear(reg, s)
+        registar_mudancas(s, reg, motivo)
+
+    def ultima_mudanca(reg: AtletaDB) -> dict[str, Any] | None:
+        hist = reg.perfil.get("_historico_plano", [])
+        if not hist or (hoje_utc() - date.fromisoformat(hist[-1]["em"])).days > cfg.historico_plano.mostrar_dias:
+            return None
+        return {**hist[-1], "total": len(hist)}
+
+    def registar_mudancas(s: Session, reg: AtletaDB, motivo: str) -> None:
+        """Compara o plano dos próximos dias com a última fotografia e regista o que mudou e porquê (D-115)."""
+        c = cfg.historico_plano
+        h = hoje_utc()
+        try:
+            nova = agenda_plano(plano_de(reg, s), h, c.janela_dias)
+        except Exception:
+            logging.getLogger("wattwise").exception("fotografia do plano falhou (atleta %s)", reg.id)
+            return
+        antes = reg.perfil.get("_agenda")
+        hist = registar_historico(list(reg.perfil.get("_historico_plano", [])), antes, nova, h, motivo,
+                                  c.motivos.get(motivo, c.motivos["automatico"]), c.janela_dias, c.tolerancia_min,
+                                  c.maximo_registos)
+        if antes != nova or hist != reg.perfil.get("_historico_plano", []):
+            reg.perfil = {**reg.perfil, "_agenda": nova, "_historico_plano": hist}
 
     def _replanear(reg: AtletaDB, s: Session) -> None:
         h = hoje_utc()
@@ -869,7 +895,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if body.ftp_modo is not None and body.ftp_modo not in ("automatico", "manual"):
             raise HTTPException(422, "ftp_modo: automatico ou manual")
         reg.perfil = novo
-        replanear(reg, s)
+        replanear(reg, s, "preferencias")
         s.commit()
         return {"ok": True}
 
@@ -930,7 +956,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         except PerfilInvalido as e:
             raise HTTPException(422, str(e))
         reg.perfil = novo
-        replanear(reg, s)
+        replanear(reg, s, "dados")
         s.commit()
         return {"ok": True}
 
@@ -955,7 +981,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         reg.perfil = {**reg.perfil, "paragem": {"inicio": body.inicio.isoformat(), "fim": body.fim.isoformat(),
                                                 "motivo": body.motivo}}
         s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= h))
-        replanear(reg, s)
+        replanear(reg, s, "paragem")
         s.commit()
         return {"regresso": estado_regresso(atleta_de_json(reg.perfil).paragem, h, cfg)}
 
@@ -964,7 +990,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         reg = obter(s, aid)
         reg.perfil = {**reg.perfil, "paragem": None}
         s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= hoje_utc()))
-        replanear(reg, s)
+        replanear(reg, s, "paragem_apagada")
         s.commit()
         return {"ok": True}
 
@@ -988,6 +1014,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         reg.perfil = {**reg.perfil, "_mudancas": antigas + [[body.de.isoformat(), body.para.isoformat()]]}
         s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data.in_([body.de, body.para])))
         pendentes.add(aid)
+        registar_mudancas(s, reg, "mover")
         s.commit()
         return {"ok": True, "mudancas": reg.perfil["_mudancas"]}
 
@@ -998,6 +1025,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         h = hoje_utc()
         reg.perfil = {**reg.perfil, "_mudancas": [m for m in reg.perfil.get("_mudancas", []) if date.fromisoformat(max(m)) < h]}
         pendentes.add(aid)
+        registar_mudancas(s, reg, "mover")
         s.commit()
         return {"ok": True}
 
@@ -1015,8 +1043,14 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         reg.perfil = {**reg.perfil, "dias_indisponiveis": [d.isoformat() for d in datas]}
         s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= h))
         pendentes.add(aid)
+        registar_mudancas(s, reg, "indisponivel")
         s.commit()
         return {"datas": reg.perfil["dias_indisponiveis"]}
+
+    @app.get("/atletas/{aid}/plano/historico", dependencies=[Depends(pago)])
+    def historico_plano(aid: int, s: Session = Depends(bd)) -> list[dict[str, Any]]:
+        """Porque é que o plano mudou? Os registos, do mais recente para o mais antigo (D-115)."""
+        return list(reversed(obter(s, aid).perfil.get("_historico_plano", [])))
 
     class NovaProva(BaseModel):
         nome: str
@@ -1043,7 +1077,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         except PerfilInvalido as e:
             raise HTTPException(422, str(e))
         reg.perfil = novo
-        replanear(reg, s)
+        replanear(reg, s, "prova_nova")
         s.commit()
         return {"provas": novo["provas"]}
 
@@ -1055,7 +1089,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if len(ficam) == len(provas):
             raise HTTPException(404, "prova não encontrada")
         reg.perfil = {**reg.perfil, "provas": ficam}
-        replanear(reg, s)
+        replanear(reg, s, "prova_apagada")
         s.commit()
         return {"provas": ficam}
 
@@ -1143,7 +1177,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(404, "prova não encontrada")
         alvo["duracao_h"] = body.duracao_h
         reg.perfil = {**reg.perfil, "provas": provas}
-        replanear(reg, s)
+        replanear(reg, s, "prova_duracao")
         s.commit()
         return {"ok": True}
 
@@ -1313,6 +1347,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     @app.get("/atletas/{aid}/plano", dependencies=[Depends(pago)])
     def plano(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
+        registar_mudancas(s, reg, "automatico")      # apanha mudanças que não passaram por nenhum dos outros sítios
+        s.commit()
         p = plano_de(reg, s)
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         por_dia: dict[date, list[AtividadeDB]] = {}
@@ -1331,6 +1367,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                              "treinos": [tp_json(t, atleta) for t in x.treinos]} for x in p.semanas],
                 "feitas": feitas, "cumprimento": cumprimento,
                 "indisponiveis": [d for d in reg.perfil.get("dias_indisponiveis", []) if d >= hoje_utc().isoformat()],
+                "mudou": ultima_mudanca(reg),
                 "forca": {d.isoformat(): {"bloco": b, "nome": cfg.forca.blocos[b].nome, "minutos": cfg.forca.blocos[b].minutos}
                           for d, b in dias_forca(reg, p).items()},
                 "mudancas": [m for m in reg.perfil.get("_mudancas", []) if max(m) >= hoje_utc().isoformat()]}
@@ -2078,7 +2115,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 except Exception:
                     logging.getLogger("wattwise").exception("avaliação da sessão falhou (atleta %s, %s)", reg.id, dia_a)
             depois_de_importar(s, reg)
-            replanear(reg, s)
+            replanear(reg, s, "voltas")
         s.commit()
         return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,
                 "dias_bem_estar": dias_be, "aviso_bem_estar": aviso_be}

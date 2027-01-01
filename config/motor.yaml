@@ -506,3 +506,24 @@ forca:
     segundos: 90
     exercicios: [gato_vaca, flexor_anca, pombo, figura4, isquios, quadriceps, gemeos_parede, rotacao_toracica, peito, crianca]
   series_menos_amarelo: 1           # dia amarelo: menos uma série; vermelho ou bloqueado: sem força, só mobilidade
+
+# ------------------------------------------------------------------ porque é que o plano mudou? (D-115)
+historico_plano:
+  janela_dias: 14           # compara-se o plano dos próximos 14 dias
+  tolerancia_min: 5         # diferenças de duração até 5 min não contam como mudança
+  maximo_registos: 30
+  mostrar_dias: 7           # o aviso "o plano mudou" aparece no calendário durante 7 dias
+  motivos:
+    preferencias: "Mudaste as tuas preferências (dias, horas, ciclo, intensidade ou onde treinas)."
+    dados: "Mudaste os teus dados (nível, disciplina, equipamento ou valores de referência)."
+    paragem: "Marcaste uma paragem: o plano deixa esses dias livres e prepara um regresso gradual."
+    paragem_apagada: "Apagaste a paragem: o plano volta ao normal."
+    prova_nova: "Juntaste uma prova: o plano organiza-se para chegares bem a ela."
+    prova_apagada: "Apagaste uma prova: o plano reorganizou as semanas sem ela."
+    prova_duracao: "Mudaste a duração de uma prova."
+    estimulo: "O teu FTP estagnou: o plano muda o tipo de treino para dar um estímulo novo."
+    voltas: "Entraram voltas novas: o plano ajustou-se ao que fizeste e aos teus níveis."
+    avaliacao: "Pela forma como correram as últimas sessões, os teus níveis mudaram e os treinos acompanham."
+    mover: "Mudaste um treino de dia."
+    indisponivel: "Marcaste dias em que não podes treinar."
+    automatico: "Ajuste automático do plano pela tua forma e pelos teus níveis."
