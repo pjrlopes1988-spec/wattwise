@@ -237,6 +237,7 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
               {a.vfc === 'ok' ? ' · VFC ✓' : a.vfc === 'a_calibrar' ? ' · VFC a calibrar' : ' · sem VFC'}
             </T>
             <AcessoAtleta a={a} aoMudar={carregar} souEu={souEu} />
+            {a.cumprimento_7d ? <ResumoCumprimento r={a.cumprimento_7d} /> : null}
             <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 8, marginTop: 2 }}>
               {[['CONDIÇÃO', a.condicao !== null ? String(Math.round(a.condicao)) : '—'],
                 ['FRESCURA', a.frescura_pct !== null ? `${a.frescura_pct > 0 ? '+' : ''}${Math.round(a.frescura_pct)}%` : '—'],
@@ -301,5 +302,27 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
         </T></Cartao>
       ) : null}
     </ScrollView>
+  );
+}
+
+const ONTEM: Record<string, string> = {
+  aquem: 'ficou aquém', acima: 'carga acima do planeado', treinou_no_descanso: 'treinou no dia de descanso', falhado: 'não treinou',
+};
+/** Últimos dias do atleta: carga cumprida e alertas (D-101). */
+function ResumoCumprimento({ r }: { r: NonNullable<LinhaPainel['cumprimento_7d']> }) {
+  const partes = [r.cumpridos ? `${r.cumpridos} cumpridos` : null, r.aquem ? `${r.aquem} aquém` : null, r.acima ? `${r.acima} acima` : null,
+    r.falhados ? `${r.falhados} falhados` : null, r.no_descanso ? `${r.no_descanso} no descanso` : null].filter(Boolean);
+  const alerta = r.aquem + r.acima + r.falhados + r.no_descanso > 0;
+  const ontem = r.ontem && ONTEM[r.ontem.codigo];
+  const hoje = r.hoje && ONTEM[r.hoje.codigo];
+  if (r.pct === null && !partes.length) return null;
+  return (
+    <View style={{ gap: 3, padding: 9, borderRadius: 12, backgroundColor: alerta ? cor.avisoFundo : cor.okFundo }}>
+      <T estilo={{ fontSize: 12.5, fontFamily: letra.semi, color: alerta ? cor.avisoTexto : cor.ok }}>
+        {r.dias} dias: {r.pct !== null ? `${r.pct}% da carga planeada` : 'sem treinos planeados'}{partes.length ? ` · ${partes.join(' · ')}` : ''}
+      </T>
+      {hoje ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto }}>⚠ Hoje: {hoje}{r.hoje!.pct != null ? ` (${r.hoje!.pct}%)` : ''}</T> : null}
+      {ontem ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto }}>⚠ Ontem: {ontem}{r.ontem!.pct ? ` (${r.ontem!.pct}%)` : ''}</T> : null}
+    </View>
   );
 }

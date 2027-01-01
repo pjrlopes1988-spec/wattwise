@@ -32,3 +32,28 @@ def avaliar_cumprimento(carga_feita: float, carga_planeada: float, cfg: Config) 
     r = carga_feita / carga_planeada
     cod = "aquem" if r < c.aquem_abaixo_de else "acima" if r > c.acima_de else "cumprido"
     return Cumprimento(cod, round(carga_feita), round(carga_planeada), round(r * 100))
+
+
+@dataclass(frozen=True)
+class ResumoDias:
+    pct: int | None          # carga feita em % da planeada, no conjunto dos dias
+    cumpridos: int
+    aquem: int
+    acima: int
+    falhados: int            # dias com treino planeado e sem volta nenhuma
+    no_descanso: int         # dias de descanso com carga acima da tolerada
+
+
+def resumir_dias(dias: list[tuple[float, float]], cfg: Config) -> ResumoDias:
+    """dias: (carga feita, carga planeada) de cada dia já terminado (ou de hoje, se já houver volta)."""
+    conta = {"cumprido": 0, "aquem": 0, "acima": 0, "treinou_no_descanso": 0}
+    falhados = 0
+    for feita, planeada in dias:
+        c = avaliar_cumprimento(feita, planeada, cfg)
+        if c is None:
+            falhados += planeada > 0
+        elif c.codigo in conta:
+            conta[c.codigo] += 1
+    plan = sum(p for _, p in dias)
+    pct = round(sum(f for f, _ in dias) / plan * 100) if plan > 0 else None
+    return ResumoDias(pct, conta["cumprido"], conta["aquem"], conta["acima"], falhados, conta["treinou_no_descanso"])

@@ -325,6 +325,15 @@ class Cumprimento(_Base):
     carga_tolerada_descanso: float = Field(ge=0)
 
 
+class Execucao(_Base):
+    """Intervalo a intervalo: feito vs alvo (D-101)."""
+    trabalho_pct_min: float = Field(gt=0)
+    duracao_minima_s: int = Field(ge=10)
+    tolerancia: float = Field(ge=0, lt=0.5)
+    nao_feito_abaixo_de: float = Field(gt=0, lt=1)
+    dias_resumo_treinador: int = Field(ge=1, le=28)
+
+
 class Contas(_Base):
     """Contas de utilizador (D-078)."""
     senha_min_caracteres: int = Field(ge=8)
@@ -355,6 +364,7 @@ class Config(_Base):
     intervals: IntervalsIcu
     contas: Contas
     cumprimento: Cumprimento
+    execucao: Execucao
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""

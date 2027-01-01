@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
-import { api, ComCache, Hoje as HojeJ, mensagemCumprimento, resumoFeita, Treino } from '../api';
+import { api, ComCache, Execucao, Hoje as HojeJ, mensagemCumprimento, resumoFeita, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, letra, sombra } from '../tema';
@@ -33,6 +33,12 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
   const [erro, setErro] = useState<string | null>(null);
   const [escolha, setEscolha] = useState<'outdoor' | 'indoor'>('outdoor');
   const [verPlano, setVerPlano] = useState(false);
+  const [exec, setExec] = useState<Execucao | null>(null);
+  const temVolta = !!r?.dados.feitas?.length;
+  useEffect(() => {
+    if (!temVolta) { setExec(null); return; }
+    api.execucao(atleta, data).then(setExec).catch(() => setExec(null));
+  }, [atleta, data, temVolta, r?.dados.feitas?.length]);
 
   const carregar = useCallback(async () => {
     try {
@@ -93,6 +99,7 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
               <T estilo={{ fontSize: 12.5, lineHeight: 18, color: cor.tinta }}>{cump.texto}</T>
             </View>
           ) : null}
+          {exec?.intervalos.length ? <IntervaloAIntervalo e={exec} /> : null}
         </Cartao>
       ) : null}
 
@@ -234,5 +241,33 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
         </Cartao>
       ) : null}
     </ScrollView>
+  );
+}
+
+const ORD = (n: number) => `${n}.º`;
+function IntervaloAIntervalo({ e }: { e: Execucao }) {
+  const bons = e.intervalos.filter((x) => x.estado === 'no_alvo').length;
+  return (
+    <View style={{ gap: 6, paddingTop: 4 }}>
+      <EtiquetaSecao>INTERVALO A INTERVALO · {bons} DE {e.intervalos.length} NO ALVO</EtiquetaSecao>
+      {e.intervalos.map((x) => {
+        const ok = x.estado === 'no_alvo';
+        const min = Math.round(x.segundos / 60);
+        const corL = ok ? cor.ok : x.estado === 'nao_feito' ? cor.perigoTexto : cor.avisoTexto;
+        const frase = x.estado === 'nao_feito' ? 'não encontrado na volta'
+          : x.estado === 'acima' ? `${x.media_w} W · acima do alvo`
+          : x.estado === 'abaixo' ? `${x.media_w} W · abaixo do alvo${x.quebra_min ? `, caiu aos ${x.quebra_min} min` : ''}`
+          : `${x.media_w} W · no alvo`;
+        return (
+          <View key={x.n} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T estilo={{ width: 18, fontFamily: letra.negrito, fontSize: 13, color: corL }}>{ok ? '✓' : x.estado === 'nao_feito' ? '✗' : '⚠'}</T>
+            <View style={{ flex: 1 }}>
+              <T estilo={{ fontFamily: letra.semi, fontSize: 13 }}>{ORD(x.n)} · {min} min · alvo {x.alvo_w[0]}–{x.alvo_w[1]} W</T>
+              <T estilo={{ fontSize: 12.5, color: corL }}>{frase}</T>
+            </View>
+          </View>
+        );
+      })}
+    </View>
   );
 }

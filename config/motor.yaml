@@ -255,6 +255,14 @@ cumprimento:
   acima_de: 1.15                     # mais de 115 % da carga planeada: "carga acima do planeado"
   carga_tolerada_descanso: 20        # em dia de descanso, até 20 de carga (rodar leve) não é alerta
 
+# Intervalo a intervalo: cada intervalo de trabalho do treino proposto comparado com o alvo (D-101)
+execucao:
+  trabalho_pct_min: 76               # passos com alvo a partir de 76 % do FTP (Z3 para cima) contam como trabalho
+  duracao_minima_s: 60               # ...e com pelo menos 1 min
+  tolerancia: 0.03                   # 3 % abaixo/acima dos limites do alvo ainda conta como "no alvo"
+  nao_feito_abaixo_de: 0.75          # média abaixo de 75 % do limite inferior: o intervalo não foi feito
+  dias_resumo_treinador: 7           # o painel do treinador resume os últimos 7 dias
+
 # Contas de utilizador: cada pessoa inscreve-se no site e vê só os seus dados (D-078)
 contas:
   senha_min_caracteres: 10           # palavra-passe com pelo menos 10 caracteres

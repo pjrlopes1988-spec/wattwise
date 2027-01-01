@@ -742,3 +742,18 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - se ficou aquém, o treino planeado continua à vista.
 - **Calendário:** os dias com alerta mostram "⚠ …" com a percentagem.
 - As voltas já contavam para o motor. Isto só compara e avisa. Os textos são fixos, não há LLM.
+
+## D-101 — Intervalo a intervalo e resumo dos atletas no painel do treinador (01/01/2027)
+- **Pedido do Paulo:** as opções 2 e 3 da lista de melhorias.
+- **Intervalo a intervalo** (`ww/execucao.py`, determinístico; limites em `execucao` no motor.yaml):
+  - Intervalos de trabalho: passos do treino proposto com alvo a partir de 76 % do FTP e com pelo menos 1 min. Rampas não contam.
+  - Cada intervalo é procurado na volta pela duração. Para cada duração escolhem-se as N janelas sem sobreposição com a potência média mais alta, atribuídas aos passos pela ordem do tempo. Funciona outdoor, com aquecimentos de duração diferente e sem depender do botão de volta.
+  - Resultado de cada intervalo:
+    - "no alvo": dentro dos limites do alvo, com 3 % de tolerância;
+    - "abaixo", com o minuto em que a média de 60 s caiu abaixo do alvo;
+    - "acima";
+    - "não feito": média abaixo de 75 % do limite inferior.
+  - `GET /atletas/{id}/execucao?data=`: treino proposto (decisão guardada, com a troca e a versão escolhida; escalado à duração proposta), comparado com a volta do dia com potência e maior carga. O FIT lê-se uma vez e o resultado fica em memória.
+  - **Hoje:** no cartão da volta, "Intervalo a intervalo · X de N no alvo", com o alvo em watts, a média feita e o minuto da quebra.
+- **Painel do treinador:** cada atleta mostra os últimos 7 dias (`cumprimento_7d`): a % da carga planeada que fez, quantos treinos foram cumpridos, ficaram aquém, acima, falhados (dia com treino planeado sem volta) ou feitos em dia de descanso, e alertas de hoje e de ontem. Hoje só conta depois de haver volta, porque o dia ainda não acabou. A regra de resumo está em `ww/cumprimento.resumir_dias`.
+- O resultado pela carga (D-100) e o intervalo a intervalo são independentes. Um treino pode ter a carga cumprida e um intervalo abaixo do alvo, e a app mostra as duas coisas.

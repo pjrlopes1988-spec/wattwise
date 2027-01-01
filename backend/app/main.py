@@ -42,7 +42,8 @@ from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, deci
 from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
-from ww.cumprimento import avaliar_cumprimento
+from ww.cumprimento import avaliar_cumprimento, resumir_dias
+from ww.execucao import comparar_intervalos
 from ww.horas import HorasInvalidas, repartir_horas
 from ww.progresso import Volta, bem_estar as tendencias, curva, recordes, semanas, zonas
 from ww.quality.clean import limpar
@@ -344,6 +345,82 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if not opcoes:
             return 0.0
         return float((opcoes.get(r.escolha) or next(iter(opcoes.values())))["carga"])
+
+    def treino_proposto(s: Session, aid: int, d: date, tp: TreinoPlaneado | None) -> Treino | None:
+        """O treino que a app propôs nesse dia (decisão guardada, com a troca e a versão escolhida), senão o do plano."""
+        r = s.scalars(select(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data == d)
+                      .order_by(DecisaoDB.quando.desc())).first()
+        if r is None:
+            return next(iter(tp.opcoes().values())) if tp is not None else None
+        troca = r.registo.get("troca_atleta")
+        if troca and lib.get(troca["treino_id"]) is not None:
+            return lib.get(troca["treino_id"])
+        opcoes = (r.registo.get("treino_final") or {}).get("opcoes") or {}
+        if not opcoes:
+            return None
+        o = opcoes.get(r.escolha) or next(iter(opcoes.values()))
+        t = lib.get(o["id"])
+        if t is not None and t.escalavel and abs(t.minutos - o["minutos"]) > 1:
+            t = t.com_duracao(int(o["minutos"]))
+        return t
+
+    execucoes: dict[tuple[int, str, int], dict[str, Any]] = {}      # (volta, treino, ftp) → resultado (o FIT lê-se uma vez)
+
+    @app.get("/atletas/{aid}/execucao", dependencies=[Depends(pago)])
+    def execucao(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
+        """Intervalo a intervalo: cada intervalo de trabalho do treino proposto comparado com a volta do dia (D-101)."""
+        d = data or hoje_utc()
+        reg = obter(s, aid)
+        t = treino_proposto(s, aid, d, {x.data: x for x in plano_de(reg, s).treinos()}.get(d))
+        voltas = [a for a in atividades(s, aid) if a.data == d and a.resumo.get("tem_potencia")]
+        vazio = {"treino": t.nome if t else None, "volta_id": None, "intervalos": []}
+        if t is None or not voltas:
+            return vazio
+        v = max(voltas, key=lambda a: a.carga or 0.0)
+        atleta = completar(atleta_de_json(reg.perfil), d, cfg)
+        ftp = ftp_em_vigor(atleta, d)
+        chave = (v.id, t.id, round(ftp or 0))
+        if chave not in execucoes:
+            try:
+                serie = ler_bytes(v.ficheiro, cfg.qualidade.pausa_minima_s) if v.ficheiro else None
+            except ErroFIT:
+                serie = None
+            s.expire(v, ["ficheiro"])
+            if serie is None or not ftp:
+                return vazio
+            execucoes[chave] = {"treino": t.nome, "volta_id": v.id, "intervalos": [
+                {"n": x.n, "segundos": x.segundos, "alvo_w": list(x.alvo_w), "media_w": x.media_w, "inicio_s": x.inicio_s,
+                 "estado": x.estado, "quebra_min": x.quebra_min} for x in comparar_intervalos(t.passos, serie.potencia, ftp, cfg)]}
+            del serie
+            if len(execucoes) > 500:
+                execucoes.pop(next(iter(execucoes)))
+        return execucoes[chave]
+
+    def resumo_dias_json(s: Session, aid: int, reg: AtletaDB, d: date) -> dict[str, Any]:
+        """Últimos dias para o painel do treinador: hoje só conta se já houver volta (o dia ainda não acabou)."""
+        agenda = {x.data: x for x in plano_de(reg, s).treinos()}
+        carga_dia: dict[date, list[AtividadeDB]] = {}
+        for a in atividades(s, aid):
+            carga_dia.setdefault(a.data, []).append(a)
+        n = cfg.execucao.dias_resumo_treinador
+        dias, hoje_c = [], None
+        for k in range(n - 1, -1, -1):
+            x = d - timedelta(days=k)
+            feitas = carga_dia.get(x, [])
+            if x == d and not feitas:
+                continue
+            planeada = carga_proposta(s, aid, x, agenda.get(x))
+            dias.append((sum(a.carga or 0.0 for a in feitas), planeada))
+            if x == d:
+                hoje_c = cumprimento_json(feitas, planeada)
+        r = resumir_dias(dias, cfg)
+        ontem = d - timedelta(days=1)
+        o_feitas = carga_dia.get(ontem, [])
+        o_plan = carga_proposta(s, aid, ontem, agenda.get(ontem))
+        ontem_c = cumprimento_json(o_feitas, o_plan) or ({"codigo": "falhado", "carga_feita": 0,
+                                                           "carga_planeada": round(o_plan), "pct": 0} if o_plan > 0 else None)
+        return {"dias": n, "pct": r.pct, "cumpridos": r.cumpridos, "aquem": r.aquem, "acima": r.acima,
+                "falhados": r.falhados, "no_descanso": r.no_descanso, "hoje": hoje_c, "ontem": ontem_c}
 
     def cumprimento_json(feitas: list[AtividadeDB], planeada: float) -> dict[str, Any] | None:
         c = avaliar_cumprimento(sum(a.carga or 0.0 for a in feitas), planeada, cfg)
@@ -1498,6 +1575,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                            else "sem" if "vfc" in dia["dados_em_falta"] else "ok",
                            "ultima_volta": atvs[-1].data.isoformat() if atvs else None,
                            "carga_7d": round(sum(a.carga or 0 for a in semana), 1),
+                           "cumprimento_7d": resumo_dias_json(s, reg.id, reg, d),
                            "tem_conta": s.scalars(select(ContaDB).where(ContaDB.atleta_id == reg.id)).first() is not None,
                            "calendario_treinador": bool(reg.perfil.get("_calendario_treinador")),
                            "permissao_intervals": permissoes.get(ligacoes.get(reg.id) or ""),

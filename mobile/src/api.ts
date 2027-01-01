@@ -131,6 +131,17 @@ export function mensagemCumprimento(c: Cumprimento, estado?: string): { titulo: 
       return { titulo: 'Rolagem leve no dia de descanso', alerta: false, texto: `Carga ${c.carga_feita}: leve, não atrapalha a recuperação.` };
   }
 }
+/** Últimos dias de um atleta, para o painel do treinador (D-101). */
+export interface ResumoDias {
+  dias: number; pct: number | null; cumpridos: number; aquem: number; acima: number; falhados: number; no_descanso: number;
+  hoje: Cumprimento | null; ontem: (Omit<Cumprimento, 'codigo'> & { codigo: Cumprimento['codigo'] | 'falhado' }) | null;
+}
+/** Intervalo a intervalo (D-101). */
+export interface IntervaloFeito {
+  n: number; segundos: number; alvo_w: [number, number]; media_w: number | null; inicio_s: number | null;
+  estado: 'no_alvo' | 'abaixo' | 'acima' | 'nao_feito'; quebra_min: number | null;
+}
+export interface Execucao { treino: string | null; volta_id: number | null; intervalos: IntervaloFeito[] }
 export function duracao(min: number): string {
   const h = Math.floor(min / 60), m = min % 60;
   return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`;
@@ -158,6 +169,7 @@ export interface LinhaPainel {
   treino_hoje: string | null; ultima_volta: string | null; carga_7d: number | null; vfc: 'ok' | 'a_calibrar' | 'sem' | null;
   tem_conta?: boolean; calendario_treinador?: boolean; permissao_intervals?: string | null;
   ultimo_envio?: string | null; erro_envio?: string | null;
+  cumprimento_7d?: ResumoDias;
 }
 export interface Painel { data: string; aviso: string | null; atletas: LinhaPainel[] }
 
@@ -230,6 +242,7 @@ export const api = {
   desligarIntervals: (id: number) => pedir(`/atletas/${id}/intervals`, { method: 'DELETE' }),
   ligarPerfilAoIntervals: (id: number, atleta_intervals: string) =>
     pedir(`/atletas/${id}/intervals`, { method: 'PUT', body: JSON.stringify({ atleta_intervals }) }),
+  execucao: (id: number, data?: string) => pedir<Execucao>(`/atletas/${id}/execucao${data ? `?data=${data}` : ''}`),
   sincronizar: (id: number) => pedir<{ importadas: number; ignoradas: { id: string; motivo: string }[]; erros: { id: string; erro: string }[] }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
   sincronizarTodos: () => pedir<Record<string, { importadas: number; erro: string | null; strava?: number }>>('/intervals/sincronizar', { method: 'POST' }),
   painelComCache: () => comCache('painel', () => api.painel()),
