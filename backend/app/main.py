@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
-                    RecuperacaoDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
+                    RecuperacaoDB, SessaoAvaliadaDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
 from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
 from app.intervals import (peso_mais_recente, URL_AUTORIZAR, ClienteIntervals, ErroIntervals, FonteIntervals, descomprimir, e_ciclismo,
@@ -42,6 +42,7 @@ from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, deci
 from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import Plano, TreinoPlaneado, escolher, gerar
+from ww.adaptacao import ajustes_por_tipo, classificar_sessao
 from ww.cumprimento import avaliar_cumprimento, resumir_dias, semanas_cumprimento
 from ww.execucao import comparar_intervalos
 from ww.horas import HorasInvalidas, repartir_horas
@@ -330,7 +331,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return {"id": a.id, "inicio": a.inicio.isoformat(), "minutos": round(a.duracao_s / 60),
                 "carga": round(a.carga) if a.carga is not None else None, "intensidade": r.get("intensidade"),
                 "potencia_media": num("potencia_media"), "potencia_ponderada": num("potencia_ponderada"),
-                "fc_media": num("fc_media"), "origem": a.origem}
+                "fc_media": num("fc_media"), "origem": a.origem, "rpe": r.get("rpe")}
 
     def carga_proposta(s: Session, aid: int, d: date, tp: TreinoPlaneado | None) -> float:
         """Carga do treino que a app propôs nesse dia: a decisão guardada (com a troca do atleta), senão o plano."""
@@ -370,10 +371,16 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     def execucao(aid: int, data: date | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
         """Intervalo a intervalo: cada intervalo de trabalho do treino proposto comparado com a volta do dia (D-101)."""
         d = data or hoje_utc()
+        r = execucao_dia(s, aid, d)
+        avaliar_dia(s, aid, d, r)
+        s.commit()
+        return r
+
+    def execucao_dia(s: Session, aid: int, d: date) -> dict[str, Any]:
         reg = obter(s, aid)
         t = treino_proposto(s, aid, d, {x.data: x for x in plano_de(reg, s).treinos()}.get(d))
         voltas = [a for a in atividades(s, aid) if a.data == d and a.resumo.get("tem_potencia")]
-        vazio = {"treino": t.nome if t else None, "volta_id": None, "intervalos": []}
+        vazio = {"treino": t.nome if t else None, "tipo": t.tipo if t else None, "volta_id": None, "intervalos": []}
         if t is None or not voltas:
             return vazio
         v = max(voltas, key=lambda a: a.carga or 0.0)
@@ -388,7 +395,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             s.expire(v, ["ficheiro"])
             if serie is None or not ftp:
                 return vazio
-            execucoes[chave] = {"treino": t.nome, "volta_id": v.id, "intervalos": [
+            execucoes[chave] = {"treino": t.nome, "tipo": t.tipo, "volta_id": v.id, "intervalos": [
                 {"n": x.n, "segundos": x.segundos, "alvo_w": list(x.alvo_w), "media_w": x.media_w, "inicio_s": x.inicio_s,
                  "estado": x.estado, "quebra_min": x.quebra_min} for x in comparar_intervalos(t.passos, serie.potencia, ftp, cfg)]}
             del serie
@@ -415,6 +422,64 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 out[x] = (feitas.get(x, 0.0), carga_proposta(s, aid, x, agenda.get(x)))
             x += timedelta(days=1)
         return out
+
+    def avaliar_dia(s: Session, aid: int, d: date, ex: dict[str, Any] | None = None) -> dict[str, Any] | None:
+        """Classifica a sessão de qualidade do dia (intervalos + "como correu?") e guarda-a (D-103)."""
+        ex = ex if ex is not None else execucao_dia(s, aid, d)
+        s.execute(delete(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid, SessaoAvaliadaDB.data == d))
+        voltas = [a for a in atividades(s, aid) if a.data == d]
+        if ex.get("tipo") not in cfg.adaptacao.tipos or not voltas:
+            return None
+        v = next((a for a in voltas if a.id == ex.get("volta_id")), max(voltas, key=lambda a: a.carga or 0.0))
+        rpe = v.resumo.get("rpe")
+        iv = ex["intervalos"]
+        res = classificar_sessao(sum(x["estado"] == "no_alvo" for x in iv), len(iv),
+                                 sum(x["estado"] == "nao_feito" for x in iv), rpe, cfg)
+        if res is None:
+            return None
+        s.add(SessaoAvaliadaDB(atleta_id=aid, data=d, tipo=ex["tipo"], resultado=res,
+                               no_alvo=sum(x["estado"] == "no_alvo" for x in iv), intervalos=len(iv), rpe=rpe))
+        s.flush()
+        pendentes.add(aid)                  # pode mudar os treinos dos próximos dias: o calendário acompanha
+        return {"tipo": ex["tipo"], "resultado": res}
+
+    def evento_do_dia(s: Session, aid: int, d: date) -> dict[str, Any] | None:
+        _, ev = ajustes_por_tipo(historico_sessoes(s, aid, d + timedelta(days=1)), cfg)
+        e = next((x for x in reversed(ev) if x.data == d), None)
+        return None if e is None else {"tipo": e.tipo, "delta": e.delta, "ajuste": e.ajuste, "motivo": e.motivo}
+
+    def avaliacao_json(s: Session, aid: int, d: date) -> dict[str, Any] | None:
+        x = s.scalars(select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid, SessaoAvaliadaDB.data == d)).first()
+        return None if x is None else {"tipo": x.tipo, "resultado": x.resultado, "no_alvo": x.no_alvo,
+                                       "intervalos": x.intervalos, "rpe": x.rpe}
+
+    class Sensacao(BaseModel):
+        rpe: int = Field(ge=1, le=10)
+
+    @app.put("/atletas/{aid}/atividades/{vid}/sensacao", dependencies=[Depends(dono)])
+    def sensacao(aid: int, vid: int, body: Sensacao, s: Session = Depends(bd)) -> dict[str, Any]:
+        """"Como correu?" de 1 (muito fácil) a 10 (no limite), depois da volta (D-103)."""
+        a = s.get(AtividadeDB, vid)
+        if a is None or a.atleta_id != aid:
+            raise HTTPException(404, "volta não encontrada")
+        a.resumo = {**a.resumo, "rpe": body.rpe}
+        s.flush()
+        avaliar_dia(s, aid, a.data)
+        s.commit()
+        return {"avaliacao": avaliacao_json(s, aid, a.data), "evento": evento_do_dia(s, aid, a.data)}
+
+    @app.get("/atletas/{aid}/niveis", dependencies=[Depends(pago)])
+    def niveis(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        """O ajuste de cada tipo de treino e o que o mudou (D-103)."""
+        obter(s, aid)
+        aj, ev = ajustes_por_tipo(historico_sessoes(s, aid), cfg)
+        sess = s.scalars(select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid)
+                         .order_by(SessaoAvaliadaDB.data.desc()).limit(20))
+        return {"ajustes": aj, "limites": [cfg.adaptacao.ajuste_min, cfg.adaptacao.ajuste_max], "tipos": cfg.adaptacao.tipos,
+                "eventos": [{"data": e.data.isoformat(), "tipo": e.tipo, "delta": e.delta, "ajuste": e.ajuste, "motivo": e.motivo}
+                            for e in ev[-10:]],
+                "sessoes": [{"data": x.data.isoformat(), "tipo": x.tipo, "resultado": x.resultado, "no_alvo": x.no_alvo,
+                             "intervalos": x.intervalos, "rpe": x.rpe} for x in sess]}
 
     def resumo_dias_json(s: Session, aid: int, reg: AtletaDB, d: date) -> dict[str, Any]:
         """Últimos dias para o painel do treinador: hoje só conta se já houver volta (o dia ainda não acabou)."""
@@ -475,7 +540,18 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         meta = reg.perfil.get("_plano", {})
         inicio = date.fromisoformat(meta["inicio"]) if meta else hoje_utc()
-        return gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0))
+        return gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0),
+                     ajustes=ajustes_do_atleta(s, reg.id)[0])
+
+    def historico_sessoes(s: Session, aid: int, ate: date | None = None) -> list[tuple[date, str, Any]]:
+        q = select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid)
+        if ate is not None:
+            q = q.where(SessaoAvaliadaDB.data < ate)
+        return [(x.data, x.tipo, x.resultado) for x in s.scalars(q)]
+
+    def ajustes_do_atleta(s: Session, aid: int) -> tuple[dict[str, int], list[Any]]:
+        """O que o atleta tem conseguido até ontem: a sessão de hoje só muda o plano a partir de amanhã (D-103)."""
+        return ajustes_por_tipo(historico_sessoes(s, aid, hoje_utc()), cfg)
 
     def replanear(reg: AtletaDB, s: Session) -> None:
         pendentes.add(reg.id)
@@ -891,7 +967,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "treino_proposto": proposto, "trocado": trocado, "aviso_troca": aviso_troca,
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1),
                 "feitas": [feita_json(a) for a in do_dia],
-                "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None))}
+                "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None)),
+                "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d)}
 
     # ---------- galeria e troca do treino do dia (D-081) ----------
     LEVES = ("recuperacao", "resistencia")
@@ -1489,6 +1566,12 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         lig.ultima_sincronizacao = datetime.now(timezone.utc)
         pendentes.add(reg.id)             # novo dia ou voltas novas: o calendário acompanha
         if importadas:
+            for dia_a in sorted({a.data for a in atividades(s, reg.id)
+                                 if a.data >= h - timedelta(days=cfg.adaptacao.dias_avaliar_apos_sinc)}):
+                try:
+                    avaliar_dia(s, reg.id, dia_a)
+                except Exception:
+                    logging.getLogger("wattwise").exception("avaliação da sessão falhou (atleta %s, %s)", reg.id, dia_a)
             replanear(reg, s)
         s.commit()
         return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,

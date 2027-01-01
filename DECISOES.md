@@ -763,3 +763,28 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Regra no motor:** `ww/cumprimento.semanas_cumprimento` agrupa por semana (segunda a domingo) a carga feita e a proposta de cada dia e resume-a com `resumir_dias`. Semanas sem nada ficam de fora. Número de semanas em `progresso.semanas_cumprimento` (8).
 - **Dias que contam** (`dias_avaliaveis`, partilhado com o painel do treinador): só os dias em que se sabe o que foi proposto, ou seja, há decisão guardada ou o dia está dentro do plano atual. Antes do plano não há "falhados". Hoje só conta depois de haver volta. O painel do treinador (D-101) passou a usar a mesma regra.
 - **Progresso:** cartão "Cumprimento do plano" com a % desta semana, a carga feita e a planeada, as contagens e a média das 4 semanas anteriores. Tem um gráfico de barras por semana com uma linha nos 100 %: verde dentro da margem de "cumprido", amarelo fora. Os limites vêm da configuração (`limites_cumprimento`), não estão escritos na app.
+
+## D-103 — App para o atleta se treinar sozinho: "como correu?" e dificuldade que se ajusta (01/01/2027)
+- **Direção (Paulo):** a Wattwise é para cada atleta se treinar sozinho. O separador Atletas fica só como painel de apoio do administrador. Deixam de se fazer as funções só de treinador (comentários, avisos ao treinador, calendário da equipa).
+- **"Como correu?"** (`PUT /atletas/{id}/atividades/{volta}/sensacao`, 1 a 10): fica guardado na volta (`resumo.rpe`). No Hoje aparece no cartão da volta.
+- **Classificação da sessão** (`ww/adaptacao.classificar_sessao`, determinística), só para os tipos de `adaptacao.tipos` (tempo, sweet spot, limiar, VO2máx, anaeróbio, força):
+  - **falhou:** sensação 9 ou mais, um intervalo não feito, ou menos de 50 % dos intervalos no alvo;
+  - **duro:** sensação 8, ou menos de 80 % no alvo;
+  - **fácil:** sensação até 5, com os intervalos no alvo;
+  - **bem:** o resto.
+  - Sem potência conta só a sensação. Sem intervalos nem sensação, não conta. Se nenhum intervalo foi encontrado, o atleta fez outro treino e também não conta.
+  - Guarda-se na tabela nova `sessoes_avaliadas`, uma linha por atleta e dia. É avaliada:
+    - ao abrir o intervalo a intervalo;
+    - ao responder ao "como correu?";
+    - depois de cada sincronização, para as voltas dos últimos 3 dias.
+- **Ajuste por tipo de treino** (`ajustes_por_tipo`): o ajuste de cada tipo calcula-se de novo a partir do histórico, por isso o mesmo histórico dá sempre o mesmo resultado.
+  - 2 sessões seguidas falhadas ou duras, com pelo menos uma falhada, descem 1 nível;
+  - 2 sessões fáceis seguidas, ou 3 bem ou fáceis seguidas, sobem 1 nível;
+  - depois de cada mudança, a contagem desse tipo recomeça;
+  - o ajuste fica entre −2 e +2.
+  - Todos estes valores estão em `adaptacao` no motor.yaml.
+- **No plano:** `plano.gerar(..., ajustes=)` soma o ajuste do tipo ao nível de dificuldade que escolhe, sempre dentro do nível máximo do atleta. Na afinação antes de provas e nos testes não há ajuste. Só contam as sessões até ontem: a de hoje muda o plano a partir de amanhã, para o treino de hoje e a comparação com ele não mudarem depois de feito.
+- **Ecrãs:**
+  - Hoje: diz como foi classificada a sessão e, quando o nível muda, que o próximo treino desse tipo vai ser mais fácil ou mais exigente;
+  - Perfil: cartão "Os teus níveis", com o ajuste de cada tipo e as últimas sessões (`GET /atletas/{id}/niveis`).
+- Os nomes, a escala e as regras são nossos. Nada vem de apps de terceiros (D-052).

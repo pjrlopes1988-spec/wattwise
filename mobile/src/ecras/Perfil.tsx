@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Acesso, api, AtletaJ } from '../api';
+import { Niveis, ROT_RESULTADO, ROT_TIPO } from '../api';
 import { CartaoSubscricao } from '../componentes/Subscricao';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
 import { AvisoErro, Caixa, Campo, dataISO, dataPT, LigacoesLegais } from '../componentes/formulario';
@@ -316,6 +317,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
       </Cartao>
 
       <MeusDados key={JSON.stringify(a.perfil) + a.peso_intervals_em} a={a} aoGuardar={carregar} />
+      <OsTeusNiveis atleta={atleta} />
 
       <TempoTreino key={`${a.horas_semana}-${a.perfil.disponibilidade.join()}-${a.perfil.dia_longo}`} a={a} aoGuardar={carregar} />
 
@@ -407,5 +409,44 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
         )}
       </Cartao>
     </ScrollView>
+  );
+}
+
+/** O ajuste de cada tipo de treino, pelo que o atleta tem conseguido (D-103). */
+function OsTeusNiveis({ atleta }: { atleta: number }) {
+  const [n, setN] = useState<Niveis | null>(null);
+  useEffect(() => { api.niveis(atleta).then(setN).catch(() => setN(null)); }, [atleta]);
+  if (!n) return null;
+  const [lo, hi] = n.limites;
+  return (
+    <Cartao estilo={{ gap: 10 }}>
+      <EtiquetaSecao>OS TEUS NÍVEIS</EtiquetaSecao>
+      <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>
+        Depois de cada treino de qualidade, a app vê os intervalos e o teu "como correu?". Duas sessões difíceis seguidas
+        baixam um nível nesse tipo de treino; duas fáceis (ou três boas) sobem um nível.
+      </T>
+      {n.tipos.map((t) => {
+        const v = n.ajustes[t] ?? 0;
+        return (
+          <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 28 }}>
+            <T estilo={{ width: 96, fontFamily: letra.semi, fontSize: 13.5 }}>{ROT_TIPO[t] ?? t}</T>
+            <View style={{ flex: 1, flexDirection: 'row', gap: 4 }}>
+              {Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).map((k) => (
+                <View key={k} style={{ flex: 1, height: 8, borderRadius: 4,
+                  backgroundColor: k === 0 ? (v === 0 ? cor.tinta : '#D1D5DB') : (v < 0 && k >= v && k < 0) ? cor.aviso : (v > 0 && k <= v && k > 0) ? cor.ok : cor.fundo }} />
+              ))}
+            </View>
+            <T estilo={{ width: 92, fontSize: 12, textAlign: 'right', color: v ? (v > 0 ? cor.ok : cor.avisoTexto) : cor.tinta2 }}>
+              {v > 0 ? `+${v} mais exigente` : v < 0 ? `${v} mais fácil` : 'normal'}
+            </T>
+          </View>
+        );
+      })}
+      {n.sessoes.length ? (
+        <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 17 }}>
+          Últimas sessões: {n.sessoes.slice(0, 4).map((x) => `${ROT_TIPO[x.tipo] ?? x.tipo} ${ROT_RESULTADO[x.resultado]} (${x.data.slice(8)}/${x.data.slice(5, 7)})`).join(' · ')}
+        </T>
+      ) : <T estilo={{ fontSize: 12, color: cor.tinta2 }}>Ainda sem sessões avaliadas.</T>}
+    </Cartao>
   );
 }

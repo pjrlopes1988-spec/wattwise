@@ -135,6 +135,19 @@ class TrocaDB(Base):
     quando: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
 
 
+class SessaoAvaliadaDB(Base):
+    """Sessão de qualidade classificada (fácil, bem, duro, falhou) para ajustar a dificuldade (D-103)."""
+    __tablename__ = "sessoes_avaliadas"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), index=True)
+    data: Mapped[date] = mapped_column(Date, index=True)
+    tipo: Mapped[str] = mapped_column(String(20))
+    resultado: Mapped[str] = mapped_column(String(10))
+    no_alvo: Mapped[int] = mapped_column(Integer)
+    intervalos: Mapped[int] = mapped_column(Integer)
+    rpe: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
 class DecisaoDB(Base):
     """Registo de auditoria de todas as decisões do motor (spec 7.1, 7.6)."""
     __tablename__ = "decisoes"

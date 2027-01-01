@@ -96,7 +96,7 @@ export interface Hoje {
   sinais: Sinal[]; dados_em_falta: string[]; regras: string[]; treino_original: TreinoDia | null; treino: TreinoDia | null;
   frescura_pct: number | null; condicao: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
-  feitas?: Feita[]; cumprimento?: Cumprimento | null;
+  feitas?: Feita[]; cumprimento?: Cumprimento | null; avaliacao?: Avaliacao | null; evento?: EventoNivel | null;
 }
 export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
 export interface TreinoGaleria {
@@ -108,7 +108,7 @@ export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?
 /** Uma volta feita (ficheiro ou Intervals), seja ou não o treino planeado (D-099). */
 export interface Feita {
   id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
-  potencia_media: number | null; potencia_ponderada: number | null; fc_media: number | null; origem: string;
+  potencia_media: number | null; potencia_ponderada: number | null; fc_media: number | null; origem: string; rpe?: number | null;
 }
 /** Treino feito comparado com o proposto (D-100). */
 export interface Cumprimento {
@@ -139,6 +139,16 @@ export interface ResumoDias {
   dias: number; pct: number | null; cumpridos: number; aquem: number; acima: number; falhados: number; no_descanso: number;
   hoje: Cumprimento | null; ontem: (Omit<Cumprimento, 'codigo'> & { codigo: Cumprimento['codigo'] | 'falhado' }) | null;
 }
+/** "Como correu?" e dificuldade que se ajusta (D-103). */
+export interface Avaliacao { tipo: string; resultado: 'facil' | 'bem' | 'duro' | 'falhou'; no_alvo?: number; intervalos?: number; rpe?: number | null }
+export interface EventoNivel { tipo: string; delta: number; ajuste: number; motivo: string; data?: string }
+export interface Niveis {
+  ajustes: Record<string, number>; limites: [number, number]; tipos: string[]; eventos: EventoNivel[];
+  sessoes: (Avaliacao & { data: string })[];
+}
+export const ROT_TIPO: Record<string, string> = { recuperacao: 'Recuperação', resistencia: 'Resistência', tempo: 'Tempo', sweetspot: 'Sweet spot',
+  forca: 'Força', limiar: 'Limiar', vo2max: 'VO2máx', anaerobio: 'Anaeróbio', teste: 'Teste', prova: 'Prova' };
+export const ROT_RESULTADO: Record<Avaliacao['resultado'], string> = { facil: 'fácil', bem: 'bem', duro: 'dura', falhou: 'falhada' };
 /** Intervalo a intervalo (D-101). */
 export interface IntervaloFeito {
   n: number; segundos: number; alvo_w: [number, number]; media_w: number | null; inicio_s: number | null;
@@ -245,6 +255,9 @@ export const api = {
   desligarIntervals: (id: number) => pedir(`/atletas/${id}/intervals`, { method: 'DELETE' }),
   ligarPerfilAoIntervals: (id: number, atleta_intervals: string) =>
     pedir(`/atletas/${id}/intervals`, { method: 'PUT', body: JSON.stringify({ atleta_intervals }) }),
+  sensacao: (id: number, volta: number, rpe: number) => pedir<{ avaliacao: Avaliacao | null; evento: EventoNivel | null }>(
+    `/atletas/${id}/atividades/${volta}/sensacao`, { method: 'PUT', body: JSON.stringify({ rpe }) }),
+  niveis: (id: number) => pedir<Niveis>(`/atletas/${id}/niveis`),
   execucao: (id: number, data?: string) => pedir<Execucao>(`/atletas/${id}/execucao${data ? `?data=${data}` : ''}`),
   sincronizar: (id: number) => pedir<{ importadas: number; ignoradas: { id: string; motivo: string }[]; erros: { id: string; erro: string }[] }>(`/atletas/${id}/intervals/sincronizar`, { method: 'POST' }),
   sincronizarTodos: () => pedir<Record<string, { importadas: number; erro: string | null; strava?: number }>>('/intervals/sincronizar', { method: 'POST' }),

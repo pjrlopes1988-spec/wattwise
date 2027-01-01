@@ -290,6 +290,7 @@ def gerar(
     inicio: date,
     condicao_inicial: float = 0.0,
     fadiga_inicial: float = 0.0,
+    ajustes: dict[str, int] | None = None,
 ) -> Plano:
     c = cfg.plano
     nivel = nivel_regras(atleta, inicio, cfg)
@@ -487,6 +488,8 @@ def gerar(
                 # progressão dentro da fase, a começar 2 níveis abaixo do máximo do atleta
                 dif_alvo = min(dif_max, max(1, dif_max - 2 + agr.dificuldade_delta) + semana_na_fase - 1) \
                     if fase != "afinacao" else 1
+                if fase != "afinacao" and ajustes and tipo in ajustes:     # o que o atleta tem conseguido (D-103)
+                    dif_alvo = max(1, min(dif_max, dif_alvo + ajustes[tipo]))
                 # o teste não depende do nível (é sempre o mesmo protocolo)
                 t = _escolher_treino(libs[amb(d)], tipo, disp[d], 5 if tipo == "teste" else dif_alvo,
                                      5 if tipo == "teste" else dif_max, tem_pot(d), mais_leve=fase == "afinacao")

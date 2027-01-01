@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
-import { api, ComCache, Execucao, Hoje as HojeJ, mensagemCumprimento, resumoFeita, Treino } from '../api';
+import { api, Avaliacao, ComCache, EventoNivel, Execucao, Hoje as HojeJ, mensagemCumprimento, resumoFeita, ROT_RESULTADO, ROT_TIPO, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, letra, sombra } from '../tema';
@@ -100,6 +100,9 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
             </View>
           ) : null}
           {exec?.intervalos.length ? <IntervaloAIntervalo e={exec} /> : null}
+          <ComoCorreu atleta={atleta} volta={exec?.volta_id ?? [...h.feitas].sort((x, y) => (y.carga ?? 0) - (x.carga ?? 0))[0].id}
+            rpe={(h.feitas.find((f) => f.id === exec?.volta_id) ?? h.feitas[0]).rpe ?? null}
+            avaliacao={h.avaliacao ?? null} evento={h.evento ?? null} aoResponder={carregar} />
         </Cartao>
       ) : null}
 
@@ -268,6 +271,54 @@ function IntervaloAIntervalo({ e }: { e: Execucao }) {
           </View>
         );
       })}
+    </View>
+  );
+}
+
+const ESCALA: [number, number, string][] = [[1, 3, 'fácil'], [4, 6, 'moderado'], [7, 8, 'duro'], [9, 10, 'no limite']];
+/** "Como correu?" de 1 a 10 depois da volta, e o que muda no nível desse tipo de treino (D-103). */
+function ComoCorreu({ atleta, volta, rpe, avaliacao, evento, aoResponder }:
+  { atleta: number; volta: number; rpe: number | null; avaliacao: Avaliacao | null; evento: EventoNivel | null; aoResponder: () => Promise<void> }) {
+  const [valor, setValor] = useState<number | null>(rpe);
+  const [aEnviar, setAEnviar] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => { setValor(rpe); }, [rpe, volta]);
+  async function responder(n: number) {
+    setValor(n); setAEnviar(true); setErro(null);
+    try { await api.sensacao(atleta, volta, n); await aoResponder(); } catch (e) { setErro((e as Error).message); } finally { setAEnviar(false); }
+  }
+  const rot = valor ? ESCALA.find(([a, b]) => valor >= a && valor <= b)?.[2] : null;
+  return (
+    <View style={{ gap: 8, paddingTop: 6, borderTopWidth: 1, borderTopColor: cor.linha }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <EtiquetaSecao>COMO CORREU?</EtiquetaSecao>
+        <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{rot ? `${valor} · ${rot}` : '1 muito fácil · 10 no limite'}</T>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 4 }}>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+          const ativo = valor === n;
+          return (
+            <Pressable key={n} accessibilityRole="radio" accessibilityState={{ checked: ativo }} accessibilityLabel={`Esforço ${n} de 10`}
+              disabled={aEnviar} onPress={() => responder(n)}
+              style={{ flex: 1, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                backgroundColor: ativo ? cor.tinta : cor.fundo }}>
+              <T estilo={{ fontFamily: letra.negrito, fontSize: 14, color: ativo ? cor.lima : cor.tinta }}>{n}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      {erro ? <T estilo={{ fontSize: 12.5, color: cor.perigoTexto }}>{erro}</T> : null}
+      {avaliacao ? (
+        <T estilo={{ fontSize: 12.5, lineHeight: 18, color: cor.tinta2 }}>
+          Sessão de {ROT_TIPO[avaliacao.tipo]?.toLowerCase() ?? avaliacao.tipo}: <T estilo={{ fontFamily: letra.negrito, fontSize: 12.5 }}>{ROT_RESULTADO[avaliacao.resultado]}</T>.
+          {evento ? (evento.delta < 0
+            ? ` Duas sessões difíceis seguidas: o próximo treino de ${ROT_TIPO[evento.tipo]?.toLowerCase() ?? evento.tipo} vai ser um pouco mais fácil.`
+            : ` Estás a dar conta do recado: o próximo treino de ${ROT_TIPO[evento.tipo]?.toLowerCase() ?? evento.tipo} vai ser um pouco mais exigente.`)
+            : ' A app usa isto para acertar a dificuldade dos próximos treinos deste tipo.'}
+        </T>
+      ) : !valor ? (
+        <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>Responde para a app acertar a dificuldade dos próximos treinos.</T>
+      ) : null}
     </View>
   );
 }

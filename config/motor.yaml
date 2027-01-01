@@ -263,6 +263,21 @@ execucao:
   nao_feito_abaixo_de: 0.75          # média abaixo de 75 % do limite inferior: o intervalo não foi feito
   dias_resumo_treinador: 7           # o painel do treinador resume os últimos 7 dias
 
+# A dificuldade ajusta-se ao que o atleta consegue, por tipo de treino (D-103)
+adaptacao:
+  tipos: [tempo, sweetspot, limiar, vo2max, anaerobio, forca]   # tipos de sessão de qualidade que contam
+  ajuste_min: -2                     # no máximo 2 níveis abaixo do que o plano escolheria
+  ajuste_max: 2                      # ...e 2 acima (sempre dentro do nível máximo do atleta)
+  falhas_para_descer: 2              # 2 sessões seguidas falhadas ou duras (com pelo menos 1 falhada): desce 1 nível
+  faceis_para_subir: 2               # 2 sessões seguidas fáceis: sobe 1 nível
+  bons_para_subir: 3                 # ...ou 3 seguidas bem ou fáceis
+  no_alvo_bem: 0.80                  # pelo menos 80 % dos intervalos no alvo para "bem"
+  no_alvo_falhou: 0.50               # menos de metade no alvo: "falhou"
+  rpe_facil_max: 5                   # "como correu?" de 1 a 10: até 5 é fácil
+  rpe_duro_min: 8                    # 8 é duro
+  rpe_falhou_min: 9                  # 9 ou 10: no limite, conta como falhada
+  dias_avaliar_apos_sinc: 3          # voltas importadas dos últimos 3 dias são avaliadas logo
+
 # Contas de utilizador: cada pessoa inscreve-se no site e vê só os seus dados (D-078)
 contas:
   senha_min_caracteres: 10           # palavra-passe com pelo menos 10 caracteres

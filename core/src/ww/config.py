@@ -335,6 +335,22 @@ class Execucao(_Base):
     dias_resumo_treinador: int = Field(ge=1, le=28)
 
 
+class Adaptacao(_Base):
+    """A dificuldade ajusta-se ao que o atleta consegue (D-103)."""
+    tipos: list[str]
+    ajuste_min: int = Field(ge=-4, le=0)
+    ajuste_max: int = Field(ge=0, le=4)
+    falhas_para_descer: int = Field(ge=1)
+    faceis_para_subir: int = Field(ge=1)
+    bons_para_subir: int = Field(ge=1)
+    no_alvo_bem: float = Field(gt=0, le=1)
+    no_alvo_falhou: float = Field(gt=0, le=1)
+    rpe_facil_max: int = Field(ge=1, le=10)
+    rpe_duro_min: int = Field(ge=1, le=10)
+    rpe_falhou_min: int = Field(ge=1, le=10)
+    dias_avaliar_apos_sinc: int = Field(ge=0, le=14)
+
+
 class Contas(_Base):
     """Contas de utilizador (D-078)."""
     senha_min_caracteres: int = Field(ge=8)
@@ -366,6 +382,7 @@ class Config(_Base):
     contas: Contas
     cumprimento: Cumprimento
     execucao: Execucao
+    adaptacao: Adaptacao
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""
