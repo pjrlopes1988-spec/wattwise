@@ -104,7 +104,8 @@ export interface TreinoGaleria {
   dificuldade: number; descricao: string; guia: Guia; disciplinas?: string[]; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
-export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null> }
+export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null>;
+  indisponiveis?: string[]; mudancas?: [string, string][] }
 /** Uma volta feita (ficheiro ou Intervals), seja ou não o treino planeado (D-099). */
 export interface Feita {
   id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
@@ -268,6 +269,11 @@ export const api = {
   sincronizarTodos: () => pedir<Record<string, { importadas: number; erro: string | null; strava?: number }>>('/intervals/sincronizar', { method: 'POST' }),
   painelComCache: () => comCache('painel', () => api.painel()),
   hojeComCache: (id: number, data?: string) => comCache(`hoje:${id}:${data ?? 'hoje'}`, () => api.hoje(id, data)),
+  moverTreino: (id: number, de: string, para: string) =>
+    pedir(`/atletas/${id}/plano/mover`, { method: 'POST', body: JSON.stringify({ de, para }) }),
+  desfazerMudancas: (id: number) => pedir(`/atletas/${id}/plano/mover`, { method: 'DELETE' }),
+  indisponiveis: (id: number, datas: string[]) =>
+    pedir<{ datas: string[] }>(`/atletas/${id}/indisponiveis`, { method: 'PUT', body: JSON.stringify({ datas }) }),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),
   progressoComCache: (id: number) => comCache(`progresso:${id}`, () => pedir<Progresso>(`/atletas/${id}/progresso`)),

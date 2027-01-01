@@ -110,6 +110,57 @@ class PlanoImpossivel(ValueError):
     pass
 
 
+class MudancaInvalida(ValueError):
+    pass
+
+
+def mover_treino(p: Plano, de: date, para: date, cfg: Config, indisponiveis: frozenset[date] = frozenset()) -> Plano:
+    """Muda o treino de `de` para `para`, na mesma semana (D-105). Se `para` já tem treino, trocam.
+    Não mexe em provas nem junta mais dias intensos seguidos do que o máximo permitido."""
+    if de == para:
+        return p
+    if de - timedelta(days=de.weekday()) != para - timedelta(days=para.weekday()):
+        raise MudancaInvalida("só dá para mudar um treino dentro da mesma semana (segunda a domingo)")
+    dias = {t.data: t for t in p.treinos()}
+    t_de, t_para = dias.get(de), dias.get(para)
+    if t_de is None:
+        raise MudancaInvalida("nesse dia não há treino para mudar")
+    if t_de.papel == "prova" or (t_para is not None and t_para.papel == "prova"):
+        raise MudancaInvalida("as provas não mudam de dia")
+    if para in indisponiveis:
+        raise MudancaInvalida("marcaste esse dia como indisponível")
+    semanas = []
+    for s in p.semanas:
+        novos = []
+        for t in s.treinos:
+            if t.data == de:
+                novos.append(replace(t, data=para))
+            elif t.data == para:
+                novos.append(replace(t, data=de))
+            else:
+                novos.append(t)
+        semanas.append(replace(s, treinos=tuple(sorted(novos, key=lambda x: x.data))))
+    novo = replace(p, semanas=tuple(semanas))
+    altos = {t.data for t in novo.treinos() if t.alta_intensidade}
+    if _sequencias_altas(altos) > max(cfg.plano.max_dias_alta_intensidade_seguidos,
+                                      _sequencias_altas({t.data for t in p.treinos() if t.alta_intensidade})):
+        raise MudancaInvalida(f"ficavas com mais de {cfg.plano.max_dias_alta_intensidade_seguidos} dias intensos seguidos; "
+                              "escolhe outro dia")
+    return novo
+
+
+def aplicar_mudancas(p: Plano, mudancas: list[tuple[date, date]], cfg: Config,
+                     indisponiveis: frozenset[date] = frozenset()) -> tuple[Plano, list[str]]:
+    """Aplica as mudanças guardadas pela ordem; as que já não são possíveis ficam de fora (com aviso)."""
+    avisos = []
+    for de, para in mudancas:
+        try:
+            p = mover_treino(p, de, para, cfg, indisponiveis)
+        except MudancaInvalida as e:
+            avisos.append(f"{de} → {para}: {e}")
+    return p, avisos
+
+
 # ------------------------------------------------------------------ fases
 
 def fases(n_semanas: int, *, prova: bool, arranque_frio: bool, objetivo: str, cfg: Config,
@@ -346,6 +397,7 @@ def gerar(
     agr = c.agressividade[agr_n]
     rampa = c.rampa_condicao_semana[nivel] * agr.rampa_fator      # nunca acima do máximo do nível
     dif_max = int(c.dificuldade_max[nivel])
+    indisponiveis = set(atleta.dias_indisponiveis)      # o atleta não pode treinar (D-105)
     libs = {"outdoor": biblioteca(lib, "outdoor"), "indoor": biblioteca(lib, "indoor")}
 
     def tem_pot(d: date) -> bool:
@@ -420,7 +472,8 @@ def gerar(
         # indoor: o treino nunca passa da duração máxima no rolo (D-058)
         disp = {d: min(atleta.disponibilidade[d.weekday()],
                        cfg.indoor.duracao_max_min if amb(d) == "indoor" else 10**4) for d in datas
-                if atleta.disponibilidade[d.weekday()] >= c.duracao_minima_treino_min}
+                if atleta.disponibilidade[d.weekday()] >= c.duracao_minima_treino_min
+                and d not in indisponiveis}
         dias_prova = {e.data: p for p, e, *_ in etapas_sem}
         etapa_A = min((e.data for p, e, *_ in etapas_sem if p.prioridade == "A"), default=None)
         dia_prova = etapa_A                         # 1.ª etapa A desta semana (ativação antes dela)

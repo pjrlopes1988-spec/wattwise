@@ -138,6 +138,7 @@ class Atleta:
     historico_ftp: tuple["RegistoFTP", ...] = ()
     ftp_modo: ModoFTP = "automatico"
     outras_disciplinas: tuple[Disciplina, ...] = ()   # também as faz (D-104)
+    dias_indisponiveis: tuple[date, ...] = ()           # dias em que não pode treinar (D-105)
 
     def idade(self, em: date) -> int:
         d = self.data_nascimento

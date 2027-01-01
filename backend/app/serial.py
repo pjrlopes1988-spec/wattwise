@@ -39,6 +39,7 @@ def atleta_de_json(j: dict[str, Any]) -> Atleta:
                             for r in j.get("historico_ftp", [])),
         ftp_modo=j.get("ftp_modo", "automatico"),
         outras_disciplinas=tuple(x for x in j.get("outras_disciplinas", []) if x != j["disciplina"]),
+        dias_indisponiveis=tuple(date.fromisoformat(x) for x in j.get("dias_indisponiveis", [])),
     )
 
 
@@ -63,4 +64,5 @@ def atleta_para_json(a: Atleta) -> dict[str, Any]:
         "ciclo": a.ciclo, "agressividade": a.agressividade,
         "historico_ftp": [{"data": r.data.isoformat(), "valor": r.valor, "fonte": r.fonte} for r in a.historico_ftp],
         "ftp_modo": a.ftp_modo, "outras_disciplinas": list(a.outras_disciplinas),
+        "dias_indisponiveis": [d.isoformat() for d in a.dias_indisponiveis],
     }

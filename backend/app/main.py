@@ -41,7 +41,7 @@ from ww.metrics.load import faixa_frescura, fator, serie_forma
 from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, decidir, guarda_rampa, reorganizar_semana
 from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
-from ww.plano import Plano, TreinoPlaneado, escolher, gerar
+from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
 from ww.adaptacao import ajustes_por_tipo, classificar_sessao
 from ww.cumprimento import avaliar_cumprimento, resumir_dias, semanas_cumprimento
 from ww.execucao import comparar_intervalos
@@ -540,8 +540,10 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         meta = reg.perfil.get("_plano", {})
         inicio = date.fromisoformat(meta["inicio"]) if meta else hoje_utc()
-        return gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0),
-                     ajustes=ajustes_do_atleta(s, reg.id)[0])
+        p = gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0),
+                  ajustes=ajustes_do_atleta(s, reg.id)[0])
+        mud = [(date.fromisoformat(a), date.fromisoformat(b)) for a, b in reg.perfil.get("_mudancas", [])]
+        return aplicar_mudancas(p, mud, cfg, frozenset(atleta.dias_indisponiveis))[0] if mud else p
 
     def historico_sessoes(s: Session, aid: int, ate: date | None = None) -> list[tuple[date, str, Any]]:
         q = select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid)
@@ -619,7 +621,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return {"id": aid, "perfil": atleta_para_json(atleta), "eftp": eftp(s, aid, atleta, hoje_utc()),
                 "nivel_regras": nivel_regras(atleta, hoje_utc(), cfg), "ambientes": list(ambientes(atleta)),
                 "intensidade": agressividade(atleta, hoje_utc(), cfg), "intervals": ligacao_json(s.get(LigacaoIntervalsDB, aid), s),
-                "horas_semana": reg.perfil.get("horas_semana"), "peso_intervals_em": reg.perfil.get("_peso_intervals_em")}
+                "horas_semana": reg.perfil.get("horas_semana"), "peso_intervals_em": reg.perfil.get("_peso_intervals_em"),
+                "mudancas": [m for m in reg.perfil.get("_mudancas", []) if max(m) >= hoje_utc().isoformat()]}
 
     class Preferencias(BaseModel):
         onde_treina: str | None = None
@@ -719,6 +722,56 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         replanear(reg, s)
         s.commit()
         return {"ok": True}
+
+    # ---------- o atleta mexe no próprio plano (D-105) ----------
+    class Mover(BaseModel):
+        de: date
+        para: date
+
+    @app.post("/atletas/{aid}/plano/mover", dependencies=[Depends(dono)])
+    def mover(aid: int, body: Mover, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        h = hoje_utc()
+        if body.de < h or body.para < h:
+            raise HTTPException(422, "só dá para mudar treinos de hoje em diante")
+        atleta = atleta_de_json(reg.perfil)
+        try:
+            mover_treino(plano_de(reg, s), body.de, body.para, cfg, frozenset(atleta.dias_indisponiveis))
+        except MudancaInvalida as e:
+            raise HTTPException(422, str(e))
+        antigas = [m for m in reg.perfil.get("_mudancas", []) if date.fromisoformat(max(m)) >= h]
+        reg.perfil = {**reg.perfil, "_mudancas": antigas + [[body.de.isoformat(), body.para.isoformat()]]}
+        s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data.in_([body.de, body.para])))
+        pendentes.add(aid)
+        s.commit()
+        return {"ok": True, "mudancas": reg.perfil["_mudancas"]}
+
+    @app.delete("/atletas/{aid}/plano/mover", dependencies=[Depends(dono)])
+    def desfazer_mudancas(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        """Volta ao plano como o motor o fez (desfaz as mudanças de dia ainda por vir)."""
+        reg = obter(s, aid)
+        h = hoje_utc()
+        reg.perfil = {**reg.perfil, "_mudancas": [m for m in reg.perfil.get("_mudancas", []) if date.fromisoformat(max(m)) < h]}
+        pendentes.add(aid)
+        s.commit()
+        return {"ok": True}
+
+    class Indisponiveis(BaseModel):
+        datas: list[date]
+
+    @app.put("/atletas/{aid}/indisponiveis", dependencies=[Depends(dono)])
+    def indisponiveis(aid: int, body: Indisponiveis, s: Session = Depends(bd)) -> dict[str, Any]:
+        """Dias em que o atleta não pode treinar (férias, trabalho…): o motor reorganiza a semana (D-105)."""
+        reg = obter(s, aid)
+        h = hoje_utc()
+        datas = sorted({d for d in body.datas if d >= h})
+        if len(datas) > cfg.plano.max_dias_indisponiveis:
+            raise HTTPException(422, f"no máximo {cfg.plano.max_dias_indisponiveis} dias marcados")
+        reg.perfil = {**reg.perfil, "dias_indisponiveis": [d.isoformat() for d in datas]}
+        s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= h))
+        pendentes.add(aid)
+        s.commit()
+        return {"datas": reg.perfil["dias_indisponiveis"]}
 
     class NovaProva(BaseModel):
         nome: str
@@ -863,7 +916,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                              "condicao_fim": round(x.condicao_fim, 1), "notas": list(x.notas),
                              "verificar_prontidao": x.verificar_prontidao,
                              "treinos": [tp_json(t, atleta) for t in x.treinos]} for x in p.semanas],
-                "feitas": feitas, "cumprimento": cumprimento}
+                "feitas": feitas, "cumprimento": cumprimento,
+                "indisponiveis": [d for d in reg.perfil.get("dias_indisponiveis", []) if d >= hoje_utc().isoformat()],
+                "mudancas": [m for m in reg.perfil.get("_mudancas", []) if max(m) >= hoje_utc().isoformat()]}
 
     # ------------------------------------------------------------ manhã (bem-estar) e hoje (decisão)
 

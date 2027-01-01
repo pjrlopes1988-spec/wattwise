@@ -814,3 +814,16 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - os da disciplina da semana têm prioridade quando estão a um nível do alvo;
   - o resto das regras (nível, duração, potência) mantém-se.
 - **Galeria:** mostra a disciplina de cada treino.
+
+## D-105 — O atleta mexe no próprio plano (01/01/2027)
+- **Mudar de dia:**
+  - no Calendário (vista Semana), toca-se num dia de hoje em diante e escolhe-se outro dia **da mesma semana**;
+  - se esse dia já tem treino, os dois trocam;
+  - as provas não mudam, nem se muda para um dia marcado como indisponível;
+  - se a troca deixar mais dias intensos seguidos do que `plano.max_dias_alta_intensidade_seguidos`, é recusada com explicação.
+- **Guardar as mudanças:** ficam em `perfil._mudancas` e reaplicam-se sempre que o plano é refeito. As que deixam de ser possíveis (ex.: o motor mudou a semana) ficam de fora sem erro. "Desfazer as mudanças de dia" volta ao plano do motor.
+- **"Não posso treinar neste dia"** (`perfil.dias_indisponiveis`, no máximo `plano.max_dias_indisponiveis` = 120):
+  - o motor tira esse dia da disponibilidade e volta a distribuir a carga e a sessão-chave pelos outros dias;
+  - os dias passados saem da lista;
+  - as decisões diárias de hoje em diante são limpas, para não ficarem presas ao plano antigo.
+- **Pedidos:** `POST/DELETE /atletas/{id}/plano/mover` e `PUT /atletas/{id}/indisponiveis`. `/plano` devolve `indisponiveis` e `mudancas`.

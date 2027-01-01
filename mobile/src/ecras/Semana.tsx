@@ -35,7 +35,8 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
   const [iSemana, setISemana] = useState<number | null>(null);
   const [mes, setMes] = useState<string | null>(null);          // "AAAA-MM"
   const [diaAberto, setDiaAberto] = useState<string | null>(null);
-  useEffect(() => { api.planoComCache(atleta).then(setR).catch((e) => setErro(e.message)); }, [atleta]);
+  const recarregar = () => api.planoComCache(atleta).then(setR).catch((e) => setErro(e.message));
+  useEffect(() => { recarregar(); }, [atleta]);
 
   const hoje = new Date().toISOString().slice(0, 10);
   const porDia = useMemo(() => {
@@ -52,6 +53,7 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
   const is = iSemana ?? atual;
   const provas = Object.values(porDia).filter((t) => t.papel === 'prova').sort((a, b) => a.data.localeCompare(b.data));
   const abrirDia = (d: string) => setDiaAberto(diaAberto === d ? null : d);
+  const indisp = new Set(r.dados.indisponiveis ?? []);
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 16, gap: 14 }}>
@@ -71,7 +73,7 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
       <Opcoes rotulo="Vista" valores={['semana', 'mes', 'plano'] as Vista[]} valor={vista} aoMudar={(v) => { setVista(v); setDiaAberto(null); }}
         rotulos={{ semana: 'Semana', mes: 'Mês', plano: 'Plano' }} />
 
-      {vista === 'semana' ? <VistaSemana feitas={r.dados.feitas ?? {}} cumprimento={r.dados.cumprimento ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
+      {vista === 'semana' ? <VistaSemana atleta={atleta} indisp={indisp} mudancas={(r.dados.mudancas ?? []).length} recarregar={recarregar} feitas={r.dados.feitas ?? {}} cumprimento={r.dados.cumprimento ?? {}} s={semanas[is]} total={semanas.length} hoje={hoje} porDia={porDia} diaAberto={diaAberto} abrirDia={abrirDia}
         anterior={is > 0 ? () => { setISemana(is - 1); setDiaAberto(null); } : undefined}
         seguinte={is < semanas.length - 1 ? () => { setISemana(is + 1); setDiaAberto(null); } : undefined} /> : null}
 
@@ -87,8 +89,8 @@ export function Semana({ atleta, abrirGaleria }: { atleta: number; abrirGaleria:
 }
 
 // ------------------------------------------------------------ semana
-function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, seguinte, feitas, cumprimento }:
-  { feitas: Record<string, Feita[]>; cumprimento: Record<string, Cumprimento | null>; s: SemanaJ; total: number; hoje: string; porDia: Record<string, TreinoDia>; diaAberto: string | null; abrirDia: (d: string) => void;
+function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, seguinte, feitas, cumprimento, atleta, indisp, mudancas, recarregar }:
+  { atleta: number; indisp: Set<string>; mudancas: number; recarregar: () => Promise<unknown>; feitas: Record<string, Feita[]>; cumprimento: Record<string, Cumprimento | null>; s: SemanaJ; total: number; hoje: string; porDia: Record<string, TreinoDia>; diaAberto: string | null; abrirDia: (d: string) => void;
     anterior?: () => void; seguinte?: () => void }) {
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(s.inicio, i));
   const max = Math.max(1, ...dias.map((d) => Math.max(0, ...(porDia[d]?.opcoes.map((o) => o.carga) ?? [0]))));
@@ -123,7 +125,7 @@ function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, se
           const o = principal(t);
           return (
             <View key={d} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: cor.linha }}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Dia ${curta(d)}`} onPress={() => o && abrirDia(d)}
+              <Pressable accessibilityRole="button" accessibilityLabel={`Dia ${curta(d)}`} onPress={() => (o || d >= hoje) && abrirDia(d)}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
                 <View style={{ width: 38, alignItems: 'center' }}>
                   <T estilo={{ fontSize: 10.5, color: cor.tinta2, fontFamily: letra.negrito }}>{SEM[diaSem(d)]}</T>
@@ -131,7 +133,7 @@ function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, se
                 </View>
                 <View style={{ width: 4, height: 32, borderRadius: 2, backgroundColor: o ? COR_TIPO[o.tipo] ?? cor.neutro : cor.neutro }} />
                 <View style={{ flex: 1 }}>
-                  <T estilo={{ fontFamily: letra.negrito, fontSize: 14.5 }}>{o ? o.nome : 'Descanso'}</T>
+                  <T estilo={{ fontFamily: letra.negrito, fontSize: 14.5 }}>{o ? o.nome : indisp.has(d) ? 'Não posso treinar' : 'Descanso'}</T>
                   <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{o ? `${o.subtitulo || ROT_TIPO[o.tipo] || o.tipo} · ${o.minutos} min${t.opcoes.length > 1 ? ' · outdoor ou indoor' : ''}` : 'Sem treino'}</T>
                   {(feitas[d] ?? []).map((f) => (
                     <T key={f.id} estilo={{ fontSize: 12, color: cor.ok, fontFamily: letra.semi }}>✓ Feito: {resumoFeita(f)}</T>
@@ -146,6 +148,10 @@ function VistaSemana({ s, total, hoje, porDia, diaAberto, abrirDia, anterior, se
                 {t?.prioridade ? <Selo texto={`Prova ${t.prioridade}`} fundo="#EDE9FE" letraCor="#4C1D95" /> : null}
               </Pressable>
               {diaAberto === d && t ? <Detalhe t={t} /> : null}
+              {diaAberto === d && d >= hoje ? (
+                <MexerDia atleta={atleta} dia={d} t={t} dias={dias} porDia={porDia} hoje={hoje} indisp={indisp}
+                  mudancas={mudancas} aoMudar={async () => { await recarregar(); }} />
+              ) : null}
             </View>
           );
         })}
@@ -255,6 +261,61 @@ function Navegacao({ titulo, sub, anterior, seguinte }: { titulo: string; sub: s
         <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{sub}</T>
       </View>
       <Seta f={seguinte} rot="Seguinte" />
+    </View>
+  );
+}
+
+/** O atleta mexe no próprio plano (D-105): mudar o treino de dia (na mesma semana) e marcar dias sem poder treinar. */
+function MexerDia({ atleta, dia, t, dias, porDia, hoje, indisp, mudancas, aoMudar }: {
+  atleta: number; dia: string; t: TreinoDia | undefined; dias: string[]; porDia: Record<string, TreinoDia>; hoje: string;
+  indisp: Set<string>; mudancas: number; aoMudar: () => Promise<void>;
+}) {
+  const [erro, setErro] = useState<string | null>(null);
+  const [aEnviar, setAEnviar] = useState(false);
+  const prova = t?.papel === 'prova';
+  const alvos = dias.filter((d) => d !== dia && d >= hoje && porDia[d]?.papel !== 'prova' && !indisp.has(d));
+  async function fazer(f: () => Promise<unknown>) {
+    setErro(null); setAEnviar(true);
+    try { await f(); await aoMudar(); } catch (e) { setErro((e as Error).message); } finally { setAEnviar(false); }
+  }
+  const marcado = indisp.has(dia);
+  return (
+    <View style={{ gap: 8, paddingBottom: 12, paddingTop: 4 }}>
+      {t && !prova ? (
+        <>
+          <T estilo={{ fontSize: 12.5, fontFamily: letra.negrito }}>Mudar este treino para:</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {alvos.map((d) => (
+              <Pressable key={d} accessibilityRole="button" accessibilityLabel={`Mudar para ${SEM[diaSem(d)]} ${curta(d)}`} disabled={aEnviar}
+                onPress={() => fazer(() => api.moverTreino(atleta, dia, d))}
+                style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: cor.fundo }}>
+                <T estilo={{ fontSize: 12.5, fontFamily: letra.semi }}>{SEM[diaSem(d)]} {Number(d.slice(8))}{porDia[d] ? ' ⇄' : ''}</T>
+              </Pressable>
+            ))}
+          </View>
+          <T estilo={{ fontSize: 11.5, color: cor.tinta2 }}>⇄ = esse dia já tem treino: os dois trocam.</T>
+        </>
+      ) : null}
+      {!prova ? (
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: marcado }} disabled={aEnviar}
+          onPress={() => fazer(() => api.indisponiveis(atleta, marcado ? [...indisp].filter((x) => x !== dia) : [...indisp, dia]))}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 }}>
+          <View style={{ width: 20, height: 20, borderRadius: 5, borderWidth: 2, borderColor: cor.tinta, alignItems: 'center', justifyContent: 'center', backgroundColor: marcado ? cor.tinta : 'transparent' }}>
+            {marcado ? <T estilo={{ color: cor.lima, fontSize: 12, fontFamily: letra.negrito }}>✓</T> : null}
+          </View>
+          <T estilo={{ fontSize: 13, fontFamily: letra.semi, flex: 1 }}>Não posso treinar neste dia</T>
+        </Pressable>
+      ) : null}
+      {!prova ? <T estilo={{ fontSize: 11.5, color: cor.tinta2, lineHeight: 16 }}>
+        {marcado ? 'A Wattwise tirou o treino deste dia e reorganizou a semana.' : 'Se marcares, a Wattwise passa o treino para outro dia e ajusta a semana.'}
+      </T> : null}
+      {mudancas > 0 ? (
+        <Pressable accessibilityRole="button" disabled={aEnviar} onPress={() => fazer(() => api.desfazerMudancas(atleta))} style={{ minHeight: 32, justifyContent: 'center' }}>
+          <T estilo={{ fontSize: 12.5, color: cor.tinta2, textDecorationLine: 'underline' }}>Desfazer as mudanças de dia ({mudancas})</T>
+        </Pressable>
+      ) : null}
+      {aEnviar ? <T estilo={{ fontSize: 12, color: cor.tinta2 }}>A refazer o plano…</T> : null}
+      {erro ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto }}>{erro}</T> : null}
     </View>
   );
 }

@@ -184,6 +184,7 @@ plano:
   alta_intensidade_s_acima_120pct: 60
   duracao_minima_sessao_chave_min: 45
   duracao_minima_treino_min: 30
+  max_dias_indisponiveis: 120           # dias marcados como "não posso treinar" (D-105)
   arredondar_min: 15
   fracao_carga_dia_longo: 0.4           # parte da carga de resistência que vai para o dia longo
   duracao_minima_resistencia_min: 60    # em semanas de carga: menos treinos de resistência, mas de pelo menos 60 min (D-051)

@@ -218,6 +218,7 @@ class Plano(_Base):
         return v
 
     _v = field_validator("rampa_condicao_semana", "dificuldade_max", "dias_descanso_min")(_todos_os_niveis)
+    max_dias_indisponiveis: int = Field(ge=1, le=366)
 
 
 class Indoor(_Base):
