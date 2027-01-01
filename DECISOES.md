@@ -1019,3 +1019,12 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - "ajuste automático" para o que não passar por nenhum destes (verificado ao abrir o calendário).
 - **No Calendário:** cartão "O plano mudou" durante 7 dias, com o motivo e, ao tocar, cada dia "antes → depois" ("Novo: …", "Sem treino (era …)") e "Ver as mudanças anteriores". API: `/plano` devolve `mudou`; `GET /atletas/{id}/plano/historico`.
 - **Fora disto:** as mudanças do próprio dia pela prontidão continuam explicadas no Hoje (D-065).
+
+## D-116 — Bonecos nos exercícios de força e mobilidade (01/01/2027)
+- **O que é:** cada um dos 23 exercícios (`config/exercicios.yaml`) tem um boneco pequeno: figura de traço original, de lado, em SVG dentro da app (`mobile/src/componentes/Boneco.tsx`). Não usa imagens nem serviços externos.
+- **Movimento:** nos exercícios com movimento, a posição de partida aparece a cinzento claro atrás da posição principal.
+- **Adereços:** banco/degrau, parede, porta, halter e elástico.
+- **Tamanho:** 60 px ao lado do nome; cresce para 96 px ao tocar, quando aparece a dica.
+- **Um boneco para os dois sítios:** casa e ginásio usam o mesmo desenho (o movimento é o mesmo).
+- **Textos ajustados aos desenhos:** "Remada inclinada com halteres" (ginásio) e "Alongamento do quadríceps, de pé".
+- **Teste:** garante que todo o exercício do catálogo tem boneco.

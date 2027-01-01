@@ -32,9 +32,8 @@ forca:
     cada: {casa: "cada perna"}
   remada:
     casa: "Remada com elástico"
-    ginasio: "Remada com halter, apoiado no banco"
-    dica: "Puxa com as costas, omoplatas juntas; compensa a posição curvada na bicicleta."
-    cada: {ginasio: "cada braço"}
+    ginasio: "Remada inclinada com halteres"
+    dica: "Tronco inclinado e costas direitas; puxa com as costas, omoplatas juntas. Compensa a posição curvada na bicicleta."
   flexoes:
     casa: "Flexões (de joelhos, se for preciso)"
     ginasio: "Supino com halteres"
@@ -70,5 +69,5 @@ mobilidade:
   peito: {nome: "Abertura do peito numa porta", dica: "Antebraço no aro da porta, roda o tronco para o outro lado."}
   figura4: {nome: "Figura 4 deitado", dica: "Tornozelo sobre o joelho oposto, puxa a perna de baixo."}
   gemeos_parede: {nome: "Alongamento dos gémeos na parede", dica: "Calcanhar no chão, perna de trás esticada."}
-  quadriceps: {nome: "Alongamento do quadríceps, de lado", dica: "Puxa o pé para o glúteo, joelhos juntos."}
+  quadriceps: {nome: "Alongamento do quadríceps, de pé", dica: "Puxa o pé para o glúteo, joelhos juntos; apoia uma mão na parede se precisares. Cada lado."}
   crianca: {nome: "Postura da criança", dica: "Respira fundo e solta a lombar."}

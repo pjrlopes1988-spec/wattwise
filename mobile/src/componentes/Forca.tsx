@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { api, RotinaMobilidade, SessaoForca } from '../api';
 import { Cartao, EtiquetaSecao, Opcoes, T } from './base';
 import { cor, letra } from '../tema';
+import { Boneco } from './Boneco';
 
 function BotaoFeito({ feito, aoTocar }: { feito: boolean; aoTocar: () => void }) {
   return (
@@ -16,16 +17,19 @@ function BotaoFeito({ feito, aoTocar }: { feito: boolean; aoTocar: () => void })
   );
 }
 
-function Exercicio({ nome, dica, direita }: { nome: string; dica: string; direita: string }) {
+function Exercicio({ id, nome, dica, direita }: { id: string; nome: string; dica: string; direita: string }) {
   const [ver, setVer] = useState(false);
   return (
     <Pressable accessibilityRole="button" accessibilityHint="Mostra como se faz" onPress={() => setVer(!ver)}
-      style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: cor.linha, gap: 3 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
-        <T estilo={{ flex: 1, fontFamily: letra.semi, fontSize: 14 }}>{nome}</T>
-        <T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>{direita}</T>
+      style={{ paddingVertical: 8, borderTopWidth: 1, borderTopColor: cor.linha, flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+      <Boneco id={id} largura={ver ? 96 : 60} />
+      <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 10 }}>
+          <T estilo={{ flex: 1, fontFamily: letra.semi, fontSize: 14 }}>{nome}</T>
+          <T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>{direita}</T>
+        </View>
+        {ver ? <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>{dica}</T> : null}
       </View>
-      {ver ? <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>{dica}</T> : null}
     </Pressable>
   );
 }
@@ -52,7 +56,7 @@ export function CartaoForca({ atleta, data, f, adiada, aoMudar }:
         Esforço {f.esforco}. Descanso de {f.descanso_s >= 60 ? `${f.descanso_s / 60} min` : `${f.descanso_s} s`} entre séries.
         {f.reduzida ? ' Hoje com menos uma série: os teus sinais pedem um dia mais leve.' : ''} Faz depois da bicicleta ou noutra altura do dia. Toca num exercício para ver como se faz.
       </T>
-      <View>{f.exercicios.map((e) => <Exercicio key={e.id} nome={e.nome} dica={e.dica} direita={e.prescricao} />)}</View>
+      <View>{f.exercicios.map((e) => <Exercicio key={e.id} id={e.id} nome={e.nome} dica={e.dica} direita={e.prescricao} />)}</View>
       <BotaoFeito feito={f.feito} aoTocar={async () => { await api.forcaFeito(atleta, data, 'forca', !f.feito); aoMudar(); }} />
     </Cartao>
   );
@@ -72,7 +76,7 @@ export function CartaoMobilidade({ atleta, data, m, aoMudar }: { atleta: number;
           {aberto ? '' : ' Toca para ver.'}
         </T>
       </Pressable>
-      {aberto ? <View>{m.exercicios.map((e) => <Exercicio key={e.id} nome={e.nome} dica={e.dica} direita={`${e.segundos} s`} />)}</View> : null}
+      {aberto ? <View>{m.exercicios.map((e) => <Exercicio key={e.id} id={e.id} nome={e.nome} dica={e.dica} direita={`${e.segundos} s`} />)}</View> : null}
       <BotaoFeito feito={m.feito} aoTocar={async () => { await api.forcaFeito(atleta, data, 'mobilidade', !m.feito); aoMudar(); }} />
     </Cartao>
   );

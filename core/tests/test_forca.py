@@ -81,3 +81,12 @@ def test_sessao_casa_e_ginasio_e_dia_amarelo():
 def test_mobilidade_curta_com_treino_longa_no_descanso():
     curta, longa = mobilidade(True, CFG), mobilidade(False, CFG)
     assert curta["minutos"] < longa["minutos"] and len(curta["exercicios"]) < len(longa["exercicios"])
+
+
+def test_cada_exercicio_tem_boneco_na_app():
+    from pathlib import Path
+    tsx = (Path(__file__).parents[2] / "mobile" / "src" / "componentes" / "Boneco.tsx").read_text(encoding="utf-8")
+    ex = exercicios()
+    for k in ("forca", "core", "mobilidade"):
+        for i in ex[k]:
+            assert f'"{i}":{{' in tsx, i
