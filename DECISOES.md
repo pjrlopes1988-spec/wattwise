@@ -720,3 +720,10 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - ícones de 192 e 512 px, uma versão "maskable" para o Android (com margem, porque o Android corta em círculo) e `apple-touch-icon` de 180 px para o iPhone, todos feitos a partir de `assets/icon.png` (logo A, D-088);
   - `index.html`: o modelo da página com as etiquetas `apple-mobile-web-app-*`, `theme-color` e `viewport-fit=cover`.
 - **Não é uma app de loja** (App Store ou Google Play): é o mesmo site, instalado a partir do navegador. Cada versão nova chega logo, sem atualizar nada.
+
+## D-099 — A volta feita aparece no dia, mesmo que não seja o treino planeado (01/01/2027)
+- **Pedido do Paulo:** fez 2h25 diferentes do plano e não via esse treino na app.
+- `GET /atletas/{id}/hoje` devolve `feitas` (as voltas desse dia) e `GET /atletas/{id}/plano` devolve `feitas` por dia, desde a segunda-feira da primeira semana do plano. Cada volta traz a hora, a duração, a carga, a intensidade, a potência média e normalizada, a FC média e a origem (ficheiro ou Intervals). Só entram as voltas principais: os duplicados ficam de fora.
+- **Hoje:** cartão "Volta feita hoje" por cima do treino do dia, a dizer que a volta conta para a carga e que o plano dos próximos dias se ajusta.
+- **Calendário (vista Semana):** por baixo do treino de cada dia, "✓ Feito: …".
+- O motor já contava estas voltas (carga real e reorganização da semana). Isto só as mostra.

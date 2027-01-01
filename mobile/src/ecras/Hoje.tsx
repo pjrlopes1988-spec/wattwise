@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 
-import { api, ComCache, Hoje as HojeJ, Treino } from '../api';
+import { api, ComCache, Hoje as HojeJ, resumoFeita, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
 import { cor, letra, sombra } from '../tema';
@@ -72,6 +72,24 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       </View>
 
       {r.offline ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>Sem rede: a mostrar o plano guardado.</T> : null}
+
+      {h.feitas?.length ? (
+        <Cartao estilo={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <Icone nome="check" cor={cor.ok} tamanho={16} espessura={2.6} />
+            <EtiquetaSecao>{h.feitas.length > 1 ? 'VOLTAS FEITAS HOJE' : 'VOLTA FEITA HOJE'}</EtiquetaSecao>
+          </View>
+          {h.feitas.map((f) => (
+            <T key={f.id} estilo={{ fontFamily: letra.negrito, fontSize: 15 }}>
+              {new Date(f.inicio).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })} · {resumoFeita(f)}
+            </T>
+          ))}
+          <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>
+            {h.treino ? 'Mesmo que não seja o treino de baixo, conta para a tua carga e o plano dos próximos dias ajusta-se ao que fizeste.'
+              : 'Conta para a tua carga e o plano dos próximos dias ajusta-se ao que fizeste.'}
+          </T>
+        </Cartao>
+      ) : null}
 
       <Heroi>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

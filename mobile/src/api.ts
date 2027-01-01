@@ -93,6 +93,7 @@ export interface Hoje {
   sinais: Sinal[]; dados_em_falta: string[]; regras: string[]; treino_original: TreinoDia | null; treino: TreinoDia | null;
   frescura_pct: number | null; condicao: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
+  feitas?: Feita[];
 }
 export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
 export interface TreinoGaleria {
@@ -100,7 +101,21 @@ export interface TreinoGaleria {
   dificuldade: number; descricao: string; guia: Guia; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
-export interface Plano { inicio: string; fim: string; semanas: Semana[] }
+export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]> }
+/** Uma volta feita (ficheiro ou Intervals), seja ou não o treino planeado (D-099). */
+export interface Feita {
+  id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
+  potencia_media: number | null; potencia_ponderada: number | null; fc_media: number | null; origem: string;
+}
+export function duracao(min: number): string {
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h}h${String(m).padStart(2, '0')}` : `${m} min`;
+}
+export function resumoFeita(f: Feita): string {
+  return [duracao(f.minutos), f.carga != null ? `carga ${f.carga}` : null,
+    f.potencia_media != null ? `${f.potencia_media} W médios` : null, f.fc_media != null ? `FC ${f.fc_media}` : null]
+    .filter(Boolean).join(' · ');
+}
 export interface ProvaJ { nome: string; data: string; prioridade: string; duracao_h: number | null; etapas: { data: string; duracao_h: number | null; descricao: string }[] }
 export interface PerfilJ {
   nome: string; peso_kg: number; nivel: string; disciplina: string; ftp: { valor: number; fonte: string } | null;
