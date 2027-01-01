@@ -182,6 +182,17 @@ class Agressividade(_Base):
     fator_recuperacao: float = Field(gt=0, lt=1)
 
 
+
+class ObjetivoPlano(_Base):
+    """O que cada objetivo muda no plano (D-117)."""
+    so_base: bool = False                       # todas as semanas em base (volume aeróbio)
+    semanas_base: int = 0                       # pelo menos estas semanas de base no início
+    semanas_sem_intensidade: int = 0            # primeiras semanas sem sessões de qualidade
+    sessoes_chave_max: int | None = None
+    rampa_fator: float = Field(default=1.0, gt=0, le=1)
+    tipos: dict[str, list[str]] = {}            # tipos de sessão de qualidade por fase (fora do específico)
+
+
 class Plano(_Base):
     rampa_condicao_semana: PorNivel
     semanas_carga_por_ciclo: int = Field(ge=1, le=3)   # spec 7.3: recuperação pelo menos a cada 4 semanas
@@ -220,6 +231,7 @@ class Plano(_Base):
 
     _v = field_validator("rampa_condicao_semana", "dificuldade_max", "dias_descanso_min")(_todos_os_niveis)
     max_dias_indisponiveis: int = Field(ge=1, le=366)
+    objetivos: dict[str, ObjetivoPlano]
 
 
 class Indoor(_Base):

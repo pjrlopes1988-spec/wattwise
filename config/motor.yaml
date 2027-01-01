@@ -198,6 +198,24 @@ plano:
     4: {rampa_fator: 1.00, dificuldade_delta: 1, sessoes_chave_delta: 0, fator_recuperacao: 0.65}
     5: {rampa_fator: 1.00, dificuldade_delta: 1, sessoes_chave_delta: 1, fator_recuperacao: 0.70}
   sessoes_chave_max: 3
+  # Objetivo do atleta (D-117): fases, tipos de sessão de qualidade (base/construção) e rampa.
+  # Com provas por diante, as provas continuam a mandar nas fases; o objetivo muda o resto.
+  objetivos:
+    prova: {}
+    ftp: {}
+    peso: {so_base: true}
+    resistencia: {so_base: true}
+    saude:
+      sessoes_chave_max: 1
+      tipos: {base: [tempo, sweetspot], construcao: [tempo, sweetspot]}
+    subir:
+      tipos: {base: [sweetspot, tempo, forca], construcao: [sweetspot, limiar, vo2max]}
+    grupo:
+      tipos: {base: [tempo, sweetspot], construcao: [vo2max, anaerobio, limiar]}
+    recomecar:
+      semanas_base: 6
+      semanas_sem_intensidade: 3
+      rampa_fator: 0.7
   agressividade_max_menores: 3
 
 indoor:
@@ -515,6 +533,7 @@ historico_plano:
   mostrar_dias: 7           # o aviso "o plano mudou" aparece no calendário durante 7 dias
   motivos:
     preferencias: "Mudaste as tuas preferências (dias, horas, ciclo, intensidade ou onde treinas)."
+    objetivo: "Mudaste o teu objetivo: as fases e o tipo de treinos de qualidade acompanham-no."
     dados: "Mudaste os teus dados (nível, disciplina, equipamento ou valores de referência)."
     paragem: "Marcaste uma paragem: o plano deixa esses dias livres e prepara um regresso gradual."
     paragem_apagada: "Apagaste a paragem: o plano volta ao normal."

@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Acesso, api, AtletaJ } from '../api';
+import { EscolhaObjetivo } from '../componentes/Objetivo';
 import { PreferenciaForca } from '../componentes/Forca';
 import { Notificacoes } from '../componentes/Notificacoes';
 import { DISCIPLINAS, Niveis, ROT_RESULTADO, ROT_TIPO } from '../api';
@@ -311,9 +312,15 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
         </View>
       </View>
 
+      <Cartao estilo={{ gap: 10 }}>
+        <EtiquetaSecao>O MEU OBJETIVO</EtiquetaSecao>
+        <EscolhaObjetivo valor={p.objetivo?.tipo ?? 'ftp'} aoMudar={(v) => mudar('objetivo', v)} comProva temProvas={(p.provas ?? []).length > 0} />
+        <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 17 }}>Com provas marcadas, o plano organiza-se sempre por elas; o objetivo muda o tipo de treinos à volta delas.</T>
+      </Cartao>
+
       <Cartao estilo={{ gap: 0 }}>
         <EtiquetaSecao>AS MINHAS PROVAS</EtiquetaSecao>
-        {p.provas.length === 0 ? <T estilo={{ color: cor.tinta2, paddingVertical: 10 }}>Ainda sem provas. Sem provas, o plano trabalha para subir o teu FTP.</T> : null}
+        {p.provas.length === 0 ? <T estilo={{ color: cor.tinta2, paddingVertical: 10 }}>Ainda sem provas. Sem provas, o plano segue o teu objetivo.</T> : null}
         {[...p.provas].sort((m, n) => m.data.localeCompare(n.data)).map((x, i) => (
           <View key={x.nome + x.data} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50, borderTopWidth: i ? 1 : 0, borderTopColor: cor.linha }}>
             <View style={{ width: 30, height: 30, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: SELO[x.prioridade][0] }}>

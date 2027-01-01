@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { api, DISC_CURTA } from '../api';
+import { EscolhaObjetivo } from '../componentes/Objetivo';
 import { Botao, Cartao, EtiquetaSecao, Opcoes, T } from '../componentes/base';
 import { abrirPagina, AvisoErro, Caixa, Campo, dataISO } from '../componentes/formulario';
 import { cor, letra } from '../tema';
@@ -33,6 +34,7 @@ export function Inscricao({ aoCriar, sair }: { aoCriar: () => void; sair: () => 
   const [peso, setPeso] = useState('');
   const [nivel, setNivel] = useState('intermedio');
   const [disc, setDisc] = useState('estrada');
+  const [objetivo, setObjetivo] = useState('saude');
   const [disp, setDisp] = useState([60, 90, 0, 90, 60, 180, 240]);
   const [pot, setPot] = useState(true);
   const [rolo, setRolo] = useState(false);
@@ -53,7 +55,7 @@ export function Inscricao({ aoCriar, sair }: { aoCriar: () => void; sair: () => 
     const maior = Math.max(...disp);
     const dia_longo = maior > 0 ? disp.lastIndexOf(maior) : null;
     const perfil: Record<string, unknown> = {
-      nome: nome.trim(), data_nascimento: iso, sexo, peso_kg: numero(peso), nivel, disciplina: disc, objetivo: { tipo: 'ftp' },
+      nome: nome.trim(), data_nascimento: iso, sexo, peso_kg: numero(peso), nivel, disciplina: disc, objetivo: { tipo: objetivo },
       disponibilidade: disp, dia_longo, equipamento: { potenciometro: pot, rolo_inteligente: rolo, cinta_fc: cinta },
       consentimento_responsavel: menor && responsavel,
     };
@@ -79,6 +81,12 @@ export function Inscricao({ aoCriar, sair }: { aoCriar: () => void; sair: () => 
         <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Sexo</T>
           <Opcoes rotulo="Sexo" valores={['M', 'F']} valor={sexo} aoMudar={(v) => setSexo(v as 'M' | 'F')} rotulos={{ M: 'Masculino', F: 'Feminino' }} /></View>
         <Campo rotulo="Peso (kg)" value={peso} onChangeText={setPeso} keyboardType="decimal-pad" placeholder="70" />
+      </Cartao>
+
+      <Cartao estilo={{ gap: 10, padding: 16 }}>
+        <EtiquetaSecao>PARA QUE QUERES USAR A WATTWISE?</EtiquetaSecao>
+        <EscolhaObjetivo valor={objetivo} aoMudar={setObjetivo} comProva={false} />
+        <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 17 }}>Tens uma prova em vista? Junta-a depois no Perfil: o plano organiza-se por ela.</T>
       </Cartao>
 
       <Cartao estilo={{ gap: 12, padding: 16 }}>

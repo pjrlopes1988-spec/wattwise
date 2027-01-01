@@ -170,7 +170,8 @@ def fases(n_semanas: int, *, prova: bool, arranque_frio: bool, objetivo: str, cf
           semanas_carga: int | None = None) -> list[Fase]:
     c = cfg.plano
     por_ciclo = semanas_carga if semanas_carga is not None else c.semanas_carga_por_ciclo
-    base_frio = c.semanas_base_arranque_frio if arranque_frio else 0
+    obj = c.objetivos.get(objetivo, c.objetivos["ftp"])
+    base_frio = max(c.semanas_base_arranque_frio if arranque_frio else 0, obj.semanas_base)
     seq: list[Fase]
     if prova:
         afin = min(n_semanas, c.semanas_afinacao_prova_longe if n_semanas >= c.semanas_prova_longe else 1)
@@ -180,7 +181,7 @@ def fases(n_semanas: int, *, prova: bool, arranque_frio: bool, objetivo: str, cf
         cons = min(c.semanas_construcao_max, r - base - esp)
         base += r - base - esp - cons
         seq = ["base"] * base + ["construcao"] * cons + ["especifico"] * esp + ["afinacao"] * afin
-    elif objetivo in ("resistencia", "peso"):
+    elif obj.so_base:
         seq = ["base"] * n_semanas
     else:
         base = min(base_frio, n_semanas)
@@ -400,7 +401,8 @@ def gerar(
     k7 = 1 - (1 - f_c) ** 7          # fração da diferença (carga − condição) absorvida numa semana
     agr_n = agressividade(atleta, inicio, cfg)
     agr = c.agressividade[agr_n]
-    rampa = c.rampa_condicao_semana[nivel] * agr.rampa_fator      # nunca acima do máximo do nível
+    obj = c.objetivos.get(atleta.objetivo.tipo, c.objetivos["ftp"])      # D-117
+    rampa = c.rampa_condicao_semana[nivel] * agr.rampa_fator * obj.rampa_fator   # nunca acima do máximo do nível
     dif_max = int(c.dificuldade_max[nivel])
     indisponiveis = set(atleta.dias_indisponiveis)      # o atleta não pode treinar (D-105)
     # paragem (doença, lesão, pausa): sem treino, depois dias leves e dias progressivos (D-106)
@@ -529,6 +531,10 @@ def gerar(
             n_chave = int(getattr(c.sessoes_chave, fase)[nivel])
             if fase in FASES_CARGA:      # preferência do atleta (D-069), dentro do máximo
                 n_chave = max(0, min(c.sessoes_chave_max, n_chave + agr.sessoes_chave_delta))
+            if obj.sessoes_chave_max is not None:
+                n_chave = min(n_chave, obj.sessoes_chave_max)
+            if i < obj.semanas_sem_intensidade:
+                n_chave = 0
             # provas B, C e D contam como sessão-chave dessa semana
             n_chave = max(0, n_chave - sum(cp.conta_como_sessao_chave[p.prioridade] for p in provas_sem
                                            if p.prioridade != "A"))
@@ -547,8 +553,9 @@ def gerar(
             def tipos_de(j: int) -> list[str]:
                 if em_estimulo:
                     return list(estimulo.tipos)
-                return (getattr(c.tipos_por_fase.especifico, disc_de(j)) if fase == "especifico"
-                        else getattr(c.tipos_por_fase, fase, []))
+                if fase == "especifico":
+                    return getattr(c.tipos_por_fase.especifico, disc_de(j))
+                return list(obj.tipos.get(fase) or getattr(c.tipos_por_fase, fase, []))
             tipos = sorted({t for j in range(len(discs)) for t in tipos_de(j)}, key=lambda t: tipos_de(0).index(t)
                            if t in tipos_de(0) else 99)
             # só dias onde cabe pelo menos um treino dos tipos desta fase (ou o teste)

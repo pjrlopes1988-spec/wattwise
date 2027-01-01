@@ -104,6 +104,17 @@ export interface Hoje {
   balanco_prova?: BalancoPendente | null;
   forca?: SessaoForca | null; forca_adiada?: string | null; mobilidade?: RotinaMobilidade | null;
 }
+/** Para que usas a Wattwise? (D-117) */
+export const OBJETIVOS: { id: string; nome: string; desc: string }[] = [
+  { id: 'saude', nome: 'Ganhar forma', desc: 'Estar em forma e com saúde, sem competir: treinos equilibrados e poucos muito duros.' },
+  { id: 'ftp', nome: 'Ficar mais forte', desc: 'Subir o FTP: mais potência durante mais tempo.' },
+  { id: 'peso', nome: 'Perder peso', desc: 'Mais volume aeróbio, a ritmo confortável, que gasta energia sem esgotar.' },
+  { id: 'resistencia', nome: 'Aguentar voltas longas', desc: 'Pedalar mais horas com conforto: base aeróbia e dia longo.' },
+  { id: 'subir', nome: 'Subir melhor', desc: 'Mais rápido nas subidas: sweet spot longo, limiar e VO2máx.' },
+  { id: 'grupo', nome: 'Acompanhar o grupo', desc: 'Aguentar os esticões nas voltas de grupo: blocos curtos e duros.' },
+  { id: 'recomecar', nome: 'Recomeçar a pedalar', desc: 'Depois de muito tempo parado ou a começar: 3 semanas sem intensidade e carga a subir devagar.' },
+  { id: 'prova', nome: 'Preparar uma prova', desc: 'O plano organiza-se para chegares no ponto certo ao dia da prova.' },
+];
 /** Força e mobilidade (D-114). */
 export interface SessaoForca {
   bloco: string; nome: string; minutos: number; series: number; esforco: string; descanso_s: number; local: 'casa' | 'ginasio';
@@ -238,6 +249,7 @@ export interface PerfilJ {
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
   disponibilidade: number[]; dia_longo: number | null; outras_disciplinas?: string[];
   forca_local?: 'casa' | 'ginasio' | null; mobilidade?: boolean;
+  objetivo?: { tipo: string; data_prova?: string | null; nome_prova?: string };
   sexo: 'M' | 'F'; data_nascimento: string; fc_max: { valor: number; fonte: string } | null; fc_repouso: { valor: number; fonte: string } | null;
   equipamento: { potenciometro: boolean; rolo_inteligente: boolean; cinta_fc: boolean };
 }

@@ -49,7 +49,7 @@ from dataclasses import asdict
 from ww.dia_prova import balanco, guia_prova
 from ww.forca import mobilidade, planear_forca, sessao
 from ww.historico_plano import agenda as agenda_plano, registar as registar_historico
-from ww.perfil import (calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
+from ww.perfil import (TipoObjetivo, calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
 from ww.adaptacao import ajustes_por_tipo, classificar_sessao
@@ -870,12 +870,20 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         dia_longo: int | None = None
         horas_semana: float | None = None       # D-092: com `dias`, o motor reparte as horas pelos dias
         dias: list[int] | None = None
+        objetivo: str | None = None             # D-117
 
     @app.put("/atletas/{aid}/preferencias", dependencies=[Depends(dono)])
     def preferencias(aid: int, body: Preferencias, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
-        campos = {k: v for k, v in body.model_dump().items() if v is not None and k not in ("horas_semana", "dias")}
+        campos = {k: v for k, v in body.model_dump().items()
+                  if v is not None and k not in ("horas_semana", "dias", "objetivo")}
         novo = {**reg.perfil, **campos}
+        if body.objetivo is not None:
+            if body.objetivo not in get_args(TipoObjetivo):
+                raise HTTPException(422, "objetivo desconhecido")
+            if body.objetivo == "prova" and not reg.perfil.get("provas"):
+                raise HTTPException(422, "para preparar uma prova, junta primeiro a prova (data e prioridade)")
+            novo["objetivo"] = {**(reg.perfil.get("objetivo") or {}), "tipo": body.objetivo}
         if body.horas_semana is not None:
             dias = body.dias if body.dias is not None else [i for i, m in enumerate(novo["disponibilidade"]) if m > 0]
             longo = novo.get("dia_longo")
@@ -894,8 +902,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(422, str(e))
         if body.ftp_modo is not None and body.ftp_modo not in ("automatico", "manual"):
             raise HTTPException(422, "ftp_modo: automatico ou manual")
+        mudou_obj = body.objetivo is not None and body.objetivo != (reg.perfil.get("objetivo") or {}).get("tipo")
         reg.perfil = novo
-        replanear(reg, s, "preferencias")
+        replanear(reg, s, "objetivo" if mudou_obj else "preferencias")
         s.commit()
         return {"ok": True}
 

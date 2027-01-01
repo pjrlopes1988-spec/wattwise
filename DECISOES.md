@@ -1028,3 +1028,17 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Um boneco para os dois sítios:** casa e ginásio usam o mesmo desenho (o movimento é o mesmo).
 - **Textos ajustados aos desenhos:** "Remada inclinada com halteres" (ginásio) e "Alongamento do quadríceps, de pé".
 - **Teste:** garante que todo o exercício do catálogo tem boneco.
+
+## D-117 — Objetivo do atleta: "Para que queres usar a Wattwise?" (01/01/2027)
+- **Escolhas do Paulo:** um só objetivo por atleta, numa lista de oito. O "Perder peso" mexe só no treino (sem peso-alvo nem acompanhamento do peso).
+- **Onde se escolhe:** na inscrição, com sete opções (a prova junta-se depois no Perfil), e no Perfil em "O meu objetivo", com as oito. "Preparar uma prova" só fica disponível com pelo menos uma prova marcada.
+  - API: `PUT /atletas/{id}/preferencias` com `objetivo`. A validação recusa objetivos desconhecidos.
+- **O que cada objetivo muda** (`plano.objetivos` no motor.yaml; com provas por diante, as provas mandam nas fases e o objetivo muda o resto):
+  - **Ficar mais forte** (`ftp`, o de antes) e **Preparar uma prova:** como estava (base se arranque a frio, depois construção).
+  - **Perder peso** e **Aguentar voltas longas:** só base (volume aeróbio).
+  - **Ganhar forma** (`saude`): no máximo 1 sessão de qualidade por semana, de tempo ou sweet spot.
+  - **Subir melhor** (`subir`): base com sweet spot, tempo e força; construção com sweet spot, limiar e VO2máx.
+  - **Acompanhar o grupo** (`grupo`): base com tempo e sweet spot; construção com VO2máx, anaeróbio e limiar.
+  - **Recomeçar a pedalar** (`recomecar`): pelo menos 6 semanas de base (de calendário, com a recuperação), 3 semanas sem sessões de qualidade e rampa da condição a 70%.
+- **Registo:** mudar de objetivo fica em "O plano mudou" (D-115), com o motivo "objetivo".
+- **Nota:** o teste de FTP da 1.ª semana (quando o FTP é desconhecido) mantém-se mesmo no "Recomeçar".

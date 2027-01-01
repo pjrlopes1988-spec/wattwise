@@ -11,14 +11,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import date
-from typing import Literal
+from typing import Literal, get_args
 
 from ww.config import Config
 
 Sexo = Literal["M", "F"]
 Nivel = Literal["iniciante", "intermedio", "avancado", "competicao"]
 Disciplina = Literal["estrada", "gravel", "btt_xco", "btt_maratona", "contrarrelogio", "cronoescalada"]
-TipoObjetivo = Literal["prova", "ftp", "peso", "resistencia"]
+TipoObjetivo = Literal["prova", "ftp", "peso", "resistencia", "saude", "subir", "recomecar", "grupo"]
 Fonte = Literal["atleta", "dispositivo", "teste", "estimado", "eftp"]
 ModoFTP = Literal["automatico", "manual"]
 Ambiente = Literal["indoor", "outdoor"]
@@ -180,6 +180,8 @@ def validar(a: Atleta, hoje: date, cfg: Config, anterior: "Atleta | None" = None
         erros.append(f"é preciso pelo menos um dia com {cfg.plano.duracao_minima_treino_min} min")
     if a.dia_longo is not None and (not 0 <= a.dia_longo <= 6 or a.disponibilidade[a.dia_longo] == 0):
         erros.append("o dia longo tem de ser um dia com disponibilidade")
+    if a.objetivo.tipo not in get_args(TipoObjetivo):
+        erros.append("objetivo desconhecido")
     if a.objetivo.tipo == "prova" and not a.provas:
         if a.objetivo.data_prova is None:
             erros.append("objetivo 'prova' sem data")
