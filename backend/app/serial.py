@@ -20,7 +20,8 @@ def atleta_de_json(j: dict[str, Any]) -> Atleta:
     o = j.get("objetivo") or {"tipo": "ftp"}
     provas = tuple(
         Prova(p["nome"], date.fromisoformat(p["data"]), p["prioridade"], p.get("duracao_h"),
-              tuple(Etapa(date.fromisoformat(e["data"]), e.get("duracao_h"), e.get("descricao", "")) for e in p.get("etapas", [])))
+              tuple(Etapa(date.fromisoformat(e["data"]), e.get("duracao_h"), e.get("descricao", "")) for e in p.get("etapas", [])),
+              p.get("disciplina"))
         for p in j.get("provas", []))
     return Atleta(
         nome=j["nome"], data_nascimento=date.fromisoformat(j["data_nascimento"]), sexo=j["sexo"],
@@ -37,6 +38,7 @@ def atleta_de_json(j: dict[str, Any]) -> Atleta:
         historico_ftp=tuple(RegistoFTP(date.fromisoformat(r["data"]), float(r["valor"]), r["fonte"])
                             for r in j.get("historico_ftp", [])),
         ftp_modo=j.get("ftp_modo", "automatico"),
+        outras_disciplinas=tuple(x for x in j.get("outras_disciplinas", []) if x != j["disciplina"]),
     )
 
 
@@ -55,9 +57,10 @@ def atleta_para_json(a: Atleta) -> dict[str, Any]:
         "altura_cm": a.altura_cm, "anos_treino_estruturado": a.anos_treino_estruturado,
         "consentimento_responsavel": a.consentimento_responsavel, "onde_treina": a.onde_treina,
         "provas": [{"nome": p.nome, "data": p.data.isoformat(), "prioridade": p.prioridade, "duracao_h": p.duracao_h,
-                    "etapas": [{"data": e.data.isoformat(), "duracao_h": e.duracao_h, "descricao": e.descricao} for e in p.etapas]}
+                    "etapas": [{"data": e.data.isoformat(), "duracao_h": e.duracao_h, "descricao": e.descricao} for e in p.etapas],
+                    "disciplina": p.disciplina}
                    for p in a.provas],
         "ciclo": a.ciclo, "agressividade": a.agressividade,
         "historico_ftp": [{"data": r.data.isoformat(), "valor": r.valor, "fonte": r.fonte} for r in a.historico_ftp],
-        "ftp_modo": a.ftp_modo,
+        "ftp_modo": a.ftp_modo, "outras_disciplinas": list(a.outras_disciplinas),
     }

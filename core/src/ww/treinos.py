@@ -62,6 +62,7 @@ class Treino:
     subtitulo: str = ""           # descrição técnica curta (o `nome` é o nome de marca, D-050)
     ambiente: str = "outdoor"     # "indoor" (alvos fixos, rolo) ou "outdoor" (intervalos) (D-058)
     base: str = ""                # id comum às versões indoor e outdoor do mesmo treino
+    disciplinas: tuple[str, ...] = ()   # treino pensado para estas disciplinas (D-104); vazio = serve a todas
 
     @property
     def titulo(self) -> str:
@@ -138,6 +139,7 @@ def carregar(*caminhos: Path | str, nomes: Path | str | None = CAMINHO_NOMES) ->
             so_sem_potencia=bool(d.get("so_sem_potencia", False)),
             descricao=d.get("descricao", ""), origem=d.get("origem", "wattwise"),
             ambiente=d.get("ambiente", "outdoor"), base=d.get("base", d["id"]),
+            disciplinas=tuple(d.get("disciplinas", ())),
         )
         if t.ambiente not in ("indoor", "outdoor"):
             raise ValueError(f"{t.id}: ambiente '{t.ambiente}' (indoor ou outdoor)")

@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
-import { api, ComCache, ErroApi, LinhaPainel, Painel } from '../api';
+import { api, ComCache, ErroApi, LinhaPainel, Painel, DISC_CURTA } from '../api';
 import { resumoSinc } from './Perfil';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
 import { cor, letra, sombra } from '../tema';
@@ -15,8 +15,8 @@ const ESTADO = {
 };
 const NIVEIS = ['iniciante', 'intermedio', 'avancado', 'competicao'];
 const ROT_NIVEL = { iniciante: 'Inic.', intermedio: 'Interm.', avancado: 'Avanç.', competicao: 'Compet.' };
-const DISCIPLINAS = ['estrada', 'gravel', 'btt_xco', 'btt_maratona', 'contrarrelogio'];
-const ROT_DISC = { estrada: 'Estrada', gravel: 'Gravel', btt_xco: 'XCO', btt_maratona: 'Maratona', contrarrelogio: 'CR' };
+const DISCIPLINAS = ['estrada', 'btt_xco', 'btt_maratona', 'contrarrelogio', 'cronoescalada', 'gravel'];
+const ROT_DISC = DISC_CURTA;
 
 function haQuanto(iso: string | null, hoje: string): string {
   if (!iso) return 'sem voltas';

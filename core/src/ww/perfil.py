@@ -17,7 +17,7 @@ from ww.config import Config
 
 Sexo = Literal["M", "F"]
 Nivel = Literal["iniciante", "intermedio", "avancado", "competicao"]
-Disciplina = Literal["estrada", "gravel", "btt_xco", "btt_maratona", "contrarrelogio"]
+Disciplina = Literal["estrada", "gravel", "btt_xco", "btt_maratona", "contrarrelogio", "cronoescalada"]
 TipoObjetivo = Literal["prova", "ftp", "peso", "resistencia"]
 Fonte = Literal["atleta", "dispositivo", "teste", "estimado", "eftp"]
 ModoFTP = Literal["automatico", "manual"]
@@ -85,11 +85,13 @@ class Prova:
     prioridade: Prioridade
     duracao_h: float | None = None     # estimada pelo atleta; sem ela usa-se o valor por defeito
     etapas: tuple[Etapa, ...] = ()
+    disciplina: "Disciplina | None" = None   # tipo de prova (D-104); sem ele, a disciplina principal do atleta
 
     @classmethod
-    def por_etapas(cls, nome: str, prioridade: Prioridade, etapas: tuple[Etapa, ...]) -> "Prova":
+    def por_etapas(cls, nome: str, prioridade: Prioridade, etapas: tuple[Etapa, ...],
+                   disciplina: "Disciplina | None" = None) -> "Prova":
         ordenadas = tuple(sorted(etapas, key=lambda e: e.data))
-        return cls(nome, ordenadas[0].data, prioridade, etapas=ordenadas)
+        return cls(nome, ordenadas[0].data, prioridade, etapas=ordenadas, disciplina=disciplina)
 
     def dias(self) -> tuple[Etapa, ...]:
         """Os dias de prova (uma etapa por dia; prova de um dia = uma etapa)."""
@@ -135,6 +137,7 @@ class Atleta:
     # FTP: histórico com data e origem; modo automático (propostas pelo eFTP) ou manual (D-071)
     historico_ftp: tuple["RegistoFTP", ...] = ()
     ftp_modo: ModoFTP = "automatico"
+    outras_disciplinas: tuple[Disciplina, ...] = ()   # também as faz (D-104)
 
     def idade(self, em: date) -> int:
         d = self.data_nascimento
@@ -256,6 +259,17 @@ def calendario_provas(a: Atleta) -> tuple[Prova, ...]:
     if a.objetivo.tipo == "prova" and a.objetivo.data_prova:
         return (Prova(a.objetivo.nome_prova or "Prova", a.objetivo.data_prova, "A"),)
     return ()
+
+
+def disciplina_alvo(a: Atleta, dia: date) -> Disciplina:
+    """Para que disciplina se treina nesse dia (D-104): a da próxima prova com tipo (ainda por acabar);
+    sem provas por diante, ou prova sem tipo, a disciplina principal do atleta."""
+    seguinte = next((p for p in calendario_provas(a) if p.ultima_data >= dia), None)
+    return seguinte.disciplina if seguinte is not None and seguinte.disciplina else a.disciplina
+
+
+def ha_prova_por_diante(a: Atleta, dia: date) -> bool:
+    return any(p.ultima_data >= dia for p in calendario_provas(a))
 
 
 def ciclo_sugerido(a: Atleta, hoje: date, cfg: Config) -> Ciclo:

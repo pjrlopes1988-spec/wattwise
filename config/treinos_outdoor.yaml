@@ -3025,3 +3025,949 @@
   - *id002
   ambiente: outdoor
   base: subidas_5x6
+- id: estrada_ataques_vo2
+  nome: Ataques em série 2 × 5 × 1 min
+  tipo: vo2max
+  dificuldade: 1
+  disciplinas: &id006
+  - estrada
+  descricao: 'Duas séries de cinco ataques de 1 min com 1 min de recuperação. Como fechar buracos e responder a ataques no
+    pelotão. Sensação nos esforços: 9/10, respiração no máximo.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - repetir: 5
+      passos:
+      - min: 1
+        pct:
+        - 110
+        - 120
+      - min: 1
+        pct:
+        - 50
+        - 60
+    - min: 6
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: estrada_ataques_vo2
+- id: estrada_fuga_limiar
+  nome: Fuga 3 × 12 min com arranque
+  tipo: limiar
+  dificuldade: 4
+  disciplinas: *id006
+  descricao: 'Cada bloco abre com um arranque de 10 s e segue 12 min ao limiar. Sair numa fuga e aguentar o ritmo. Sensação
+    nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 0.16666666666666666
+      pct:
+      - 150
+      - 170
+    - min: 12
+      pct:
+      - 95
+      - 100
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: estrada_fuga_limiar
+- id: estrada_pelotao_ss
+  nome: Pelotão 2 × 5 × 5 min com acelerações
+  tipo: sweetspot
+  dificuldade: 4
+  disciplinas: *id006
+  descricao: 'Sweet spot contínuo com uma aceleração de 15 s a cada 5 min, como as mudanças de ritmo numa corrida de estrada.
+    Sensação nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - repetir: 5
+      passos:
+      - min: 4.75
+        pct:
+        - 88
+        - 93
+      - min: 0.25
+        pct:
+        - 130
+        - 150
+    - min: 6
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: estrada_pelotao_ss
+- id: estrada_sprint_final
+  nome: Sprints de chegada 6 × 30 s
+  tipo: anaerobio
+  dificuldade: 2
+  disciplinas: *id006
+  descricao: 'Seis esforços de 30 s a fundo com recuperação completa. Treina o sprint e o último quilómetro. Sensação nos
+    esforços: 10/10, tudo o que tens.'
+  passos:
+  - *id001
+  - repetir: 6
+    passos:
+    - min: 0.5
+      pct:
+      - 130
+      - 150
+    - min: 4.5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: estrada_sprint_final
+- id: estrada_tempo_grupo
+  nome: Tempo 2 × 25 min
+  tipo: tempo
+  dificuldade: 4
+  disciplinas: *id006
+  descricao: 'Dois blocos longos a tempo, o ritmo de rodar no grupo. Mais resistência a ritmo médio. Sensação nos blocos:
+    5–6/10, só frases curtas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 25
+      pct:
+      - 78
+      - 85
+    - min: 5
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: estrada_tempo_grupo
+- id: xco_largada
+  nome: Largada XCO 5 × (30 s + 2 min 30)
+  tipo: vo2max
+  dificuldade: 2
+  disciplinas: &id007
+  - btt_xco
+  descricao: 'Cada esforço começa com 30 s muito forte, como a largada de um XCO, e segue 2 min 30 em VO2máx. Sensação nos
+    esforços: 9/10, respiração no máximo.'
+  passos:
+  - *id001
+  - repetir: 5
+    passos:
+    - min: 0.5
+      pct:
+      - 130
+      - 150
+    - min: 2.5
+      pct:
+      - 106
+      - 112
+    - min: 4
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: xco_largada
+- id: xco_30_30
+  nome: 30/30 em subida 2 × 8
+  tipo: vo2max
+  dificuldade: 1
+  disciplinas: *id007
+  descricao: 'Duas séries de oito 30/30. O esforço do XCO: subidas curtas e explosivas, uma atrás da outra. Sensação nos esforços:
+    9/10, respiração no máximo.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - repetir: 8
+      passos:
+      - min: 0.5
+        pct:
+        - 115
+        - 125
+      - min: 0.5
+        pct:
+        - 55
+        - 60
+    - min: 8
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: xco_30_30
+- id: xco_arranques
+  nome: Arranques 2 × 6 × 20 s
+  tipo: anaerobio
+  dificuldade: 2
+  disciplinas: *id007
+  descricao: 'Arranques de 20 s a fundo. Para sair das curvas, passar obstáculos e ganhar posição nas zonas técnicas. Sensação
+    nos esforços: 10/10, tudo o que tens.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - repetir: 6
+      passos:
+      - min: 0.3333333333333333
+        pct:
+        - 150
+        - 170
+      - min: 1.6666666666666667
+        pct:
+        - 50
+        - 60
+    - min: 6
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: xco_arranques
+- id: xco_over_under
+  nome: Acima e abaixo 4 × (3 × 3 min)
+  tipo: limiar
+  dificuldade: 4
+  disciplinas: *id007
+  descricao: 'Alterna 2 min logo abaixo do limiar com 1 min acima. Ensina a recuperar sem largar o ritmo, como num XCO. Sensação
+    nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 4
+    passos:
+    - repetir: 3
+      passos:
+      - min: 2
+        pct:
+        - 93
+        - 97
+      - min: 1
+        pct:
+        - 105
+        - 110
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: xco_over_under
+- id: xco_ss_variado
+  nome: Sweet spot em terreno variado 3 × 10 min
+  tipo: sweetspot
+  dificuldade: 2
+  disciplinas: *id007
+  descricao: 'Sweet spot com meio minuto mais forte a cada 2 min, como as rampas curtas de um circuito de BTT. Sensação nos
+    blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - repetir: 5
+      passos:
+      - min: 1.5
+        pct:
+        - 88
+        - 92
+      - min: 0.5
+        pct:
+        - 95
+        - 100
+    - min: 4
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: xco_ss_variado
+- id: xcm_subidas_longas
+  nome: Subidas longas 3 × 20 min
+  tipo: sweetspot
+  dificuldade: 5
+  disciplinas: &id008
+  - btt_maratona
+  descricao: 'Três subidas longas de 20 min em sweet spot com cadência de subida. O coração de uma maratona de BTT. Sensação
+    nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id003
+  - repetir: 3
+    passos:
+    - min: 20
+      pct:
+      - 88
+      - 92
+      cadencia:
+      - 70
+      - 85
+    - min: 8
+      pct:
+      - 60
+      - 68
+  - *id002
+  ambiente: outdoor
+  base: xcm_subidas_longas
+- id: xcm_tempo_longo
+  nome: Tempo longo 2 × 40 min
+  tipo: tempo
+  dificuldade: 5
+  disciplinas: *id008
+  descricao: 'Dois blocos de 40 min a tempo. A resistência a ritmo médio que faz a diferença na segunda metade da prova. Sensação
+    nos blocos: 5–6/10, só frases curtas.'
+  passos:
+  - *id003
+  - repetir: 2
+    passos:
+    - min: 40
+      pct:
+      - 76
+      - 84
+    - min: 10
+      pct:
+      - 60
+      - 68
+  - *id002
+  ambiente: outdoor
+  base: xcm_tempo_longo
+- id: xcm_limiar_subida
+  nome: Limiar em subida 2 × 20 min
+  tipo: limiar
+  dificuldade: 4
+  disciplinas: *id008
+  descricao: 'Dois blocos de 20 min ao limiar a subir. Para as subidas decisivas de uma maratona. Sensação nos blocos: 7–8/10,
+    difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 20
+      pct:
+      - 93
+      - 98
+      cadencia:
+      - 75
+      - 85
+    - min: 10
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: xcm_limiar_subida
+- id: xcm_forca_subida
+  nome: Força em subida 4 × 8 min
+  tipo: forca
+  dificuldade: 4
+  disciplinas: *id008
+  descricao: Quatro blocos de 8 min a cadência baixa. Força para as rampas longas e duras com a bicicleta de BTT. Sentado,
+    tronco estável, força em todo o círculo da pedalada. Parar se houver dor nos joelhos.
+  passos:
+  - *id001
+  - repetir: 4
+    passos:
+    - min: 8
+      pct:
+      - 82
+      - 88
+      cadencia:
+      - 55
+      - 65
+    - min: 4
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: xcm_forca_subida
+- id: xcm_longo_ss
+  nome: Maratona 3 h 30 com 4 × 15 min
+  tipo: sweetspot
+  dificuldade: 5
+  disciplinas: *id008
+  descricao: 'Volta longa com quatro blocos de sweet spot. Treina o ritmo de maratona e a alimentação em prova. Sensação nos
+    blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id003
+  - min: 30
+    pct:
+    - 62
+    - 72
+  - repetir: 4
+    passos:
+    - min: 15
+      pct:
+      - 86
+      - 92
+    - min: 8
+      pct:
+      - 62
+      - 70
+  - min: 58
+    pct:
+    - 62
+    - 72
+  - *id002
+  ambiente: outdoor
+  base: xcm_longo_ss
+- id: cr_ritmo_3x12
+  nome: Ritmo de contrarrelógio 3 × 12 min
+  tipo: limiar
+  dificuldade: 4
+  disciplinas: &id009
+  - contrarrelogio
+  descricao: 'Três blocos ao ritmo de contrarrelógio, cadência alta e na posição de CR. Aprender a gerir o esforço sozinho.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 12
+      pct:
+      - 98
+      - 103
+      cadencia:
+      - 90
+      - 100
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: cr_ritmo_3x12
+- id: cr_2x20
+  nome: Contrarrelógio 2 × 20 min
+  tipo: limiar
+  dificuldade: 4
+  disciplinas: *id009
+  descricao: 'Dois blocos de 20 min ao limiar na posição de CR. A base de um bom contrarrelógio. Sensação nos blocos: 7–8/10,
+    difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 20
+      pct:
+      - 95
+      - 100
+      cadencia:
+      - 90
+      - 100
+    - min: 8
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: cr_2x20
+- id: cr_ss_posicao
+  nome: Sweet spot na posição 3 × 15 min
+  tipo: sweetspot
+  dificuldade: 4
+  disciplinas: *id009
+  descricao: 'Três blocos de sweet spot sempre na posição aerodinâmica. Habitua o corpo a produzir potência deitado. Sensação
+    nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 15
+      pct:
+      - 88
+      - 93
+      cadencia:
+      - 90
+      - 100
+    - min: 5
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: cr_ss_posicao
+- id: cr_arranque_ritmo
+  nome: Partida e ritmo 3 × 8 min
+  tipo: limiar
+  dificuldade: 3
+  disciplinas: *id009
+  descricao: 'Cada bloco começa com 15 s de partida e segue 8 min ligeiramente acima do limiar. Sem arrancar forte demais.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 0.25
+      pct:
+      - 150
+      - 170
+    - min: 8
+      pct:
+      - 100
+      - 105
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: cr_arranque_ritmo
+- id: cr_vo2_cadencia
+  nome: VO2máx a cadência alta 5 × 4 min
+  tipo: vo2max
+  dificuldade: 3
+  disciplinas: *id009
+  descricao: 'Cinco blocos de 4 min em VO2máx com cadência alta. Sobe o teto para os contrarrelógios curtos e os prólogos.
+    Sensação nos esforços: 9/10, respiração no máximo.'
+  passos:
+  - *id001
+  - repetir: 5
+    passos:
+    - min: 4
+      pct:
+      - 106
+      - 112
+      cadencia:
+      - 95
+      - 105
+    - min: 4
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: cr_vo2_cadencia
+- id: ce_subidas_4x8
+  nome: Cronoescalada 4 × 8 min
+  tipo: limiar
+  dificuldade: 3
+  disciplinas: &id010
+  - cronoescalada
+  descricao: 'Quatro subidas de 8 min ao ritmo de cronoescalada, cadência de subida. Numa encosta ou no rolo com inclinação.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 4
+    passos:
+    - min: 8
+      pct:
+      - 98
+      - 104
+      cadencia:
+      - 70
+      - 80
+    - min: 4
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: ce_subidas_4x8
+- id: ce_2x15
+  nome: Subida contínua 2 × 15 min
+  tipo: limiar
+  dificuldade: 3
+  disciplinas: *id010
+  descricao: 'Dois blocos de 15 min ao limiar sempre a subir. Como uma cronoescalada de 15 a 20 min. Sensação nos blocos:
+    7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 15
+      pct:
+      - 95
+      - 100
+      cadencia:
+      - 75
+      - 85
+    - min: 8
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: ce_2x15
+- id: ce_vo2_subida
+  nome: VO2máx em subida 4 × 5 min
+  tipo: vo2max
+  dificuldade: 3
+  disciplinas: *id010
+  descricao: 'Quatro blocos de 5 min em VO2máx a subir. Para as rampas mais duras e o final da cronoescalada. Sensação nos
+    esforços: 9/10, respiração no máximo.'
+  passos:
+  - *id001
+  - repetir: 4
+    passos:
+    - min: 5
+      pct:
+      - 106
+      - 112
+      cadencia:
+      - 75
+      - 85
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: ce_vo2_subida
+- id: ce_forca
+  nome: Força em rampa 5 × 6 min
+  tipo: forca
+  dificuldade: 3
+  disciplinas: *id010
+  descricao: Cinco blocos de 6 min a cadência muito baixa. Força para as rampas acima de 10 %. Sentado, tronco estável, força
+    em todo o círculo da pedalada. Parar se houver dor nos joelhos.
+  passos:
+  - *id001
+  - repetir: 5
+    passos:
+    - min: 6
+      pct:
+      - 85
+      - 90
+      cadencia:
+      - 50
+      - 60
+    - min: 4
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: ce_forca
+- id: ce_ss_subida
+  nome: Sweet spot a subir 3 × 15 min
+  tipo: sweetspot
+  dificuldade: 4
+  disciplinas: *id010
+  descricao: 'Três blocos de sweet spot a subir, cadência de subida. Volume de qualidade para quem prepara subidas. Sensação
+    nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 15
+      pct:
+      - 88
+      - 94
+      cadencia:
+      - 70
+      - 80
+    - min: 6
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: ce_ss_subida
+- id: estrada_fuga_curta
+  nome: Fuga 2 × 8 min com arranque
+  tipo: limiar
+  dificuldade: 2
+  disciplinas: *id006
+  descricao: 'Dois blocos que abrem com um arranque de 10 s e seguem 8 min ao limiar. A primeira versão do treino de fuga.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 0.16666666666666666
+      pct:
+      - 150
+      - 170
+    - min: 8
+      pct:
+      - 95
+      - 100
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: estrada_fuga_curta
+- id: estrada_pelotao_curto
+  nome: Pelotão 5 × 5 min com acelerações
+  tipo: sweetspot
+  dificuldade: 3
+  disciplinas: *id006
+  descricao: 'Vinte e cinco minutos de sweet spot com uma aceleração de 15 s a cada 5 min. Mudanças de ritmo sem exagerar.
+    Sensação nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 5
+    passos:
+    - min: 4.75
+      pct:
+      - 88
+      - 93
+    - min: 0.25
+      pct:
+      - 130
+      - 150
+  - min: 5
+    pct:
+    - 55
+    - 65
+  - *id002
+  ambiente: outdoor
+  base: estrada_pelotao_curto
+- id: estrada_tempo_2x15
+  nome: Tempo 2 × 15 min
+  tipo: tempo
+  dificuldade: 2
+  disciplinas: *id006
+  descricao: 'Dois blocos de 15 min a tempo, o ritmo de rodar no grupo. Para começar a construir a resistência. Sensação nos
+    blocos: 5–6/10, só frases curtas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 15
+      pct:
+      - 78
+      - 85
+    - min: 5
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: estrada_tempo_2x15
+- id: xco_over_under_curto
+  nome: Acima e abaixo 2 × (3 × 3 min)
+  tipo: limiar
+  dificuldade: 2
+  disciplinas: *id007
+  descricao: 'Duas séries a alternar 2 min abaixo do limiar com 1 min acima. A entrada para o ritmo de um XCO. Sensação nos
+    blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - repetir: 3
+      passos:
+      - min: 2
+        pct:
+        - 93
+        - 97
+      - min: 1
+        pct:
+        - 105
+        - 110
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: xco_over_under_curto
+- id: xcm_subidas_2x15
+  nome: Subidas 2 × 15 min
+  tipo: sweetspot
+  dificuldade: 2
+  disciplinas: *id008
+  descricao: 'Duas subidas de 15 min em sweet spot com cadência de subida. A base para as subidas longas da maratona. Sensação
+    nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 15
+      pct:
+      - 88
+      - 92
+      cadencia:
+      - 70
+      - 85
+    - min: 8
+      pct:
+      - 60
+      - 68
+  - *id002
+  ambiente: outdoor
+  base: xcm_subidas_2x15
+- id: xcm_tempo_2x20
+  nome: Tempo 2 × 20 min
+  tipo: tempo
+  dificuldade: 3
+  disciplinas: *id008
+  descricao: 'Dois blocos de 20 min a tempo. Resistência a ritmo médio para aguentar a maratona até ao fim. Sensação nos blocos:
+    5–6/10, só frases curtas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 20
+      pct:
+      - 76
+      - 84
+    - min: 8
+      pct:
+      - 60
+      - 68
+  - *id002
+  ambiente: outdoor
+  base: xcm_tempo_2x20
+- id: xcm_limiar_2x10
+  nome: Limiar em subida 2 × 10 min
+  tipo: limiar
+  dificuldade: 2
+  disciplinas: *id008
+  descricao: 'Dois blocos de 10 min ao limiar a subir. A primeira versão do treino para as subidas decisivas. Sensação nos
+    blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 10
+      pct:
+      - 93
+      - 98
+      cadencia:
+      - 75
+      - 85
+    - min: 6
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: xcm_limiar_2x10
+- id: xcm_forca_3x6
+  nome: Força em subida 3 × 6 min
+  tipo: forca
+  dificuldade: 2
+  disciplinas: *id008
+  descricao: Três blocos de 6 min a cadência baixa. Força para as rampas com a bicicleta de BTT, sem exagerar. Sentado, tronco
+    estável, força em todo o círculo da pedalada. Parar se houver dor nos joelhos.
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 6
+      pct:
+      - 80
+      - 85
+      cadencia:
+      - 55
+      - 65
+    - min: 4
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: xcm_forca_3x6
+- id: cr_ritmo_2x10
+  nome: Ritmo de contrarrelógio 2 × 10 min
+  tipo: limiar
+  dificuldade: 2
+  disciplinas: *id009
+  descricao: 'Dois blocos ao limiar na posição de CR, cadência alta. Para começar a habituar o corpo ao esforço do contrarrelógio.
+    Sensação nos blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 10
+      pct:
+      - 95
+      - 100
+      cadencia:
+      - 90
+      - 100
+    - min: 5
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: cr_ritmo_2x10
+- id: cr_ss_2x12
+  nome: Sweet spot na posição 2 × 12 min
+  tipo: sweetspot
+  dificuldade: 2
+  disciplinas: *id009
+  descricao: 'Dois blocos de sweet spot sempre na posição aerodinâmica. Potência e conforto na bicicleta de CR. Sensação nos
+    blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 12
+      pct:
+      - 88
+      - 93
+      cadencia:
+      - 90
+      - 100
+    - min: 5
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: cr_ss_2x12
+- id: ce_subidas_3x6
+  nome: Cronoescalada 3 × 6 min
+  tipo: limiar
+  dificuldade: 2
+  disciplinas: *id010
+  descricao: 'Três subidas de 6 min ao limiar com cadência de subida. A entrada para o treino de cronoescalada. Sensação nos
+    blocos: 7–8/10, difícil, só palavras soltas.'
+  passos:
+  - *id001
+  - repetir: 3
+    passos:
+    - min: 6
+      pct:
+      - 95
+      - 100
+      cadencia:
+      - 70
+      - 80
+    - min: 4
+      pct:
+      - 50
+      - 60
+  - *id002
+  ambiente: outdoor
+  base: ce_subidas_3x6
+- id: ce_ss_2x12
+  nome: Sweet spot a subir 2 × 12 min
+  tipo: sweetspot
+  dificuldade: 2
+  disciplinas: *id010
+  descricao: 'Dois blocos de sweet spot a subir. Volume de qualidade para quem está a começar a preparar subidas. Sensação
+    nos blocos: 6–7/10, exigente mas controlado.'
+  passos:
+  - *id001
+  - repetir: 2
+    passos:
+    - min: 12
+      pct:
+      - 88
+      - 93
+      cadencia:
+      - 70
+      - 80
+    - min: 6
+      pct:
+      - 55
+      - 65
+  - *id002
+  ambiente: outdoor
+  base: ce_ss_2x12

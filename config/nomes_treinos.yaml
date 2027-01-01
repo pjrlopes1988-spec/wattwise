@@ -170,3 +170,42 @@ limiar_2x8_curto: Montachique
 limiar_ataques_3x10: Somiedo
 subidas_5x6: Xorret de Catí
 forca_3x5_curto: Montemor
+
+# --- por disciplina (D-104)
+estrada_ataques_vo2: Mistral
+estrada_fuga_limiar: Falperra
+estrada_pelotao_ss: Reboredo
+estrada_sprint_final: Bora
+estrada_tempo_grupo: Padrela
+xco_largada: Foehn
+xco_30_30: Chergui
+xco_arranques: Ciclone
+xco_over_under: Sameiro
+xco_ss_variado: Nogueira
+xcm_subidas_longas: Leomil
+xcm_tempo_longo: Mogadouro
+xcm_limiar_subida: Penha
+xcm_forca_subida: Sortelha
+xcm_longo_ss: Caurel
+cr_ritmo_3x12: Alturas
+cr_2x20: Bejes
+cr_ss_posicao: Aracena
+cr_arranque_ritmo: Urkiola
+cr_vo2_cadencia: Meltemi
+ce_subidas_4x8: Gamoniteiro
+ce_2x15: Arrate
+ce_vo2_subida: Pampero
+ce_forca: Penela
+ce_ss_subida: Lapa
+estrada_fuga_curta: Aralar
+estrada_pelotao_curto: Barroso
+estrada_tempo_2x15: Socorro
+xco_over_under_curto: Orduña
+xcm_subidas_2x15: Janeanes
+xcm_tempo_2x20: Espinhaço
+xcm_limiar_2x10: Cotos
+xcm_forca_3x6: Palmela
+cr_ritmo_2x10: Morredero
+cr_ss_2x12: Outeiro
+ce_subidas_3x6: Jaizkibel
+ce_ss_2x12: Piornal

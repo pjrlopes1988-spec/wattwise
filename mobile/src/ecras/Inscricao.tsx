@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { api } from '../api';
+import { api, DISC_CURTA } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Opcoes, T } from '../componentes/base';
 import { abrirPagina, AvisoErro, Caixa, Campo, dataISO } from '../componentes/formulario';
 import { cor, letra } from '../tema';
@@ -13,8 +13,8 @@ const DESC_NIVEL: Record<string, string> = {
   iniciante: 'Pedalo há pouco tempo ou sem treino estruturado.', intermedio: 'Treino com regularidade e faço algumas provas.',
   avancado: 'Treino estruturado há vários anos.', competicao: 'Compito a sério e treino quase todos os dias.',
 };
-const DISCIPLINAS = ['estrada', 'gravel', 'btt_xco', 'btt_maratona', 'contrarrelogio'];
-const ROT_DISC = { estrada: 'Estrada', gravel: 'Gravel', btt_xco: 'XCO', btt_maratona: 'Maratona', contrarrelogio: 'CR' };
+const DISCIPLINAS = ['estrada', 'btt_xco', 'btt_maratona', 'contrarrelogio', 'cronoescalada', 'gravel'];
+const ROT_DISC = DISC_CURTA;
 const DIAS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 const MINUTOS = [0, 60, 90, 120, 180, 240];
 const ROT_MIN = { 0: '—', 60: '1h', 90: '1h30', 120: '2h', 180: '3h', 240: '4h' };

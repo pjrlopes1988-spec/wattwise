@@ -101,7 +101,7 @@ export interface Hoje {
 export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
 export interface TreinoGaleria {
   id: string; nome: string; subtitulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number;
-  dificuldade: number; descricao: string; guia: Guia; passos: { segundos: number; pct_min: number; pct_max: number }[];
+  dificuldade: number; descricao: string; guia: Guia; disciplinas?: string[]; passos: { segundos: number; pct_min: number; pct_max: number }[];
 }
 export interface Semana { numero: number; inicio: string; fase: string; carga_alvo: number; carga_planeada: number; condicao_fim: number; notas: string[]; treinos: TreinoDia[] }
 export interface Plano { inicio: string; fim: string; semanas: Semana[]; feitas?: Record<string, Feita[]>; cumprimento?: Record<string, Cumprimento | null> }
@@ -146,6 +146,11 @@ export interface Niveis {
   ajustes: Record<string, number>; limites: [number, number]; tipos: string[]; eventos: EventoNivel[];
   sessoes: (Avaliacao & { data: string })[];
 }
+/** Disciplinas (D-104): nome completo e nome curto. */
+export const DISCIPLINAS: Record<string, string> = { estrada: 'Estrada', btt_xco: 'BTT XCO', btt_maratona: 'BTT XCM',
+  contrarrelogio: 'Contrarrelógio', cronoescalada: 'Cronoescalada', gravel: 'Gravel' };
+export const DISC_CURTA: Record<string, string> = { estrada: 'Estrada', btt_xco: 'XCO', btt_maratona: 'XCM',
+  contrarrelogio: 'CR', cronoescalada: 'Crono', gravel: 'Gravel' };
 export const ROT_TIPO: Record<string, string> = { recuperacao: 'Recuperação', resistencia: 'Resistência', tempo: 'Tempo', sweetspot: 'Sweet spot',
   forca: 'Força', limiar: 'Limiar', vo2max: 'VO2máx', anaerobio: 'Anaeróbio', teste: 'Teste', prova: 'Prova' };
 export const ROT_RESULTADO: Record<Avaliacao['resultado'], string> = { facil: 'fácil', bem: 'bem', duro: 'dura', falhou: 'falhada' };
@@ -164,12 +169,12 @@ export function resumoFeita(f: Feita): string {
     f.potencia_media != null ? `${f.potencia_media} W médios` : null, f.fc_media != null ? `FC ${f.fc_media}` : null]
     .filter(Boolean).join(' · ');
 }
-export interface ProvaJ { nome: string; data: string; prioridade: string; duracao_h: number | null; etapas: { data: string; duracao_h: number | null; descricao: string }[] }
+export interface ProvaJ { nome: string; data: string; prioridade: string; duracao_h: number | null; etapas: { data: string; duracao_h: number | null; descricao: string }[]; disciplina?: string | null }
 export interface PerfilJ {
   nome: string; peso_kg: number; nivel: string; disciplina: string; ftp: { valor: number; fonte: string } | null;
   fc_limiar: { valor: number } | null; provas: ProvaJ[]; onde_treina: string | null; ciclo: string | null;
   agressividade: number | null; ftp_modo: string; historico_ftp: { data: string; valor: number; fonte: string }[];
-  disponibilidade: number[]; dia_longo: number | null;
+  disponibilidade: number[]; dia_longo: number | null; outras_disciplinas?: string[];
   sexo: 'M' | 'F'; data_nascimento: string; fc_max: { valor: number; fonte: string } | null; fc_repouso: { valor: number; fonte: string } | null;
   equipamento: { potenciometro: boolean; rolo_inteligente: boolean; cinta_fc: boolean };
 }

@@ -788,3 +788,29 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Hoje: diz como foi classificada a sessão e, quando o nível muda, que o próximo treino desse tipo vai ser mais fácil ou mais exigente;
   - Perfil: cartão "Os teus níveis", com o ajuste de cada tipo e as últimas sessões (`GET /atletas/{id}/niveis`).
 - Os nomes, a escala e as regras são nossos. Nada vem de apps de terceiros (D-052).
+
+## D-104 — Treino direcionado para a disciplina e tipo de prova (01/01/2027)
+- **Pedido do Paulo:**
+  - quem escolhe BTT treina para BTT e quem escolhe estrada treina para estrada;
+  - quem faz os dois treina para a prova mais próxima;
+  - cada prova tem tipo: BTT XCM, BTT XCO, estrada, contrarrelógio e cronoescalada.
+- **Disciplinas:** estrada, BTT XCO, BTT XCM (chave interna `btt_maratona`, mantida para não mexer nos perfis), contrarrelógio, **cronoescalada (nova)** e gravel, que se mantém porque já existia. Os tipos da fase específica da cronoescalada são limiar e VO2máx (motor.yaml).
+- **Perfil:**
+  - disciplina principal, mais **"Também fazes"** (`outras_disciplinas`);
+  - **cada prova tem `disciplina`**, que no formulário começa com a principal do atleta.
+- **Disciplina de cada semana** (`perfil.disciplina_alvo`):
+  - com provas por diante, é a da próxima prova com tipo;
+  - prova sem tipo, ou depois das provas, é a principal;
+  - sem provas por diante, a principal e as outras alternam entre sessões-chave e semanas.
+- **Treinos por disciplina:** os treinos têm um campo novo `disciplinas` (vazio = servem a todas). Há 37 treinos novos, com nomes de marca nossos e versões indoor automáticas:
+  - estrada 8: ataques, fuga, pelotão, sprint, tempo de grupo;
+  - BTT XCO 6: largada, 30/30, arranques, acima/abaixo, sweet spot variado;
+  - BTT XCM 9: subidas longas, tempo longo, limiar a subir, força, volta longa de maratona;
+  - contrarrelógio 7: ritmo, 2 × 20, sweet spot na posição, partida, VO2 a cadência alta;
+  - cronoescalada 7: subidas ao limiar, VO2 a subir, força em rampa, sweet spot a subir.
+  - Cada disciplina tem treinos de nível 1–2 a 4–5.
+- **Escolha no plano** (`_escolher_treino(..., disciplina=)`):
+  - os treinos marcados só para outras disciplinas ficam de fora, se houver alternativa;
+  - os da disciplina da semana têm prioridade quando estão a um nível do alvo;
+  - o resto das regras (nível, duração, potência) mantém-se.
+- **Galeria:** mostra a disciplina de cada treino.

@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { api, Hoje as HojeJ, TreinoGaleria } from '../api';
+import { api, Hoje as HojeJ, TreinoGaleria, DISC_CURTA } from '../api';
 import { Blocos, Botao, Cartao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
 import { AvisoErro, estiloCampo } from '../componentes/formulario';
 import { GuiaTreino } from '../componentes/GuiaTreino';
@@ -93,7 +93,7 @@ export function Galeria({ atleta, escolher, estado, voltar }:
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
                   <View style={{ flex: 1 }}>
                     <T estilo={{ fontFamily: letra.negrito, fontSize: 15.5 }}>{t.nome}</T>
-                    <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{t.subtitulo || ROT_TIPO[t.tipo]}</T>
+                    <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{t.subtitulo || ROT_TIPO[t.tipo]}{t.disciplinas?.length ? ` · ${t.disciplinas.map((x) => DISC_CURTA[x] ?? x).join(', ')}` : ''}</T>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 2 }}>
                     <T estilo={{ fontFamily: letra.tituloBold, fontSize: 15 }}>{t.minutos} min</T>

@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Acesso, api, AtletaJ } from '../api';
-import { Niveis, ROT_RESULTADO, ROT_TIPO } from '../api';
+import { DISCIPLINAS, Niveis, ROT_RESULTADO, ROT_TIPO } from '../api';
 import { CartaoSubscricao } from '../componentes/Subscricao';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Icone, Opcoes, T } from '../componentes/base';
 import { AvisoErro, Caixa, Campo, dataISO, dataPT, LigacoesLegais } from '../componentes/formulario';
@@ -17,8 +17,9 @@ const PRIORIDADE: Record<string, string> = {
   D: 'Prova-treino: conta como um treino duro.',
 };
 
-function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar: () => void; cancelar: () => void }) {
+function NovaProva({ atleta, disciplina, aoGuardar, cancelar }: { atleta: number; disciplina: string; aoGuardar: () => void; cancelar: () => void }) {
   const [nome, setNome] = useState('');
+  const [tipo, setTipo] = useState(disciplina);
   const [data, setData] = useState('');
   const [prio, setPrio] = useState('A');
   const [dias, setDias] = useState(1);
@@ -30,7 +31,7 @@ function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar:
     const iso = dataISO(data);
     if (!nome.trim() || !iso) { setErro('Escreve o nome e a data (dia/mês/ano).'); return; }
     const h = horas.trim() ? Number(horas.replace(',', '.')) : null;
-    const prova: Record<string, unknown> = { nome: nome.trim(), prioridade: prio, data: iso, duracao_h: h };
+    const prova: Record<string, unknown> = { nome: nome.trim(), prioridade: prio, data: iso, duracao_h: h, disciplina: tipo };
     if (dias > 1) {
       const d0 = new Date(iso + 'T12:00:00Z');
       prova.etapas = Array.from({ length: dias }, (_, i) => ({
@@ -47,6 +48,16 @@ function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar:
     <View style={{ gap: 12, borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 12 }}>
       <Campo rotulo="Nome da prova" value={nome} onChangeText={setNome} placeholder="ex.: Granfondo da Serra" />
       <Campo rotulo="Data (1.º dia)" value={data} onChangeText={setData} placeholder="dia/mês/ano" keyboardType="numbers-and-punctuation" />
+      <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Tipo de prova</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {Object.entries(DISCIPLINAS).map(([k, v]) => (
+            <Pressable key={k} accessibilityRole="radio" accessibilityState={{ selected: tipo === k }} onPress={() => setTipo(k)}
+              style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: tipo === k ? cor.tinta : cor.fundo }}>
+              <T estilo={{ fontSize: 12.5, fontFamily: letra.semi, color: tipo === k ? cor.lima : cor.tinta }}>{v}</T>
+            </Pressable>
+          ))}
+        </View>
+        <T estilo={{ fontSize: 12, color: cor.tinta2 }}>Nas semanas antes desta prova, os treinos são direcionados para este tipo.</T></View>
       <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Prioridade</T>
         <Opcoes rotulo="Prioridade" valores={['A', 'B', 'C', 'D']} valor={prio} aoMudar={setPrio} />
         <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{PRIORIDADE[prio]}</T></View>
@@ -64,7 +75,7 @@ function NovaProva({ atleta, aoGuardar, cancelar }: { atleta: number; aoGuardar:
 
 const NIVEL: Record<string, string> = { iniciante: 'Iniciante', intermedio: 'Intermédio', avancado: 'Avançado', competicao: 'Competição' };
 
-const DISCIPLINA: Record<string, string> = { estrada: 'Estrada', gravel: 'Gravel', btt_xco: 'BTT XCO', btt_maratona: 'BTT maratona', contrarrelogio: 'Contrarrelógio' };
+const DISCIPLINA = DISCIPLINAS;
 const num = (t: string) => { const v = Number(t.replace(',', '.')); return t.trim() && Number.isFinite(v) ? v : null; };
 
 /** Os meus dados: peso, FC, equipamento, nível… (D-096). O peso pode vir sozinho do Intervals. */
@@ -77,6 +88,7 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
   const [fcLim, setFcLim] = useState(p.fc_limiar ? String(Math.round(p.fc_limiar.valor)) : '');
   const [nivel, setNivel] = useState(p.nivel);
   const [disc, setDisc] = useState(p.disciplina);
+  const [outras, setOutras] = useState<string[]>(p.outras_disciplinas ?? []);
   const [sexo, setSexo] = useState(p.sexo);
   const [nasc, setNasc] = useState(dataPT(p.data_nascimento));
   const [eq, setEq] = useState(p.equipamento);
@@ -91,7 +103,7 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
     setErro(null);
     const d = dataISO(nasc);
     if (!d) { setErro('Data de nascimento: escreve no formato dd/mm/aaaa.'); return; }
-    const corpo: Record<string, unknown> = { peso_kg: num(peso), nivel, disciplina: disc, sexo, data_nascimento: d, equipamento: eq };
+    const corpo: Record<string, unknown> = { peso_kg: num(peso), nivel, disciplina: disc, outras_disciplinas: outras.filter((x) => x !== disc), sexo, data_nascimento: d, equipamento: eq };
     if (num(fcMax) !== null) corpo.fc_max = Math.round(num(fcMax)!);
     if (num(fcRep) !== null) corpo.fc_repouso = Math.round(num(fcRep)!);
     if (num(fcLim) !== null) corpo.fc_limiar = Math.round(num(fcLim)!);
@@ -116,7 +128,7 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
         {linha('FC de limiar', p.fc_limiar ? `${Math.round(p.fc_limiar.valor)} bpm` : '—')}
         {linha('FC de repouso', p.fc_repouso ? `${Math.round(p.fc_repouso.valor)} bpm` : '—')}
         {linha('Nível', NIVEL[p.nivel] ?? p.nivel)}
-        {linha('Disciplina', DISCIPLINA[p.disciplina] ?? p.disciplina)}
+        {linha('Disciplina', [p.disciplina, ...(p.outras_disciplinas ?? [])].map((x) => DISCIPLINA[x] ?? x).join(' + '))}
         {linha('Equipamento', eqTxt)}
       </Cartao>
     );
@@ -142,6 +154,22 @@ function MeusDados({ a, aoGuardar }: { a: AtletaJ; aoGuardar: () => Promise<void
             </Pressable>
           ))}
         </View></View>
+      <View style={{ gap: 6 }}><T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>Também fazes (opcional)</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {Object.entries(DISCIPLINA).filter(([k]) => k !== disc).map(([k, v]) => {
+            const on = outras.includes(k);
+            return (
+              <Pressable key={k} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+                onPress={() => setOutras(on ? outras.filter((x) => x !== k) : [...outras, k])}
+                style={{ minHeight: 36, paddingHorizontal: 12, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? cor.lima : cor.fundo }}>
+                <T estilo={{ fontSize: 12.5, fontFamily: letra.semi }}>{on ? '✓ ' : ''}{v}</T>
+              </Pressable>
+            );
+          })}
+        </View>
+        <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 17 }}>
+          Sem provas, os treinos alternam entre as tuas disciplinas. Com provas, vão para o tipo da prova mais próxima.
+        </T></View>
       <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-end' }}>
         <View style={{ flex: 1 }}><Campo rotulo="Data de nascimento" value={nasc} onChangeText={setNasc} placeholder="dd/mm/aaaa" /></View>
         <View style={{ gap: 6, paddingBottom: 4 }}><Opcoes rotulo="Sexo" valores={['M', 'F'] as ('M' | 'F')[]} valor={sexo} aoMudar={setSexo} rotulos={{ M: 'Masc.', F: 'Fem.' }} /></View>
@@ -277,7 +305,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
         </View>
         <View style={{ flex: 1 }}>
           <T estilo={{ fontFamily: letra.titulo, fontSize: 20 }}>{p.nome}</T>
-          <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{NIVEL[p.nivel] ?? p.nivel} · {p.disciplina} · FTP {p.ftp ? Math.round(p.ftp.valor) : '—'} W</T>
+          <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{NIVEL[p.nivel] ?? p.nivel} · {DISCIPLINA[p.disciplina] ?? p.disciplina} · FTP {p.ftp ? Math.round(p.ftp.valor) : '—'} W</T>
         </View>
       </View>
 
@@ -291,7 +319,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
             </View>
             <View style={{ flex: 1 }}>
               <T estilo={{ fontFamily: letra.negrito }}>{x.nome}</T>
-              <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{dataPT(x.data)}{x.etapas.length ? ` · ${x.etapas.length} etapas` : x.duracao_h ? ` · ${x.duracao_h} h` : ''}</T>
+              <T estilo={{ fontSize: 12, color: cor.tinta2 }}>{dataPT(x.data)}{x.disciplina ? ` · ${DISCIPLINA[x.disciplina] ?? x.disciplina}` : ''}{x.etapas.length ? ` · ${x.etapas.length} etapas` : x.duracao_h ? ` · ${x.duracao_h} h` : ''}</T>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel={`Apagar ${x.nome}`} hitSlop={8}
               onPress={async () => { try { await api.apagarProva(atleta, x.nome, x.data); await carregar(); } catch (e) { setErro((e as Error).message); } }}
@@ -300,7 +328,7 @@ export function Perfil({ atleta, abrirFTP, sair, apagarConta, oauthIntervals, pr
             </Pressable>
           </View>
         ))}
-        {aAdicionar ? <NovaProva atleta={atleta} aoGuardar={() => { setAAdicionar(false); carregar(); }} cancelar={() => setAAdicionar(false)} />
+        {aAdicionar ? <NovaProva atleta={atleta} disciplina={p.disciplina} aoGuardar={() => { setAAdicionar(false); carregar(); }} cancelar={() => setAAdicionar(false)} />
           : <View style={{ paddingTop: 8 }}><Botao secundario icone="mais" texto="Adicionar prova" aoTocar={() => setAAdicionar(true)} /></View>}
       </Cartao>
 

@@ -156,6 +156,7 @@ class TiposEspecifico(_Base):
     btt_xco: list[str]
     btt_maratona: list[str]
     contrarrelogio: list[str]
+    cronoescalada: list[str]
 
 
 class TiposPorFase(_Base):

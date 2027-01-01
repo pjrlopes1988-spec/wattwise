@@ -26,7 +26,8 @@ from typing import Literal
 
 from ww.config import Config
 from ww.metrics.load import fator
-from ww.perfil import (Ambiente, Atleta, Etapa, Prova, agressividade, ambientes, calendario_provas, nivel_regras,
+from ww.perfil import (Ambiente, Atleta, Etapa, Prova, agressividade, ambientes, calendario_provas, disciplina_alvo,
+                       ha_prova_por_diante, nivel_regras,
                        precisa_de_teste, semanas_de_carga, tem_potencia)
 from ww.treinos import Passo, Treino, biblioteca
 
@@ -196,11 +197,14 @@ def fases_por_provas(n_sem: int, semanas_A: list[int] | list[tuple[int, int]], *
 
 def _escolher_treino(
     lib: dict[str, Treino], tipo: str, minutos: int, dif_alvo: int, dif_max: int, potencia: bool,
-    mais_leve: bool = False,
+    mais_leve: bool = False, disciplina: str | None = None,
 ) -> Treino | None:
     cand = [t for t in lib.values()
             if t.tipo == tipo and t.minutos <= minutos and t.dificuldade <= dif_max
             and (not t.so_sem_potencia or not potencia)]
+    if disciplina:
+        # treinos pensados para outras disciplinas ficam de fora, se houver alternativa (D-104)
+        cand = [t for t in cand if not t.disciplinas or disciplina in t.disciplinas] or cand
     if not cand:
         return None
     if mais_leve:          # afinação: manter o estímulo com a menor carga possível
@@ -212,6 +216,11 @@ def _escolher_treino(
         return t.minutos >= min(45, 0.75 * minutos)
 
     # a biblioteca do treinador tem prioridade sobre a provisória (D-048)
+    if disciplina:
+        # os da disciplina têm prioridade quando estão a um nível do alvo (D-104)
+        proprios = [t for t in ate_alvo if disciplina in t.disciplinas and t.dificuldade >= dif_alvo - 1]
+        if proprios:
+            return max(proprios, key=lambda t: (t.dificuldade, aproveita(t), t.minutos, t.id))
     if ate_alvo:
         return max(ate_alvo, key=lambda t: (t.dificuldade, aproveita(t), t.origem == "paulo", t.minutos, t.id))
     return min(cand, key=lambda t: (t.dificuldade, not aproveita(t), t.origem != "paulo", t.minutos, t.id))
@@ -453,8 +462,19 @@ def gerar(
             com_teste = teste is not None and i == 0
             if com_teste:
                 n_chave = max(n_chave, 1)
-            tipos = (getattr(c.tipos_por_fase.especifico, atleta.disciplina) if fase == "especifico"
-                     else getattr(c.tipos_por_fase, fase, []))
+            # disciplina desta semana (D-104): a da próxima prova; sem provas por diante, a principal
+            # e as outras que o atleta faz, à vez
+            discs = ([disciplina_alvo(atleta, seg)] if ha_prova_por_diante(atleta, seg)
+                     else [atleta.disciplina, *[x for x in atleta.outras_disciplinas if x != atleta.disciplina]])
+
+            def disc_de(j: int) -> str:
+                return discs[(i + j) % len(discs)]
+
+            def tipos_de(j: int) -> list[str]:
+                return (getattr(c.tipos_por_fase.especifico, disc_de(j)) if fase == "especifico"
+                        else getattr(c.tipos_por_fase, fase, []))
+            tipos = sorted({t for j in range(len(discs)) for t in tipos_de(j)}, key=lambda t: tipos_de(0).index(t)
+                           if t in tipos_de(0) else 99)
             # só dias onde cabe pelo menos um treino dos tipos desta fase (ou o teste)
             precisos = set(tipos) | ({"teste"} if com_teste else set())
             def minimo_dia(d: date) -> float:
@@ -483,7 +503,8 @@ def gerar(
                 if com_teste and j == 0:
                     tipo, papel = "teste", "teste"
                 else:
-                    tipo = tipos[(j + i) % len(tipos)] if tipos else "resistencia"
+                    tj = tipos_de(j)
+                    tipo = tj[(j + i) % len(tj)] if tj else "resistencia"
                     papel = "sessao_chave"
                 # progressão dentro da fase, a começar 2 níveis abaixo do máximo do atleta
                 dif_alvo = min(dif_max, max(1, dif_max - 2 + agr.dificuldade_delta) + semana_na_fase - 1) \
@@ -492,7 +513,8 @@ def gerar(
                     dif_alvo = max(1, min(dif_max, dif_alvo + ajustes[tipo]))
                 # o teste não depende do nível (é sempre o mesmo protocolo)
                 t = _escolher_treino(libs[amb(d)], tipo, disp[d], 5 if tipo == "teste" else dif_alvo,
-                                     5 if tipo == "teste" else dif_max, tem_pot(d), mais_leve=fase == "afinacao")
+                                     5 if tipo == "teste" else dif_max, tem_pot(d), mais_leve=fase == "afinacao",
+                                     disciplina=disc_de(j))
                 if t is None:
                     notas.append(f"{d}: nenhum treino '{tipo}' cabe em {disp[d]} min; fica resistência")
                     continue

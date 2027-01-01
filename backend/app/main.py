@@ -667,6 +667,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         fc_limiar: int | None = None
         nivel: str | None = None
         disciplina: str | None = None
+        outras_disciplinas: list[str] | None = None
         sexo: str | None = None
         data_nascimento: date | None = None
         equipamento: dict[str, bool] | None = None
@@ -694,6 +695,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             raise HTTPException(422, "disciplina inválida")
         if body.sexo is not None and body.sexo not in get_args(Sexo):
             raise HTTPException(422, "sexo inválido")
+        if body.outras_disciplinas is not None:
+            if any(x not in get_args(Disciplina) for x in body.outras_disciplinas):
+                raise HTTPException(422, "disciplina inválida")
+            principal = body.disciplina or novo.get("disciplina")
+            novo["outras_disciplinas"] = list(dict.fromkeys(x for x in body.outras_disciplinas if x != principal))
         for campo in ("nivel", "disciplina", "sexo"):
             if getattr(body, campo) is not None:
                 novo[campo] = getattr(body, campo)
@@ -720,10 +726,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         data: date | None = None
         duracao_h: float | None = None
         etapas: list[dict[str, Any]] = []
+        disciplina: str | None = None          # tipo de prova (D-104)
 
     @app.post("/atletas/{aid}/provas", status_code=201, dependencies=[Depends(dono)])
     def nova_prova(aid: int, body: NovaProva, s: Session = Depends(bd)) -> dict[str, Any]:
         reg = obter(s, aid)
+        if body.disciplina is not None and body.disciplina not in get_args(Disciplina):
+            raise HTTPException(422, "tipo de prova inválido")
         p = body.model_dump(mode="json")
         if p["etapas"]:
             p["etapas"] = sorted(p["etapas"], key=lambda e: e["data"])
@@ -998,7 +1007,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 continue
             out.append({"id": t.id, "nome": t.nome, "subtitulo": t.subtitulo, "tipo": t.tipo, "ambiente": t.ambiente,
                         "minutos": round(t.minutos), "carga": round(t.carga), "dificuldade": dificuldades[t.id],
-                        "descricao": t.descricao, "guia": guias[t.id],
+                        "descricao": t.descricao, "guia": guias[t.id], "disciplinas": list(t.disciplinas),
                         "passos": [{"segundos": p.segundos, "pct_min": p.pct_min, "pct_max": p.pct_max} for p in t.passos]})
         return out
 

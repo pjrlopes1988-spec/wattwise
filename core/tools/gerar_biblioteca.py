@@ -409,6 +409,166 @@ treino("limiar_ataques_3x10", "Limiar com ataques 3 × 10 min", "limiar", 0,
 treino("subidas_5x6", "Subidas 5 × 6 min ao limiar", "limiar", 0,
        AQ + [rep(5, p(6, 95, 102, (70, 80)), p(4, 50, 60))] + ARR,
        "Cinco subidas de 6 min ao limiar com cadência de subida. Ideal numa encosta de 2–3 km ou no rolo.")
+# ---- treinos por disciplina (D-104): o plano prefere os da disciplina para que o atleta treina
+E, XCO, XCM, CR, CE = ["estrada"], ["btt_xco"], ["btt_maratona"], ["contrarrelogio"], ["cronoescalada"]
+# estrada
+treino("estrada_ataques_vo2", "Ataques em série 2 × 5 × 1 min", "vo2max", 0,
+       AQ + [rep(2, rep(5, p(1, 110, 120), p(1, 50, 60)), p(6, 50, 60))] + ARR,
+       "Duas séries de cinco ataques de 1 min com 1 min de recuperação. Como fechar buracos e responder a ataques no pelotão.",
+       disciplinas=E)
+treino("estrada_fuga_limiar", "Fuga 3 × 12 min com arranque", "limiar", 0,
+       AQ + [rep(3, p(10 / 60, 150, 170), p(12, 95, 100), p(5, 50, 60))] + ARR,
+       "Cada bloco abre com um arranque de 10 s e segue 12 min ao limiar. Sair numa fuga e aguentar o ritmo.",
+       disciplinas=E)
+treino("estrada_pelotao_ss", "Pelotão 2 × 5 × 5 min com acelerações", "sweetspot", 0,
+       AQ + [rep(2, rep(5, p(285 / 60, 88, 93), p(15 / 60, 130, 150)), p(6, 55, 65))] + ARR,
+       "Sweet spot contínuo com uma aceleração de 15 s a cada 5 min, como as mudanças de ritmo numa corrida de estrada.",
+       disciplinas=E)
+treino("estrada_sprint_final", "Sprints de chegada 6 × 30 s", "anaerobio", 0,
+       AQ + [rep(6, p(0.5, 130, 150), p(4.5, 50, 60))] + ARR,
+       "Seis esforços de 30 s a fundo com recuperação completa. Treina o sprint e o último quilómetro.",
+       disciplinas=E)
+treino("estrada_tempo_grupo", "Tempo 2 × 25 min", "tempo", 0,
+       AQ + [rep(2, p(25, 78, 85), p(5, 55, 65))] + ARR,
+       "Dois blocos longos a tempo, o ritmo de rodar no grupo. Mais resistência a ritmo médio.",
+       disciplinas=E)
+# BTT XCO
+treino("xco_largada", "Largada XCO 5 × (30 s + 2 min 30)", "vo2max", 0,
+       AQ + [rep(5, p(0.5, 130, 150), p(2.5, 106, 112), p(4, 50, 60))] + ARR,
+       "Cada esforço começa com 30 s muito forte, como a largada de um XCO, e segue 2 min 30 em VO2máx.",
+       disciplinas=XCO)
+treino("xco_30_30", "30/30 em subida 2 × 8", "vo2max", 0,
+       AQ + [rep(2, rep(8, p(0.5, 115, 125), p(0.5, 55, 60)), p(8, 50, 60))] + ARR,
+       "Duas séries de oito 30/30. O esforço do XCO: subidas curtas e explosivas, uma atrás da outra.",
+       disciplinas=XCO)
+treino("xco_arranques", "Arranques 2 × 6 × 20 s", "anaerobio", 0,
+       AQ + [rep(2, rep(6, p(20 / 60, 150, 170), p(100 / 60, 50, 60)), p(6, 50, 60))] + ARR,
+       "Arranques de 20 s a fundo. Para sair das curvas, passar obstáculos e ganhar posição nas zonas técnicas.",
+       disciplinas=XCO)
+treino("xco_over_under", "Acima e abaixo 4 × (3 × 3 min)", "limiar", 0,
+       AQ + [rep(4, rep(3, p(2, 93, 97), p(1, 105, 110)), p(5, 50, 60))] + ARR,
+       "Alterna 2 min logo abaixo do limiar com 1 min acima. Ensina a recuperar sem largar o ritmo, como num XCO.",
+       disciplinas=XCO)
+treino("xco_ss_variado", "Sweet spot em terreno variado 3 × 10 min", "sweetspot", 0,
+       AQ + [rep(3, rep(5, p(1.5, 88, 92), p(0.5, 95, 100)), p(4, 50, 60))] + ARR,
+       "Sweet spot com meio minuto mais forte a cada 2 min, como as rampas curtas de um circuito de BTT.",
+       disciplinas=XCO)
+# BTT XCM (maratona)
+treino("xcm_subidas_longas", "Subidas longas 3 × 20 min", "sweetspot", 0,
+       AQ_LONGO + [rep(3, p(20, 88, 92, (70, 85)), p(8, 60, 68))] + ARR,
+       "Três subidas longas de 20 min em sweet spot com cadência de subida. O coração de uma maratona de BTT.",
+       disciplinas=XCM)
+treino("xcm_tempo_longo", "Tempo longo 2 × 40 min", "tempo", 0,
+       AQ_LONGO + [rep(2, p(40, 76, 84), p(10, 60, 68))] + ARR,
+       "Dois blocos de 40 min a tempo. A resistência a ritmo médio que faz a diferença na segunda metade da prova.",
+       disciplinas=XCM)
+treino("xcm_limiar_subida", "Limiar em subida 2 × 20 min", "limiar", 0,
+       AQ + [rep(2, p(20, 93, 98, (75, 85)), p(10, 55, 65))] + ARR,
+       "Dois blocos de 20 min ao limiar a subir. Para as subidas decisivas de uma maratona.",
+       disciplinas=XCM)
+treino("xcm_forca_subida", "Força em subida 4 × 8 min", "forca", 0,
+       AQ + [rep(4, p(8, 82, 88, (55, 65)), p(4, 55, 65))] + ARR,
+       "Quatro blocos de 8 min a cadência baixa. Força para as rampas longas e duras com a bicicleta de BTT.",
+       disciplinas=XCM)
+treino("xcm_longo_ss", "Maratona 3 h 30 com 4 × 15 min", "sweetspot", 0,
+       AQ_LONGO + [p(30, 62, 72), rep(4, p(15, 86, 92), p(8, 62, 70)), p(58, 62, 72)] + ARR,
+       "Volta longa com quatro blocos de sweet spot. Treina o ritmo de maratona e a alimentação em prova.",
+       disciplinas=XCM)
+# contrarrelógio
+treino("cr_ritmo_3x12", "Ritmo de contrarrelógio 3 × 12 min", "limiar", 0,
+       AQ + [rep(3, p(12, 98, 103, (90, 100)), p(5, 50, 60))] + ARR,
+       "Três blocos ao ritmo de contrarrelógio, cadência alta e na posição de CR. Aprender a gerir o esforço sozinho.",
+       disciplinas=CR)
+treino("cr_2x20", "Contrarrelógio 2 × 20 min", "limiar", 0,
+       AQ + [rep(2, p(20, 95, 100, (90, 100)), p(8, 50, 60))] + ARR,
+       "Dois blocos de 20 min ao limiar na posição de CR. A base de um bom contrarrelógio.",
+       disciplinas=CR)
+treino("cr_ss_posicao", "Sweet spot na posição 3 × 15 min", "sweetspot", 0,
+       AQ + [rep(3, p(15, 88, 93, (90, 100)), p(5, 55, 65))] + ARR,
+       "Três blocos de sweet spot sempre na posição aerodinâmica. Habitua o corpo a produzir potência deitado.",
+       disciplinas=CR)
+treino("cr_arranque_ritmo", "Partida e ritmo 3 × 8 min", "limiar", 0,
+       AQ + [rep(3, p(15 / 60, 150, 170), p(8, 100, 105), p(5, 50, 60))] + ARR,
+       "Cada bloco começa com 15 s de partida e segue 8 min ligeiramente acima do limiar. Sem arrancar forte demais.",
+       disciplinas=CR)
+treino("cr_vo2_cadencia", "VO2máx a cadência alta 5 × 4 min", "vo2max", 0,
+       AQ + [rep(5, p(4, 106, 112, (95, 105)), p(4, 50, 60))] + ARR,
+       "Cinco blocos de 4 min em VO2máx com cadência alta. Sobe o teto para os contrarrelógios curtos e os prólogos.",
+       disciplinas=CR)
+# cronoescalada
+treino("ce_subidas_4x8", "Cronoescalada 4 × 8 min", "limiar", 0,
+       AQ + [rep(4, p(8, 98, 104, (70, 80)), p(4, 50, 60))] + ARR,
+       "Quatro subidas de 8 min ao ritmo de cronoescalada, cadência de subida. Numa encosta ou no rolo com inclinação.",
+       disciplinas=CE)
+treino("ce_2x15", "Subida contínua 2 × 15 min", "limiar", 0,
+       AQ + [rep(2, p(15, 95, 100, (75, 85)), p(8, 50, 60))] + ARR,
+       "Dois blocos de 15 min ao limiar sempre a subir. Como uma cronoescalada de 15 a 20 min.",
+       disciplinas=CE)
+treino("ce_vo2_subida", "VO2máx em subida 4 × 5 min", "vo2max", 0,
+       AQ + [rep(4, p(5, 106, 112, (75, 85)), p(5, 50, 60))] + ARR,
+       "Quatro blocos de 5 min em VO2máx a subir. Para as rampas mais duras e o final da cronoescalada.",
+       disciplinas=CE)
+treino("ce_forca", "Força em rampa 5 × 6 min", "forca", 0,
+       AQ + [rep(5, p(6, 85, 90, (50, 60)), p(4, 55, 65))] + ARR,
+       "Cinco blocos de 6 min a cadência muito baixa. Força para as rampas acima de 10 %.",
+       disciplinas=CE)
+treino("ce_ss_subida", "Sweet spot a subir 3 × 15 min", "sweetspot", 0,
+       AQ + [rep(3, p(15, 88, 94, (70, 80)), p(6, 55, 65))] + ARR,
+       "Três blocos de sweet spot a subir, cadência de subida. Volume de qualidade para quem prepara subidas.",
+       disciplinas=CE)
+
+
+# ---- versões mais acessíveis por disciplina (D-104), para os níveis mais baixos e o início de cada fase
+treino("estrada_fuga_curta", "Fuga 2 × 8 min com arranque", "limiar", 0,
+       AQ + [rep(2, p(10 / 60, 150, 170), p(8, 95, 100), p(5, 50, 60))] + ARR,
+       "Dois blocos que abrem com um arranque de 10 s e seguem 8 min ao limiar. A primeira versão do treino de fuga.",
+       disciplinas=E)
+treino("estrada_pelotao_curto", "Pelotão 5 × 5 min com acelerações", "sweetspot", 0,
+       AQ + [rep(5, p(285 / 60, 88, 93), p(15 / 60, 130, 150)), p(5, 55, 65)] + ARR,
+       "Vinte e cinco minutos de sweet spot com uma aceleração de 15 s a cada 5 min. Mudanças de ritmo sem exagerar.",
+       disciplinas=E)
+treino("estrada_tempo_2x15", "Tempo 2 × 15 min", "tempo", 0,
+       AQ + [rep(2, p(15, 78, 85), p(5, 55, 65))] + ARR,
+       "Dois blocos de 15 min a tempo, o ritmo de rodar no grupo. Para começar a construir a resistência.",
+       disciplinas=E)
+treino("xco_over_under_curto", "Acima e abaixo 2 × (3 × 3 min)", "limiar", 0,
+       AQ + [rep(2, rep(3, p(2, 93, 97), p(1, 105, 110)), p(5, 50, 60))] + ARR,
+       "Duas séries a alternar 2 min abaixo do limiar com 1 min acima. A entrada para o ritmo de um XCO.",
+       disciplinas=XCO)
+treino("xcm_subidas_2x15", "Subidas 2 × 15 min", "sweetspot", 0,
+       AQ + [rep(2, p(15, 88, 92, (70, 85)), p(8, 60, 68))] + ARR,
+       "Duas subidas de 15 min em sweet spot com cadência de subida. A base para as subidas longas da maratona.",
+       disciplinas=XCM)
+treino("xcm_tempo_2x20", "Tempo 2 × 20 min", "tempo", 0,
+       AQ + [rep(2, p(20, 76, 84), p(8, 60, 68))] + ARR,
+       "Dois blocos de 20 min a tempo. Resistência a ritmo médio para aguentar a maratona até ao fim.",
+       disciplinas=XCM)
+treino("xcm_limiar_2x10", "Limiar em subida 2 × 10 min", "limiar", 0,
+       AQ + [rep(2, p(10, 93, 98, (75, 85)), p(6, 55, 65))] + ARR,
+       "Dois blocos de 10 min ao limiar a subir. A primeira versão do treino para as subidas decisivas.",
+       disciplinas=XCM)
+treino("xcm_forca_3x6", "Força em subida 3 × 6 min", "forca", 0,
+       AQ + [rep(3, p(6, 80, 85, (55, 65)), p(4, 55, 65))] + ARR,
+       "Três blocos de 6 min a cadência baixa. Força para as rampas com a bicicleta de BTT, sem exagerar.",
+       disciplinas=XCM)
+treino("cr_ritmo_2x10", "Ritmo de contrarrelógio 2 × 10 min", "limiar", 0,
+       AQ + [rep(2, p(10, 95, 100, (90, 100)), p(5, 50, 60))] + ARR,
+       "Dois blocos ao limiar na posição de CR, cadência alta. Para começar a habituar o corpo ao esforço do contrarrelógio.",
+       disciplinas=CR)
+treino("cr_ss_2x12", "Sweet spot na posição 2 × 12 min", "sweetspot", 0,
+       AQ + [rep(2, p(12, 88, 93, (90, 100)), p(5, 55, 65))] + ARR,
+       "Dois blocos de sweet spot sempre na posição aerodinâmica. Potência e conforto na bicicleta de CR.",
+       disciplinas=CR)
+treino("ce_subidas_3x6", "Cronoescalada 3 × 6 min", "limiar", 0,
+       AQ + [rep(3, p(6, 95, 100, (70, 80)), p(4, 50, 60))] + ARR,
+       "Três subidas de 6 min ao limiar com cadência de subida. A entrada para o treino de cronoescalada.",
+       disciplinas=CE)
+treino("ce_ss_2x12", "Sweet spot a subir 2 × 12 min", "sweetspot", 0,
+       AQ + [rep(2, p(12, 88, 93, (70, 80)), p(6, 55, 65))] + ARR,
+       "Dois blocos de sweet spot a subir. Volume de qualidade para quem está a começar a preparar subidas.",
+       disciplinas=CE)
+
+
 DURACAO_MAX_INDOOR = 150   # min — igual a config/motor.yaml → indoor.duracao_max_min
 
 
