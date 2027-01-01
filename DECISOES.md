@@ -869,3 +869,9 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - sem esforço máximo há mais de 42 dias, a 1.ª semana tem um teste de FTP, que depois alimenta a proposta de FTP (D-107).
 - Entre blocos, pelo menos 6 semanas. O Hoje explica o bloco e o calendário mostra a nota "bloco de estímulo".
 - Os valores estão em `estagnacao` no motor.yaml, **a validar pelo Paulo**.
+
+## D-109 — Duração do regresso, pelo Paulo (01/01/2027)
+- **Fase leve** (só treinos leves), pelo Paulo: até 2 semanas parado → 1 semana leve; 2 a 4 semanas → semana e meia (10 dias); mais de 1 mês → 2 semanas.
+- **Paragens de 1 a 3 dias** (ex.: constipação): 2 dias leves. Proposta do Claude, a confirmar pelo Paulo.
+- **Depois da fase leve:** mantém-se 1 semana (3 dias nas paragens curtas) com as sessões-chave 1 nível abaixo.
+- **Doença ou lesão:** o regresso deixa de ser mais longo (`fator_doenca` 1,0), porque estes dias já são os do Paulo. Substitui a tabela de D-106.

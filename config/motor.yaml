@@ -308,14 +308,14 @@ progresso:
   dias_zonas: 28
   dias_bem_estar: 28
 
-# Regresso depois de uma paragem (doença, lesão, pausa) (D-106). A VALIDAR com o Paulo.
+# Regresso depois de uma paragem (doença, lesão, pausa) (D-106; valores do Paulo, D-109)
 regresso:
   faixas:                         # dias parado → dias só leves, depois dias com intensidade mais baixa
-    - {ate_dias: 3, leves: 1, progressivos: 3}
-    - {ate_dias: 7, leves: 3, progressivos: 7}
-    - {ate_dias: 14, leves: 5, progressivos: 10}
-    - {ate_dias: 366, leves: 7, progressivos: 14}
-  fator_doenca: 1.5               # doença ou lesão: fase leve 50% mais longa
+    - {ate_dias: 3, leves: 2, progressivos: 3}      # constipação de 1–3 dias: não justifica uma semana leve
+    - {ate_dias: 14, leves: 7, progressivos: 7}     # até 2 semanas: 1 semana leve
+    - {ate_dias: 30, leves: 10, progressivos: 7}    # 2 a 4 semanas: semana e meia leve
+    - {ate_dias: 366, leves: 14, progressivos: 7}   # mais de 1 mês: 2 semanas leves
+  fator_doenca: 1.0               # os dias acima já são os do Paulo, não se alongam com doença
   minutos_max_leves: 60           # dias leves: no máximo 60 min, sem intensidade
   reducao_dificuldade: 1          # dias progressivos: sessões-chave 1 nível abaixo
   fator_carga_semana: 0.8         # semanas com dias de regresso: 80% da carga-alvo
