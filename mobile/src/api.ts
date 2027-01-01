@@ -58,6 +58,7 @@ export interface DiaForma { data: string; carga: number; condicao: number; fadig
 export interface Tendencia { media_7d: number | null; media_28d: number | null; serie: [string, number][] }
 export interface Progresso {
   hoje: string; peso_kg: number; ftp: number | null; eftp: number | null;
+  eftp_faixa?: [number, number] | null; incerteza_condicao_pct?: number | null;
   forma: { agora: DiaForma | null; dias: DiaForma[] };
   semanas: { inicio: string; horas: number; carga: number; voltas: number }[];
   limites_cumprimento?: [number, number];
@@ -97,7 +98,7 @@ export interface Hoje {
   frescura_pct: number | null; condicao: number; frescura?: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
   feitas?: Feita[]; cumprimento?: Cumprimento | null; avaliacao?: Avaliacao | null; evento?: EventoNivel | null;
-  regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
+  regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null; aviso_fc?: AvisoFC | null;
   estimulo?: EstimuloJ | null;
   prontidao?: ProntidaoJ;
   prova?: ProvaDia | null;
@@ -194,7 +195,9 @@ export interface MudancaPlano { em: string; motivo: string; texto: string; mudan
 export interface Feita {
   id: number; inicio: string; minutos: number; carga: number | null; intensidade: number | null;
   potencia_media: number | null; potencia_ponderada: number | null; fc_media: number | null; origem: string; rpe?: number | null;
+  carga_aproximada?: 'ftp_estimado' | 'ftp_antigo' | 'fc' | 'sensacao' | null; carga_fc?: number | null; aviso_fc?: boolean;
 }
+export interface AvisoFC { em: string; mudancas: { campo: 'fc_max' | 'fc_repouso'; de: number | null; para: number }[] }
 /** Treino feito comparado com o proposto (D-100). */
 export interface Cumprimento {
   codigo: 'cumprido' | 'aquem' | 'acima' | 'descanso_leve' | 'treinou_no_descanso';

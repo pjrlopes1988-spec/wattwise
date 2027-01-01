@@ -47,7 +47,7 @@ def mensagem_manha(t: Treino | None, *, papel: str | None, regresso: dict[str, A
 
 
 CURTO = {
-    "vfc_abaixo": "VFC abaixo do normal", "vfc_acima": "VFC acima do normal", "fc_repouso_alta": "FC de repouso alta", "sono_curto": "pouco sono",
+    "vfc_abaixo": "VFC abaixo do normal", "vfc_acima": "VFC acima do normal", "sono_curto_seguido": "várias noites a dormir pouco", "fc_repouso_alta": "FC de repouso alta", "sono_curto": "pouco sono",
     "sono_mau": "sono de má qualidade", "cansaco": "cansaço", "dores": "dores musculares", "stress": "stress",
     "humor": "humor em baixo", "frescura_negativa": "fadiga acumulada", "frescura_muito_negativa": "muita fadiga acumulada",
     "doenca": "doença",

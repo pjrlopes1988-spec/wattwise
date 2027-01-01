@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { api, EstimuloJ, PropostaFTP, Regresso, ROT_TIPO } from '../api';
+import { AvisoFC as AvisoFC_J, api, EstimuloJ, PropostaFTP, Regresso, ROT_TIPO } from '../api';
 import { cor, letra } from '../tema';
 import { Botao, Cartao, EtiquetaSecao, Opcoes, T } from './base';
 import { AvisoErro, Campo, dataISO, dataPT } from './formulario';
@@ -100,6 +100,31 @@ export function AvisoFTP({ de, para }: { de: number; para: number }) {
     </Caixa>
   );
 }
+
+const NOME_FC = { fc_max: 'FC máxima', fc_repouso: 'FC de repouso' } as const;
+
+/** D-121: as estimativas de FC deram lugar ao que se mediu. */
+export function AvisoFC({ a }: { a: AvisoFC_J }) {
+  return (
+    <Caixa fundo={cor.okFundo} texto={cor.ok} titulo="Frequência cardíaca atualizada com os teus dados">
+      {a.mudancas.map((m) => (
+        <T key={m.campo} estilo={{ fontSize: 12.5, lineHeight: 18 }}>
+          {NOME_FC[m.campo]}: {m.de != null ? `${Math.round(m.de)} → ` : ''}{m.para} bpm
+          {m.campo === 'fc_max' ? ' (a mais alta das tuas voltas)' : ' (a média das tuas medições)'}
+        </T>
+      ))}
+      <T estilo={{ fontSize: 12.5, lineHeight: 18 }}>Era uma estimativa pela idade. As zonas e a carga por FC já usam o novo valor. Podes mudá-lo no Perfil.</T>
+    </Caixa>
+  );
+}
+
+/** D-121: de onde vem a incerteza da carga de uma volta. */
+export const CARGA_APROX: Record<string, string> = {
+  ftp_estimado: 'carga aproximada: o teu FTP é uma estimativa',
+  ftp_antigo: 'carga aproximada: o FTP foi definido há mais de 3 meses',
+  fc: 'carga aproximada: calculada pela FC',
+  sensacao: 'carga aproximada: só pela sensação',
+};
 
 export function AvisoEstimulo({ e }: { e: EstimuloJ }) {
   const foco = ROT_TIPO[e.enfase] ?? e.enfase;

@@ -70,7 +70,8 @@ export function Progresso({ atleta }: { atleta: number }) {
           <T estilo={{ fontSize: 11.5, color: cor.tinta3 }}>{d.ftp ? `${num(d.ftp / d.peso_kg, 1)} W/kg` : 'por definir'}</T></Cartao>
         <Cartao estilo={{ flex: 1 }}><EtiquetaSecao>eFTP DOS TREINOS</EtiquetaSecao>
           <T estilo={{ fontFamily: letra.titulo, fontSize: 20 }}>{d.eftp ? `${d.eftp} W` : '—'}</T>
-          <T estilo={{ fontSize: 11.5, color: cor.tinta3 }}>{d.eftp ? `${num(d.eftp / d.peso_kg, 1)} W/kg, pelos teus esforços` : 'a calibrar'}</T></Cartao>
+          <T estilo={{ fontSize: 11.5, color: cor.tinta3 }}>{d.eftp ? `${num(d.eftp / d.peso_kg, 1)} W/kg, pelos teus esforços` : 'a calibrar'}</T>
+          {d.eftp_faixa ? <T estilo={{ fontSize: 11.5, color: cor.tinta3 }}>entre {d.eftp_faixa[0]} e {d.eftp_faixa[1]} W</T> : null}</Cartao>
       </View>
       {p ? <PlanoPrevisto p={p.dados} L={L + 8} /> : null}
     </ScrollView>
@@ -110,7 +111,15 @@ function Forma({ d, L }: { d: ProgressoJ; L: number }) {
       <T estilo={{ fontSize: 13, color: cor.heroiSuave, lineHeight: 19 }}>
         <T estilo={{ color: c, fontFamily: letra.negrito, fontSize: 13 }}>{nome}. </T>{expl} A condição (verde) é o que construíste nas
         últimas 6 semanas; a fadiga (roxo), o cansaço dos últimos 7 dias; a frescura é a diferença entre as duas. São estimativas a partir da carga dos treinos: orientam, mas as tuas sensações contam.
+        {' '}Corrida e ginásio (do Intervals) contam só na fadiga: cansam, mas não fazem subir a condição de ciclismo.
       </T>
+      {d.incerteza_condicao_pct ? (
+        <T estilo={{ fontSize: 12.5, color: cor.heroiSuave, lineHeight: 18 }}>
+          ≈ A tua condição está entre {num(a.condicao * (1 - d.incerteza_condicao_pct / 100))} e {num(a.condicao * (1 + d.incerteza_condicao_pct / 100))}:
+          parte da carga das últimas semanas é aproximada (FTP estimado ou antigo, voltas só com FC ou só pela sensação).
+          Um teste de FTP torna-a mais certa.
+        </T>
+      ) : null}
     </Heroi>
   );
 }

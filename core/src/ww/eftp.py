@@ -186,13 +186,15 @@ def estimar(
     inicio_epoca: date,
     peso_kg: float,
     cfg: Config,
+    decair: bool = True,
 ) -> ResultadoEFTP:
     validos = _validos(esforcos, hoje)
     perfil = perfil_anaerobio(validos, hoje, peso_kg, cfg)
 
     epoca = [e for e in validos if e.data >= inicio_epoca]
     sem_decaimento = {id(e): 1.0 for e in validos}
-    com_decaimento = {id(e): fator_decaimento(e.data, hoje, cfg) for e in validos}
+    # D-121: sem queda de treino, esforços antigos não perdem valor (o FTP fica "desatualizado", não desce)
+    com_decaimento = {id(e): fator_decaimento(e.data, hoje, cfg) if decair else 1.0 for e in validos}
 
     por_atividade: dict[str, float] = {}
     mpc = cfg.modelo_potencia_critica

@@ -9,7 +9,7 @@ import { GuiaTreino } from '../componentes/GuiaTreino';
 import { CartaoProntidao } from '../componentes/Prontidao';
 import { CartaoBalanco, CartaoProva } from '../componentes/DiaProva';
 import { CartaoForca, CartaoMobilidade } from '../componentes/Forca';
-import { AvisoEstimulo, AvisoFTP, AvisoRegresso, CartaoPropostaFTP, MarcarParagem } from '../componentes/Autonomia';
+import { AvisoEstimulo, AvisoFTP, AvisoFC, CARGA_APROX, AvisoRegresso, CartaoPropostaFTP, MarcarParagem } from '../componentes/Autonomia';
 import { cor, letra, sombra } from '../tema';
 
 const ESTADOS = {
@@ -88,6 +88,7 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       {h.regresso ? <AvisoRegresso r={h.regresso} /> : null}
       {h.proposta_ftp ? <CartaoPropostaFTP atleta={atleta} p={h.proposta_ftp} aoResponder={carregar} /> : null}
       {h.aviso_ftp && !h.proposta_ftp ? <AvisoFTP de={h.aviso_ftp.de} para={h.aviso_ftp.para} /> : null}
+      {h.aviso_fc ? <AvisoFC a={h.aviso_fc} /> : null}
       {h.estimulo ? <AvisoEstimulo e={h.estimulo} /> : null}
       {h.balanco_prova ? <CartaoBalanco atleta={atleta} b={h.balanco_prova} aoMudar={carregar} /> : null}
       {h.prova ? <CartaoProva atleta={atleta} p={h.prova} aoMudar={carregar} /> : null}
@@ -100,9 +101,16 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
             <EtiquetaSecao>{h.feitas.length > 1 ? 'VOLTAS FEITAS HOJE' : 'VOLTA FEITA HOJE'}</EtiquetaSecao>
           </View>
           {h.feitas.map((f) => (
-            <T key={f.id} estilo={{ fontFamily: letra.negrito, fontSize: 15 }}>
-              {new Date(f.inicio).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })} · {resumoFeita(f)}
-            </T>
+            <View key={f.id} style={{ gap: 2 }}>
+              <T estilo={{ fontFamily: letra.negrito, fontSize: 15 }}>
+                {new Date(f.inicio).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })} · {resumoFeita(f)}
+              </T>
+              {f.carga_aproximada ? <T estilo={{ fontSize: 12, color: cor.tinta3 }}>≈ {CARGA_APROX[f.carga_aproximada]}</T> : null}
+              {f.aviso_fc ? <T estilo={{ fontSize: 12.5, lineHeight: 18, color: cor.avisoTexto }}>
+                A tua FC pediu mais do que a potência explica (carga pela FC {f.carga_fc}, pela potência {f.carga}).
+                Calor, cansaço, pouca água ou pouco sono fazem isto. Se acontecer muitas vezes, confirma a tua FC limiar no Perfil.
+              </T> : null}
+            </View>
           ))}
           {cump ? (
             <View style={{ gap: 4, padding: 10, borderRadius: 12, backgroundColor: cump.alerta ? cor.avisoFundo : cor.okFundo }}>

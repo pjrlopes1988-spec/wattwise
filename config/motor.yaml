@@ -25,11 +25,13 @@ carga_forma:
   outros_tipos_intervals: [Run, TrailRun, VirtualRun, WeightTraining, Crossfit, HighIntensityIntervalTraining, Workout]
   outros_contam_na_condicao: false
   # "linear": x/42 (como na spec); "exponencial": 1 - e^(-1/42) (D-008)
-  fator_media: linear
+  fator_media: exponencial   # D-121: igual ao Intervals.icu e à TrainingPeaks (diferença ~0,1)
   # Abaixo desta Condição a forma em % não é calculada ("a calibrar") (D-009)
   condicao_minima_para_pct: 15
   # Último recurso sem potência nem FC: carga = RPE x min x 100 / (rpe_limiar x 60) (D-021)
   rpe_limiar: 7
+  # D-121: quadrática como o TSS (carga ∝ intensidade²); a linear subestimava os treinos duros
+  rpe_forma: quadratica
   faixas_frescura_pct:
     transicao_acima: 25
     fresco_acima: 5
@@ -62,6 +64,10 @@ eftp:
   # eFTP com histórico: sem esforços comparáveis, desce devagar (D-023). A VALIDAR.
   decaimento_carencia_dias: 28
   decaimento_pct_por_semana: 0.5
+  # D-121: o decaimento só se aplica se a Condição caiu mais do que isto face ao máximo das últimas 6 semanas;
+  # quem continua a treinar sem esforços a fundo não perde FTP (fica "desatualizado" e pede-se um teste)
+  decaimento_so_com_queda_condicao_pct: 10.0
+  faixa_pct: 5.0                 # eFTP mostrado como intervalo ± 5% (erro típico do CP de campo, Karsten 2015)
   # Subidas acima disto precisam de 2.º esforço (outra atividade) ou de treinos de limiar cumpridos
   subida_sem_confirmacao_max_pct: 3.0
   alteracao_minima_pct: 1.0      # abaixo disto não se incomoda o atleta
@@ -577,3 +583,27 @@ historico_plano:
     mover: "Mudaste um treino de dia."
     indisponivel: "Marcaste dias em que não podes treinar."
     automatico: "Ajuste automático do plano pela tua forma e pelos teus níveis."
+
+# ------------------------------------------------------------------ D-121: incerteza e sono habitual
+incerteza:
+  ftp_antigo_dias: 90             # convenção: um FTP com mais de 3 meses pode já não estar certo
+  potencia_ftp_incerto_pct: 10.0  # FTP estimado ou antigo: ±5% de FTP dá −9/+11% de carga
+  fc_pct: 15.0                    # carga por FC (calor, desidratação, cafeína mexem na FC)
+  rpe_pct: 25.0                   # carga só pela sensação
+  mostrar_acima_pct: 3.0
+  diferenca_fc_potencia_pct: 25.0 # carga por FC 25% acima da carga por potência → aviso (calor, cansaço, pouca água)
+  diferenca_minimo_min: 30
+
+sono:
+  janela_habitual_dias: 28
+  minimo_noites_habitual: 7
+  abaixo_habitual_h: 1.5          # uma noite 1,5 h abaixo do habitual → sinal
+  noites_seguidas: 3              # ou 3 noites seguidas 45 min abaixo do habitual
+  abaixo_habitual_seguidas_h: 0.75
+
+fc_observada:                    # D-121: as estimativas de FC (Tanaka ±10 bpm) dão lugar ao que se mede
+  janela_fc_max_dias: 365        # FC máx. = a mais alta vista nas voltas do último ano (só se for maior que a atual)
+  fc_max_plausivel: [120, 225]
+  janela_fc_repouso_dias: 28     # FC de repouso = mediana das medições das últimas 4 semanas
+  minimo_medicoes: 7
+  diferenca_minima_bpm: 2

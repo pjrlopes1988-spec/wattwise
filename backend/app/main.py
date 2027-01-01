@@ -50,6 +50,8 @@ from ww.dia_prova import balanco, guia_prova
 from ww.forca import mobilidade, planear_forca, sessao
 from ww.historico_plano import agenda as agenda_plano, registar as registar_historico
 from ww.comparar_intervals import comparar_volta, resumir as resumir_comparacao
+from ww.incerteza import (aviso_fc_vs_potencia, incerteza_condicao_pct, incerteza_pct, motivo_aproximada,
+                          sono_habitual)
 from ww.perfil import (TipoObjetivo, calendario_provas, Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
@@ -347,14 +349,33 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return list(s.scalars(select(AtividadeDB).where(AtividadeDB.atleta_id == aid, AtividadeDB.principal)
                               .order_by(AtividadeDB.inicio)))
 
-    def feita_json(a: AtividadeDB) -> dict[str, Any]:
+    def fc_maxima_de(fc: Any) -> float | None:
+        import numpy as np
+        v = fc[np.isfinite(fc)]
+        return float(v.max()) if v.size else None
+
+    def ftp_idade(atleta: Atleta | None, d: date) -> int | None:
+        """Há quantos dias estava definido o FTP usado nesse dia (None se não se sabe)."""
+        if atleta is None:
+            return None
+        regs = [x for x in atleta.historico_ftp if x.data <= d and x.data.year > 1900]
+        return (d - max(regs, key=lambda x: x.data).data).days if regs else None
+
+    def motivo_carga(a: AtividadeDB, atleta: Atleta | None) -> str | None:
+        r = a.resumo
+        return motivo_aproximada(r.get("fonte_carga"), bool(r.get("carga_estimada")), ftp_idade(atleta, a.data), cfg)
+
+    def feita_json(a: AtividadeDB, atleta: Atleta | None = None) -> dict[str, Any]:
         """Uma volta feita, para o atleta a ver no dia (Hoje e Calendário), seja ou não o treino planeado (D-099)."""
         r = a.resumo
         num = lambda k: round(r[k]) if r.get(k) is not None else None  # noqa: E731
         return {"id": a.id, "inicio": a.inicio.isoformat(), "minutos": round(a.duracao_s / 60),
                 "carga": round(a.carga) if a.carga is not None else None, "intensidade": r.get("intensidade"),
                 "potencia_media": num("potencia_media"), "potencia_ponderada": num("potencia_ponderada"),
-                "fc_media": num("fc_media"), "origem": a.origem, "rpe": r.get("rpe")}
+                "fc_media": num("fc_media"), "origem": a.origem, "rpe": r.get("rpe"),
+                # D-121: de onde vem a incerteza da carga e se a FC pediu bem mais do que a potência explica
+                "carga_aproximada": motivo_carga(a, atleta), "carga_fc": num("carga_fc"),
+                "aviso_fc": aviso_fc_vs_potencia(a.carga, r.get("carga_fc"), a.duracao_s / 60, cfg)}
 
     def carga_proposta(s: Session, aid: int, d: date, tp: TreinoPlaneado | None) -> float:
         """Carga do treino que a app propôs nesse dia: a decisão guardada (com a troca do atleta), senão o plano."""
@@ -562,7 +583,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         """eFTP só com as voltas até `ate` (para comparar com o passado, D-108)."""
         esf = [EsforcoMax(str(a.id), a.data, int(d), float(p), bool(a.resumo.get("qualidade_ok")))
                for a in atividades(s, aid) if a.data <= ate for d, p in a.resumo.get("esforcos", [])]
-        return estimar(esf, hoje=ate, inicio_epoca=date(ate.year, 1, 1), peso_kg=atleta.peso_kg, cfg=cfg)
+        # D-121: esforços antigos só perdem valor se o treino caiu (Condição ≥ X% abaixo do máximo das 6 semanas)
+        _, _, cond = forma_ate(s, aid, ate + timedelta(days=1))
+        janela = [v for k, v in cond.items() if k > ate - timedelta(days=42)]
+        decair = bool(janela) and janela[-1] < max(janela) * (1 - cfg.eftp.decaimento_so_com_queda_condicao_pct / 100)
+        return estimar(esf, hoje=ate, inicio_epoca=date(ate.year, 1, 1), peso_kg=atleta.peso_kg, cfg=cfg, decair=decair)
 
     def eftp(s: Session, aid: int, atleta: Atleta, ate: date) -> float | None:
         r = estimar_ate(s, aid, atleta, ate)
@@ -621,6 +646,47 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 j["criada_em"] = pend["criada_em"]          # o prazo de resposta não recomeça
             perfil["_proposta_ftp"] = j
         reg.perfil = perfil
+
+    # ---------- FC observada substitui a estimada (D-121) ----------
+    def atualizar_fc_observada(s: Session, reg: AtletaDB) -> None:
+        """FC máx. estimada (Tanaka, erro ~10 bpm) → a mais alta vista nas voltas, se for maior; FC de repouso estimada
+        → a mediana medida nas últimas semanas. Nunca mexe num valor escrito pelo atleta ou de um teste."""
+        atleta = atleta_de_json(reg.perfil)
+        h = hoje_utc()
+        est = completar(atleta, h, cfg)
+        perfil = dict(reg.perfil)
+        mudancas = []
+        if atleta.fc_max is None or atleta.fc_max.fonte in ("estimado", "dispositivo"):
+            vistos = [float(a.resumo["fc_maxima"]) for a in atividades(s, reg.id)
+                      if a.data > h - timedelta(days=cfg.fc_observada.janela_fc_max_dias) and a.resumo.get("fc_maxima")
+                      and a.resumo.get("qualidade_ok") and cfg.fc_observada.fc_max_plausivel[0] <= a.resumo["fc_maxima"]
+                      <= cfg.fc_observada.fc_max_plausivel[1]]
+            atual = est.fc_max.valor if est.fc_max else None
+            if vistos and (atual is None or max(vistos) > atual):
+                perfil["fc_max"] = {"valor": float(round(max(vistos))), "fonte": "dispositivo"}
+                mudancas.append({"campo": "fc_max", "de": atual, "para": round(max(vistos))})
+        if atleta.fc_repouso is None or atleta.fc_repouso.fonte in ("estimado", "dispositivo"):
+            vals = sorted(float(b.dados["fc_repouso"]) for b in s.scalars(select(BemEstarDB).where(
+                BemEstarDB.atleta_id == reg.id, BemEstarDB.data > h - timedelta(days=cfg.fc_observada.janela_fc_repouso_dias)))
+                if b.dados.get("fc_repouso"))
+            if len(vals) >= cfg.fc_observada.minimo_medicoes:
+                med = round(vals[len(vals) // 2] if len(vals) % 2 else (vals[len(vals) // 2 - 1] + vals[len(vals) // 2]) / 2)
+                atual = est.fc_repouso.valor if est.fc_repouso else None
+                if atual is None or abs(med - atual) >= cfg.fc_observada.diferenca_minima_bpm:
+                    perfil["fc_repouso"] = {"valor": float(med), "fonte": "dispositivo"}
+                    mudancas.append({"campo": "fc_repouso", "de": atual, "para": med})
+        if mudancas:
+            try:
+                validar(atleta_de_json(perfil), h, cfg, anterior=atleta)
+            except PerfilInvalido:
+                return                      # valores incoerentes (ex.: FC de repouso ≥ FC limiar): não se muda nada
+            perfil["_aviso_fc"] = {"em": h.isoformat(), "mudancas": mudancas}
+            reg.perfil = perfil
+            pendentes.add(reg.id)
+
+    def aviso_fc_json(reg: AtletaDB) -> dict[str, Any] | None:
+        a = reg.perfil.get("_aviso_fc")
+        return a if a and (hoje_utc() - date.fromisoformat(a["em"])).days <= 7 else None
 
     class RespostaFTP(BaseModel):
         aceitar: bool
@@ -699,7 +765,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     def depois_de_importar(s: Session, reg: AtletaDB) -> None:
         """FTP automático e estagnação: correm sempre que entram voltas novas (D-107, D-108)."""
-        for f in (avaliar_ftp, avaliar_estimulo):
+        for f in (avaliar_ftp, avaliar_estimulo, atualizar_fc_observada):
             try:
                 f(s, reg)
             except Exception:
@@ -1269,13 +1335,21 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         cargas: dict[date, float] = {}
         for a in lista:
             cargas[a.data] = cargas.get(a.data, 0.0) + (a.carga or 0.0)
+        outras: dict[date, float] = {}       # corrida e ginásio: só na Fadiga, como no motor (D-119)
+        for o in s.scalars(select(OutraAtividadeDB).where(OutraAtividadeDB.atleta_id == aid)):
+            outras[o.data] = outras.get(o.data, 0.0) + o.carga
+        todos = set(cargas) | set(outras)
         lig = s.get(LigacaoIntervalsDB, aid)
         dias: list[Any] = []
-        if lig and lig.forma_dia and lig.forma_dia < h and (not cargas or lig.forma_dia < min(cargas)):
+        if lig and lig.forma_dia and lig.forma_dia < h and (not todos or lig.forma_dia < min(todos)):
             dias = serie_forma(cargas, cfg.carga_forma, inicio=lig.forma_dia + timedelta(days=1), fim=h,
-                               condicao_inicial=lig.forma_condicao or 0.0, fadiga_inicial=lig.forma_fadiga or 0.0)
-        elif cargas and min(cargas) <= h:
-            dias = serie_forma(cargas, cfg.carga_forma, inicio=min(cargas), fim=h)
+                               condicao_inicial=lig.forma_condicao or 0.0, fadiga_inicial=lig.forma_fadiga or 0.0,
+                               cargas_so_fadiga=outras)
+        elif todos and min(todos) <= h:
+            dias = serie_forma(cargas, cfg.carga_forma, inicio=min(todos), fim=h, cargas_so_fadiga=outras)
+        # D-121: incerteza da Condição, herdada das cargas aproximadas (FTP estimado/antigo, FC, sensação)
+        inc = incerteza_condicao_pct([(a.data, a.carga or 0.0, incerteza_pct(motivo_carga(a, atleta), cfg))
+                                      for a in lista if a.data > h - timedelta(days=120)], h, cfg)
         dias = [x for x in dias if x.data > h - timedelta(days=pr.dias_forma)]
 
         def dia_json(x: Any) -> dict[str, Any]:
@@ -1293,7 +1367,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                                     h, pr.semanas_cumprimento, cfg)
         return {
             "hoje": h.isoformat(), "peso_kg": atleta.peso_kg,
-            "ftp": atleta.ftp.valor if atleta.ftp else None, "eftp": eftp(s, aid, atleta, h),
+            "ftp": atleta.ftp.valor if atleta.ftp else None, "eftp": (e_ := eftp(s, aid, atleta, h)),
+            "eftp_faixa": [round(e_ * (1 - cfg.eftp.faixa_pct / 100)), round(e_ * (1 + cfg.eftp.faixa_pct / 100))] if e_ else None,
+            "incerteza_condicao_pct": inc if inc >= cfg.incerteza.mostrar_acima_pct else None,
             "forma": {"agora": dia_json(dias[-1]) if dias else None, "dias": [dia_json(x) for x in dias]},
             "semanas": [{"inicio": x.inicio.isoformat(), "horas": x.horas, "carga": x.carga, "voltas": x.voltas}
                         for x in semanas(voltas, h, pr.semanas)],
@@ -1379,7 +1455,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             if a.data >= p.inicio - timedelta(days=p.inicio.weekday()):
                 por_dia.setdefault(a.data, []).append(a)
         agenda = {t.data: t for t in p.treinos()}
-        feitas = {d.isoformat(): [feita_json(a) for a in xs] for d, xs in por_dia.items()}
+        feitas = {d.isoformat(): [feita_json(a, atleta_de_json(reg.perfil)) for a in xs] for d, xs in por_dia.items()}
         cumprimento = {d.isoformat(): cumprimento_json(xs, carga_proposta(s, aid, d, agenda.get(d))) for d, xs in por_dia.items()}
         return {"inicio": p.inicio.isoformat(), "fim": p.fim.isoformat(), "nivel_regras": p.nivel_regras,
                 "registo": list(p.registo),
@@ -1478,8 +1554,17 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 doente_desde = None
         ctl, atl, cond_dia = forma_ate(s, aid, d)
         pct = ((ctl - atl) / ctl * 100) if ctl >= cfg.carga_forma.condicao_minima_para_pct else None
+        noites = {x: float(b["sono_h"]) for x, b in bem.items() if b.get("sono_h")}
+        habitual = sono_habitual(noites, d, cfg)
+        seguidas = 0
+        if habitual is not None:        # D-121: noites seguidas (com hoje) um pouco abaixo do habitual
+            x = d
+            while x in noites and noites[x] <= habitual - cfg.sono.abaixo_habitual_seguidas_h:
+                seguidas += 1
+                x -= timedelta(days=1)
         sinais = SinaisDia(d, lb_vfc, est_fcr, v.get("sono_h") if v else None, q, pct, frescura=ctl - atl, condicao=ctl,
-                           sono_qualidade=v.get("sono_qualidade") if v else None)
+                           sono_qualidade=v.get("sono_qualidade") if v else None,
+                           sono_habitual_h=habitual, noites_abaixo_seguidas=seguidas)
         orig = (v or {}).get("origem", {})
         sens = {k: v.get(k) for k in ("cansaco", "dores", "stress", "humor")} if v else {}
         prontidao = {
@@ -1524,12 +1609,12 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "treino_proposto": proposto, "trocado": trocado, "aviso_troca": aviso_troca,
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1),
                 "frescura": round(ctl - atl, 1),
-                "feitas": [feita_json(a) for a in do_dia],
+                "feitas": [feita_json(a, atleta) for a in do_dia],
                 "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None)),
                 "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d),
                 "prontidao": prontidao,
                 "regresso": estado_regresso(atleta.paragem, d, cfg), "proposta_ftp": proposta_ftp_json(reg),
-                "aviso_ftp": aviso_ftp_json(reg), "estimulo": estimulo_json(reg),
+                "aviso_ftp": aviso_ftp_json(reg), "aviso_fc": aviso_fc_json(reg), "estimulo": estimulo_json(reg),
                 "prova": prova_json(reg, d), "balanco_prova": balanco_pendente(s, reg, d),
                 **forca_do_dia(reg, p, d, dec.estado, treino is not None and (treino.get("papel") not in ("descanso", None)))}
 
@@ -1638,7 +1723,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                          estimados=frozenset(k for k in ("ftp", "fc_limiar", "fc_max", "fc_repouso")
                                              if getattr(atleta, k) is not None and getattr(atleta, k).estimado))
         r = analisar(serie, fis, cfg, rpe=rpe)
-        limpa, rel = limpar(serie, cfg.qualidade, fis.fc_max)
+        limpa, rel = limpar(serie, cfg.qualidade, None if "fc_max" in fis.estimados else fis.fc_max)
         ok = rel.serve_para_modelos(cfg.qualidade)
         esf = esforcos_da_atividade(limpa.potencia, "x", d, ok, cfg) if limpa.tem_potencia else []
         nova = AtividadeRef("novo", serie.inicio, r.duracao_s, "dispositivo", limpa.tem_potencia, limpa.tem_fc,
@@ -1654,7 +1739,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                   "qualidade_ok": ok, "motivos_qualidade": list(rel.motivos), "tempo_zonas_potencia": r.tempo_zonas_potencia,
                   "tempo_zonas_fc": r.tempo_zonas_fc, "esforcos": [[e.duracao_s, e.potencia] for e in esf],
                   "tem_potencia": limpa.tem_potencia, "tem_fc": limpa.tem_fc, "avisos": list(r.avisos),
-                  "ftp_usado": fis.ftp, "versao_config": r.versao_config}
+                  "ftp_usado": fis.ftp, "versao_config": r.versao_config,
+                  "carga_fc": r.carga_fc, "fc_maxima": fc_maxima_de(limpa.fc) if limpa.tem_fc else None}
         reg_a = AtividadeDB(atleta_id=aid, inicio=serie.inicio, data=d, duracao_s=r.duracao_s, origem=origem,
                             carga=r.carga, resumo=resumo, ficheiro=dados, principal=dup is None, id_externo=id_externo)
         s.add(reg_a)
@@ -2136,6 +2222,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         try:
             lista_be = fonte.bem_estar(iid_api, inicio, h)
             dias_be = importar_bem_estar(s, reg.id, lista_be)
+            if dias_be:
+                atualizar_fc_observada(s, reg)
             pesagem = peso_mais_recente(lista_be)
             manual = reg.perfil.get("_peso_manual_em")
             # o peso do Intervals entra se for mais recente do que o que o atleta escreveu à mão (D-096)

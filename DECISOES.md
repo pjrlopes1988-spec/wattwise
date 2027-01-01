@@ -1080,3 +1080,18 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Vermelho só com fontes diferentes de acordo:** cada fonte conta uma vez, com peso — VFC 1, questionário 1, Frescura 1, FC de repouso 0,5, sono 0,5 (Saw 2016; Bosquet 2008; Walsh 2021). Vermelho com ≥ 2 pontos, ou ≥ 1,5 se houver um sinal forte. Um sinal forte sozinho passa a âmbar. O questionário com 3 ou mais itens maus vale 2 pontos (vermelho sozinho). A doença continua a dar vermelho sozinha; os alarmes continuam a bloquear.
 - **Frescura:** as faixas passam a ser apresentadas como orientação (convenções sem validação): "zona ótima" → "a construir", "muita fadiga" → "muito cansaço acumulado", com o valor absoluto em pontos e uma nota no Hoje e no Progresso.
 - **Estado:** Provisória (o Paulo valida os valores).
+
+## D-121 — Mudanças de prioridade média a partir da evidência científica (01/01/2027)
+- **Origem:** o mesmo relatório do D-120; o Paulo aprovou as 7 de prioridade média e as 3 pequenas.
+- **1. Carga aproximada e faixa na Condição:** cada volta diz se a carga é aproximada e porquê: FTP estimado, FTP com mais de 90 dias (`incerteza.ftp_antigo_dias`), carga por FC ou só pela sensação. A Condição no Progresso mostra um intervalo quando a incerteza das últimas semanas passa 3%. A incerteza é a média das incertezas das voltas (10% / 15% / 25%), pesada pela carga e pela idade, como na própria Condição (42 dias). A fórmula da carga não muda. O FTP usado em cada volta já ficava guardado (`ftp_usado`).
+- **2. FC observada:** uma FC máx. estimada (Tanaka, erro ~10 bpm) passa a ser a mais alta vista nas voltas do último ano (entre 120 e 225, em voltas com boa qualidade), se for maior. Uma FC de repouso estimada passa a ser a mediana das medições das últimas 4 semanas (pelo menos 7). O Hoje mostra um aviso durante 7 dias. Nunca muda um valor escrito pelo atleta ou de um teste, nem valores que deixem a FC incoerente. Com a FC máx. estimada, a limpeza deixa de cortar picos acima dela.
+- **3. eFTP em intervalo:** o Progresso mostra "entre X e Y W" (± 5%, `eftp.faixa_pct`).
+- **4. Decaimento do eFTP:** os esforços antigos só perdem valor se a Condição caiu mais de 10% face ao máximo das últimas 6 semanas. Quem continua a treinar sem esforços a fundo fica com o FTP "desatualizado" e recebe o pedido de teste do D-120, em vez de uma descida.
+- **5. Carga pela sensação quadrática:** (RPE ÷ 7)² × horas × 100, como o TSS (`carga_forma.rpe_forma: quadratica`). 1 h a RPE 9 passa de 129 para 165; a RPE 5, de 71 para 51.
+- **6. Sono comparado com o habitual:** a mediana das noites das últimas 4 semanas (pelo menos 7 noites). Dá sinal uma noite 1,5 h abaixo do habitual, ou 3 noites seguidas 45 min abaixo (`sono_curto_seguido`). Abaixo das 6 h conta sempre. A qualidade do sono continua só quando não há horas curtas. Dentro das regras do D-120, o sono vale 0,5.
+- **7. Potência vs FC:** nas voltas com potência também se calcula a carga por FC. Se for 25% maior e a volta tiver pelo menos 30 min, o Hoje avisa: calor, cansaço, pouca água, pouco sono ou a FC limiar desatualizada.
+- **Pequenas:**
+  - O Progresso diz que corrida e ginásio contam só na Fadiga. O gráfico do Progresso passa a incluí-las (antes só o motor as contava, D-119).
+  - A fórmula da Condição e da Fadiga passa a exponencial (`fator_media: exponencial`), igual à do Intervals.icu. A diferença é de ~0,1 ponto.
+  - Bases separadas da FC da manhã e da FC do sono: já estavam feitas (D-090), as duas nunca se misturam.
+- **Estado:** Provisória (o Paulo valida os valores).

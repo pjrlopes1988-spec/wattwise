@@ -53,6 +53,8 @@ class SinaisDia:
     frescura: float | None = None        # absoluta (Condição de ontem − Fadiga de ontem)
     condicao: float | None = None
     sono_qualidade: int | None = None    # 1 ótimo … 4 mau, como no Intervals.icu (D-112)
+    sono_habitual_h: float | None = None # D-121: mediana das últimas 4 semanas
+    noites_abaixo_seguidas: int = 0      # noites seguidas (com hoje) um pouco abaixo do habitual
 
 
 @dataclass(frozen=True)
@@ -80,7 +82,7 @@ class Prontidao:
     doente: bool
 
 
-FONTE_DO_SINAL = {"vfc_abaixo": "vfc", "vfc_acima": "vfc", "fc_repouso_alta": "fc_repouso", "sono_curto": "sono",
+FONTE_DO_SINAL = {"vfc_abaixo": "vfc", "vfc_acima": "vfc", "fc_repouso_alta": "fc_repouso", "sono_curto": "sono", "sono_curto_seguido": "sono",
                   "sono_mau": "sono", "cansaco": "questionario", "dores": "questionario", "stress": "questionario",
                   "humor": "questionario", "frescura_negativa": "frescura", "frescura_muito_negativa": "frescura"}
 
@@ -146,8 +148,14 @@ def avaliar(s: SinaisDia, anterior: EstadoAtleta, cfg: Config) -> tuple[Prontida
         falta.append("sono")
     elif s.sono_h is not None and s.sono_h < cfg.recuperacao.sono_curto_h:
         sinais.append(Sinal("sono_curto", s.sono_h, cfg.recuperacao.sono_curto_h))
+    elif s.sono_h is not None and s.sono_habitual_h is not None \
+            and s.sono_h <= s.sono_habitual_h - cfg.sono.abaixo_habitual_h:
+        # D-121: bem abaixo do habitual deste atleta (não há um limite universal, Walsh 2021)
+        sinais.append(Sinal("sono_curto", s.sono_h, round(s.sono_habitual_h - cfg.sono.abaixo_habitual_h, 1)))
+    elif s.noites_abaixo_seguidas >= cfg.sono.noites_seguidas:
+        sinais.append(Sinal("sono_curto_seguido", s.noites_abaixo_seguidas, cfg.sono.noites_seguidas))
     if s.sono_qualidade is not None and s.sono_qualidade >= m.sono_qualidade_mau \
-            and not any(x.codigo == "sono_curto" for x in sinais):
+            and not any(x.codigo in ("sono_curto", "sono_curto_seguido") for x in sinais):
         sinais.append(Sinal("sono_mau", s.sono_qualidade, m.sono_qualidade_mau))
 
     # Questionário

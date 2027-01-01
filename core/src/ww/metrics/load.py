@@ -42,15 +42,18 @@ def serie_forma(
     fadiga_inicial: float = 0.0,
     constante_condicao: float | None = None,
     constante_fadiga: float | None = None,
+    cargas_so_fadiga: Mapping[date, float] | None = None,
 ) -> list[Dia]:
     """Calcula dia a dia. Dias sem atividade têm carga 0.
 
     As constantes por atleta (fase futura) sobrepõem-se às da configuração.
     """
-    if not cargas and (inicio is None or fim is None):
+    outras = cargas_so_fadiga or {}
+    todos = {**{d: 0.0 for d in outras}, **cargas}
+    if not todos and (inicio is None or fim is None):
         return []
-    inicio = inicio or min(cargas)
-    fim = fim or max(cargas)
+    inicio = inicio or min(todos)
+    fim = fim or max(todos)
     k_c = fator(constante_condicao or cfg.constante_condicao_dias, cfg.fator_media)
     k_f = fator(constante_fadiga or cfg.constante_fadiga_dias, cfg.fator_media)
 
@@ -61,8 +64,9 @@ def serie_forma(
         carga = float(cargas.get(d, 0.0))
         tsb = ctl - atl
         pct = (tsb / ctl * 100.0) if ctl >= cfg.condicao_minima_para_pct and ctl > 0 else None
-        ctl = ctl + (carga - ctl) * k_c
-        atl = atl + (carga - atl) * k_f
+        extra = float(outras.get(d, 0.0)) if cfg.outros_contam_na_condicao else 0.0
+        ctl = ctl + (carga + extra - ctl) * k_c
+        atl = atl + (carga + float(outras.get(d, 0.0)) - atl) * k_f      # corrida/ginásio (D-119)
         subida = ctl - dias[-7].condicao if len(dias) >= 7 else None
         dias.append(Dia(d, carga, ctl, atl, tsb, pct, subida))
         d += timedelta(days=1)

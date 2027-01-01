@@ -63,6 +63,7 @@ class CargaForma(_Base):
     fator_media: Literal["linear", "exponencial"]
     condicao_minima_para_pct: float = Field(ge=0)
     rpe_limiar: float = Field(gt=0, le=10)
+    rpe_forma: str = "linear"                   # D-121: "quadratica" = (RPE/limiar)² × h × 100, como o TSS
     faixas_frescura_pct: FaixasFrescura
 
 
@@ -88,6 +89,8 @@ class Eftp(_Base):
     perfil_minimo_atividades: int = Field(ge=1)
     decaimento_carencia_dias: int = Field(ge=0)
     decaimento_pct_por_semana: float = Field(ge=0, lt=10)
+    decaimento_so_com_queda_condicao_pct: float = 10.0
+    faixa_pct: float = 5.0
     subida_sem_confirmacao_max_pct: float = Field(ge=0)
     alteracao_minima_pct: float = Field(ge=0)
     dias_para_resposta: int = Field(ge=1)
@@ -522,6 +525,35 @@ class HistoricoPlano(_Base):
     motivos: dict[str, str]
 
 
+
+class Incerteza(_Base):
+    """D-121: quão aproximada é a carga de cada volta, e a Condição que dela resulta."""
+    ftp_antigo_dias: int = 90                    # FTP definido há mais do que isto → carga aproximada
+    potencia_ftp_incerto_pct: float = 10.0       # FTP estimado ou antigo (±5% de FTP ≈ −9/+11% de carga)
+    fc_pct: float = 15.0
+    rpe_pct: float = 25.0
+    mostrar_acima_pct: float = 3.0               # abaixo disto a faixa da Condição não aparece
+    diferenca_fc_potencia_pct: float = 25.0      # carga por FC tanto acima da por potência → aviso
+    diferenca_minimo_min: int = 30
+
+
+class Sono(_Base):
+    """D-121: o sono comparado com o habitual de cada atleta (Walsh 2021: sem limite universal)."""
+    janela_habitual_dias: int = 28
+    minimo_noites_habitual: int = 7
+    abaixo_habitual_h: float = 1.5               # uma noite tanto abaixo do habitual → sinal
+    noites_seguidas: int = 3                     # ou várias noites seguidas um pouco abaixo
+    abaixo_habitual_seguidas_h: float = 0.75
+
+
+class FcObservada(_Base):
+    """D-121: FC máx./de repouso estimadas são trocadas pelas observadas."""
+    janela_fc_max_dias: int = 365
+    fc_max_plausivel: tuple[float, float] = (120, 225)
+    janela_fc_repouso_dias: int = 28
+    minimo_medicoes: int = 7
+    diferenca_minima_bpm: int = 2
+
 class Config(_Base):
     historico_plano: HistoricoPlano
     forca: Forca
@@ -554,6 +586,9 @@ class Config(_Base):
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""
+    incerteza: Incerteza = Incerteza()
+    sono: Sono = Sono()
+    fc_observada: FcObservada = FcObservada()
 
 
 def carregar(caminho: Path | str = CAMINHO_POR_DEFEITO) -> Config:

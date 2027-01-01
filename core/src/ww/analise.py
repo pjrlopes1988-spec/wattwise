@@ -52,10 +52,12 @@ class Resumo:
     fator_eficiencia: float | None
     versao_config: str
     avisos: tuple[str, ...] = ()
+    carga_fc: float | None = None       # D-121: carga por FC também nas voltas com potência (para comparar)
 
 
 def analisar(serie: Serie, fis: Fisiologia, cfg: Config, rpe: float | None = None) -> Resumo:
-    limpa, rel = limpar(serie, cfg.qualidade, fis.fc_max)
+    # D-121: com a FC máx. estimada (erro ~10 bpm) não se cortam picos acima dela — são o que a corrige
+    limpa, rel = limpar(serie, cfg.qualidade, None if "fc_max" in fis.estimados else fis.fc_max)
     p, f = limpa.potencia, limpa.fc
     tem_p = bool(np.isfinite(p).any())
     tem_f = bool(np.isfinite(f).any())
@@ -96,9 +98,15 @@ def analisar(serie: Serie, fis: Fisiologia, cfg: Config, rpe: float | None = Non
         fonte = "fc"
         estimada = bool({"fc_limiar", "fc_max", "fc_repouso"} & fis.estimados)
     elif rpe is not None:
-        carga = rpe * (t_mov / 60.0) * 100.0 / (cfg.carga_forma.rpe_limiar * 60.0)
+        r = rpe / cfg.carga_forma.rpe_limiar
+        carga = (r * r if cfg.carga_forma.rpe_forma == "quadratica" else r) * (t_mov / 3600.0) * 100.0
         fonte = "rpe"
         estimada = True
+
+    carga_fc: float | None = None
+    if fonte == "potencia" and tem_f and fc_ok:
+        b = cfg.frequencia_cardiaca.hrss_b_masculino if fis.sexo == "M" else cfg.frequencia_cardiaca.hrss_b_feminino
+        carga_fc = m_hr.carga_fc(f, fc_repouso=fis.fc_repouso, fc_limiar=fis.fc_limiar, fc_max=fis.fc_max, b=b)
 
     return Resumo(
         duracao_s=limpa.duracao_s,
@@ -117,4 +125,5 @@ def analisar(serie: Serie, fis: Fisiologia, cfg: Config, rpe: float | None = Non
         fator_eficiencia=m_hr.fator_eficiencia(npw, fcm) if npw is not None and fcm else None,
         versao_config=cfg.versao,
         avisos=tuple(avisos),
+        carga_fc=carga_fc,
     )
