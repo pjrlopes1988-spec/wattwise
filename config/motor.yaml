@@ -350,3 +350,14 @@ notificacoes:
     - fcm.googleapis.com
     - push.services.mozilla.com
     - notify.windows.com
+
+# Resumo mensal da evolução (D-111)
+resumo_mensal:
+  meses: 6                        # meses que se podem consultar para trás
+  ftp_destaque_w: 3               # FTP estimado: variação a partir da qual se diz "subiu"/"desceu"
+  variacao_destaque_pct: 15       # horas: diferença para o mês anterior que merece uma frase
+  cumprimento_bom_pct: 85
+  fracao_sessoes_duras_aviso: 0.5
+  semanas_tendencia: 8            # projeção para a prova: tendência do eFTP nas últimas 8 semanas
+  max_pct_semana: 0.5             # ...no máximo +0,5% do FTP por semana
+  max_semanas_projecao: 16        # ...e nunca mais de 16 semanas para a frente

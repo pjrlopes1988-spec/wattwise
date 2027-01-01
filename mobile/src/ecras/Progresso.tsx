@@ -1,10 +1,10 @@
 /** Progresso (D-089): o que o atleta fez — forma real, semanas, curva de potência, recordes, zonas e bem-estar —
  *  e, no fim, a condição prevista pelo plano (gráfico 1 da spec 8.4). Só mostra; os cálculos são do motor. */
 import React, { useEffect, useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Rect } from 'react-native-svg';
 
-import { api, ComCache, Faixa, Plano, Progresso as ProgressoJ, Tendencia } from '../api';
+import { api, ComCache, Faixa, Plano, Progresso as ProgressoJ, ResumoMensal, ROT_RESULTADO, Tendencia } from '../api';
 import { Cartao, EtiquetaSecao, Esqueleto, Heroi, T } from '../componentes/base';
 import { cor, coresZonas, letra } from '../tema';
 
@@ -56,6 +56,7 @@ export function Progresso({ atleta }: { atleta: number }) {
           <T estilo={{ color: cor.tinta2, lineHeight: 20 }}>Liga o Intervals.icu no Perfil ou carrega um ficheiro FIT. Depois das primeiras voltas aparecem aqui a tua forma, as semanas, os recordes e as zonas.</T>
         </Cartao>
       ) : null}
+      {!semVoltas ? <ResumoDoMes atleta={atleta} pesoKg={d.peso_kg} /> : null}
       <Forma d={d} L={L} />
       <Semanas d={d} L={L + 8} />
       <Cumprimento d={d} L={L + 8} />
@@ -203,6 +204,77 @@ function Mini({ rotulo, valor, nota }: { rotulo: string; valor: string; nota?: s
       <T estilo={{ fontFamily: letra.titulo, fontSize: 22 }}>{valor}</T>
       {nota ? <T estilo={{ fontSize: 12, color: cor.tinta3 }}>{nota}</T> : null}
     </View>
+  );
+}
+
+// ------------------------------------------------------------ resumo mensal (D-111)
+function Variacao({ agora, antes, unidade }: { agora: number; antes: number; unidade: string }) {
+  if (!antes) return null;
+  const pct = Math.round(((agora - antes) / antes) * 100);
+  if (pct === 0) return <T estilo={{ fontSize: 12, color: cor.tinta3 }}>igual ao mês anterior</T>;
+  return (
+    <T estilo={{ fontSize: 12, fontFamily: letra.semi, color: pct > 0 ? cor.ok : cor.tinta2 }}>
+      {pct > 0 ? '▲' : '▼'} {Math.abs(pct)}% <T estilo={{ fontSize: 12, color: cor.tinta3 }}>(antes {Number.isInteger(antes) ? antes : num(antes, 1)}{unidade ? ` ${unidade}` : ''})</T>
+    </T>
+  );
+}
+
+function ResumoDoMes({ atleta, pesoKg }: { atleta: number; pesoKg: number }) {
+  const [r, setR] = useState<ResumoMensal | null>(null);
+  const [mes, setMes] = useState<string | undefined>(undefined);
+  useEffect(() => { api.resumoMensal(atleta, mes).then(setR).catch(() => setR(null)); }, [atleta, mes]);
+  if (!r) return null;
+  const i = r.meses.indexOf(r.mes);
+  const anterior = i < r.meses.length - 1 ? r.meses[i + 1] : null;
+  const seguinte = i > 0 ? r.meses[i - 1] : null;
+  const seta = (m: string | null, txt: string, rot: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={rot} disabled={!m} onPress={() => m && setMes(m)}
+      style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: m ? cor.fundo : 'transparent' }}>
+      <T estilo={{ fontSize: 18, color: m ? cor.tinta : cor.linha }}>{txt}</T>
+    </Pressable>
+  );
+  const ses = Object.entries(r.sessoes).filter(([, n]) => n > 0);
+  return (
+    <Cartao estilo={{ gap: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {seta(anterior, '‹', 'Mês anterior')}
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <EtiquetaSecao>{r.em_curso ? 'ESTE MÊS, ATÉ AGORA' : 'RESUMO DO MÊS'}</EtiquetaSecao>
+          <T estilo={{ fontFamily: letra.titulo, fontSize: 18 }}>{r.nome.charAt(0).toUpperCase() + r.nome.slice(1)}</T>
+        </View>
+        {seta(seguinte, '›', 'Mês seguinte')}
+      </View>
+      {r.voltas === 0 ? <T estilo={{ color: cor.tinta2 }}>Sem voltas neste mês.</T> : (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 }}>
+            <View><Mini rotulo="Horas" valor={`${num(r.horas, 1)} h`} /><Variacao agora={r.horas} antes={r.anterior.horas} unidade="h" /></View>
+            <View><Mini rotulo="Voltas" valor={String(r.voltas)} /><Variacao agora={r.voltas} antes={r.anterior.voltas} unidade="" /></View>
+            <View><Mini rotulo="Carga" valor={String(r.carga)} /><Variacao agora={r.carga} antes={r.anterior.carga} unidade="" /></View>
+            {r.eftp_fim ? <Mini rotulo="FTP estimado" valor={`${r.eftp_fim} W`}
+              nota={r.eftp_inicio ? `começou em ${r.eftp_inicio} W · ${num(r.eftp_fim / pesoKg, 1)} W/kg` : `${num(r.eftp_fim / pesoKg, 1)} W/kg`} /> : null}
+          </View>
+          {r.destaques.length ? (
+            <View style={{ gap: 6 }}>
+              {r.destaques.map((x) => <T key={x} estilo={{ fontSize: 13.5, lineHeight: 19 }}>• {x}</T>)}
+            </View>
+          ) : null}
+          {r.cumprimento?.pct != null || ses.length ? (
+            <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18 }}>
+              {r.cumprimento?.pct != null ? `Plano: ${r.cumprimento.cumpridos} dia${r.cumprimento.cumpridos === 1 ? '' : 's'} cumprido${r.cumprimento.cumpridos === 1 ? '' : 's'}, ${r.cumprimento.aquem} aquém, ${r.cumprimento.falhados} falhado${r.cumprimento.falhados === 1 ? '' : 's'}. ` : ''}
+              {ses.length ? `Sessões de qualidade: ${ses.map(([k, n]) => `${n} ${ROT_RESULTADO[k as keyof typeof ROT_RESULTADO] ?? k}`).join(', ')}.` : ''}
+            </T>
+          ) : null}
+        </>
+      )}
+      {r.projecao ? (
+        <View style={{ padding: 12, borderRadius: 14, backgroundColor: '#F7FFE0', borderWidth: 1, borderColor: '#D9F99D', gap: 2 }}>
+          <T estilo={{ fontFamily: letra.negrito, fontSize: 13.5 }}>A este ritmo, chegas a {r.projecao.prova} com cerca de {r.projecao.ftp} W</T>
+          <T estilo={{ fontSize: 12, color: cor.tinta2, lineHeight: 17 }}>
+            Hoje: {r.projecao.ftp_agora} W. É uma estimativa pela tendência das últimas semanas, com limite, e só se continuares a cumprir o plano.
+          </T>
+        </View>
+      ) : null}
+    </Cartao>
   );
 }
 

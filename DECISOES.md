@@ -902,3 +902,22 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Segurança:** o servidor só aceita endereços https dos serviços de notificações conhecidos (Apple, Google, Mozilla, Microsoft, em motor.yaml), para nunca fazer pedidos para endereços escolhidos por terceiros.
 - **Privacidade:** política atualizada (01/01/2027). A mensagem vai cifrada até ao aparelho e o serviço de notificações não a lê.
 - **Não testado num telemóvel real:** o Chromium de testes não tem o serviço de notificações da Google. Falta o teste do Paulo num iPhone e num Android.
+
+## D-111 — Resumo mensal da evolução (01/01/2027)
+- **Onde:** no topo do Progresso, "Resumo do mês". Por defeito mostra o último mês completo, com setas para os 6 meses anteriores e para o mês em curso ("Este mês, até agora"). `GET /atletas/{id}/resumo-mensal?mes=AAAA-MM`.
+- **Conteúdo** (`ww.resumo_mensal`):
+  - horas, voltas e carga contra o mês anterior (▲/▼ %);
+  - FTP estimado no início e no fim do mês (eFTP calculado só com as voltas até cada data);
+  - recordes do mês (melhor do mês acima de tudo o que havia antes);
+  - dias do plano cumpridos, aquém ou falhados;
+  - sessões de qualidade pelo "como correu?".
+- **Frases por regras** (sem LLM), com os limites em `resumo_mensal` no motor.yaml:
+  - FTP subiu, desceu ou manteve-se (±3 W);
+  - recordes;
+  - horas ±15% face ao mês anterior;
+  - cumprimento ≥ 85% (elogio) ou abaixo (sugere ajustar a disponibilidade);
+  - metade ou mais das sessões duras ou falhadas.
+- **Previsão para a prova:** "A este ritmo chegas a <prova> com cerca de X W". Usa a próxima prova A (ou a mais próxima) e a tendência do eFTP nas últimas 8 semanas.
+  - Só aparece com tendência positiva, com potenciómetro, e no mês atual ou no último mês completo.
+  - Limites: no máximo +0,5% do FTP por semana e 16 semanas para a frente. Apresentada como estimativa.
+- **Notificação do dia 1:** a notificação de manhã (D-110) junta "O resumo de <mês> está pronto no Progresso", se esse mês teve voltas.

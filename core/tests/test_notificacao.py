@@ -43,3 +43,8 @@ def test_hora_de_enviar():
     assert not hora_de_enviar("07:30", 7 * 60 + 29, d, None, CFG)
     assert not hora_de_enviar("07:30", 7 * 60 + 40, d, d, CFG)                     # já enviada hoje
     assert not hora_de_enviar("07:30", 7 * 60 + 30 + n.janela_envio_min, d, None, CFG)   # servidor parado de manhã
+
+
+def test_dia_1_lembra_o_resumo_do_mes():
+    m = mensagem_manha(None, papel=None, regresso=None, falta_como_correu=False, cfg=CFG, resumo_mes="dezembro de 2026")
+    assert m is not None and "resumo de dezembro de 2026" in m.corpo

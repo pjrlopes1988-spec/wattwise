@@ -396,6 +396,18 @@ class Notificacoes(_Base):
     servicos_permitidos: list[str]
 
 
+class ResumoMensal(_Base):
+    """Resumo mensal da evolução (D-111)."""
+    meses: int = Field(ge=1, le=24)
+    ftp_destaque_w: int = Field(ge=1)
+    variacao_destaque_pct: int = Field(ge=1)
+    cumprimento_bom_pct: int = Field(ge=0, le=150)
+    fracao_sessoes_duras_aviso: float = Field(gt=0, le=1)
+    semanas_tendencia: int = Field(ge=2, le=26)
+    max_pct_semana: float = Field(gt=0, le=5)
+    max_semanas_projecao: int = Field(ge=1, le=52)
+
+
 class Contas(_Base):
     """Contas de utilizador (D-078)."""
     senha_min_caracteres: int = Field(ge=8)
@@ -431,6 +443,7 @@ class Config(_Base):
     regresso: Regresso
     estagnacao: Estagnacao
     notificacoes: Notificacoes
+    resumo_mensal: ResumoMensal
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""

@@ -100,6 +100,16 @@ export interface Hoje {
   regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
   estimulo?: EstimuloJ | null;
 }
+/** Resumo mensal da evolução (D-111). */
+export interface ResumoMensal {
+  mes: string; nome: string; em_curso: boolean; meses: string[]; voltas: number; horas: number; carga: number; dias_treino: number;
+  anterior: { voltas: number; horas: number; carga: number };
+  recordes: { duracao_s: number; potencia: number; anterior: number; data: string }[];
+  eftp_inicio: number | null; eftp_fim: number | null;
+  cumprimento: { pct: number | null; cumpridos: number; aquem: number; acima: number; falhados: number } | null;
+  sessoes: Record<string, number>; destaques: string[];
+  projecao: { prova: string; data: string; ftp: number; ftp_agora: number } | null;
+}
 /** Notificação de manhã (D-110). */
 export interface EstadoNotificacoes { ativa: boolean; dispositivos: number; hora: string; horas: string[]; chave_publica: string }
 /** Regresso depois de uma paragem (D-106). */
@@ -296,6 +306,7 @@ export const api = {
   desligarNotificacoes: (id: number, endpoint?: string) =>
     pedir(`/atletas/${id}/notificacoes${endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : ''}`, { method: 'DELETE' }),
   testarNotificacoes: (id: number) => pedir<{ enviadas: number; falhadas: number }>(`/atletas/${id}/notificacoes/teste`, { method: 'POST' }),
+  resumoMensal: (id: number, mes?: string) => pedir<ResumoMensal>(`/atletas/${id}/resumo-mensal${mes ? `?mes=${mes}` : ''}`),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),
   progressoComCache: (id: number) => comCache(`progresso:${id}`, () => pedir<Progresso>(`/atletas/${id}/progresso`)),

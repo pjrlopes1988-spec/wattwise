@@ -20,7 +20,7 @@ class Mensagem:
 
 
 def mensagem_manha(t: Treino | None, *, papel: str | None, regresso: dict[str, Any] | None,
-                   falta_como_correu: bool, cfg: Config) -> Mensagem | None:
+                   falta_como_correu: bool, cfg: Config, resumo_mes: str | None = None) -> Mensagem | None:
     """None = não se envia (dia parado, ou descanso sem nada a lembrar)."""
     if regresso and regresso.get("fase") == "parado":
         return None
@@ -29,8 +29,10 @@ def mensagem_manha(t: Treino | None, *, papel: str | None, regresso: dict[str, A
         linhas.append(f"Regresso, dia {regresso['dia']} de {regresso['total']}: vai com calma.")
     if falta_como_correu:
         linhas.append("Diz como correu o treino de ontem: ajuda a acertar os próximos.")
+    if resumo_mes:
+        linhas.append(f"O resumo de {resumo_mes} está pronto no Progresso.")
     if t is None:
-        if not falta_como_correu and not cfg.notificacoes.enviar_no_descanso:
+        if not falta_como_correu and not resumo_mes and not cfg.notificacoes.enviar_no_descanso:
             return None
         return Mensagem("Hoje é dia de descanso", " ".join(linhas) or "Descansar também faz evoluir.")
     minutos = round(t.minutos)

@@ -38,6 +38,7 @@ from ww.estagnacao import Estimulo, avaliar_estagnacao
 from ww.ftp_proposta import Proposta, estado_sem_resposta
 from ww.ftp_proposta import avaliar as propor_ftp
 from ww.regresso import estado_regresso
+from ww.resumo_mensal import limites_mes, nome_mes, projetar_ftp, resumo_mes
 from ww.explicacao import explicar
 from ww.exportar import nome_ficheiro, para_erg, para_mrc, para_zwo
 from ww.fit.reader import ErroFIT, ler_bytes
@@ -1077,6 +1078,57 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             "bem_estar": {k: {"media_7d": t.media_7d, "media_28d": t.media_28d,
                               "serie": [[d.isoformat(), x] for d, x in t.serie]} for k, t in tendencias(bem, h, pr.dias_bem_estar).items()},
         }
+
+    # ------------------------------------------------------------ resumo mensal (D-111)
+    def meses_disponiveis(h: date) -> list[str]:
+        out, d = [], h.replace(day=1)
+        for _ in range(cfg.resumo_mensal.meses):
+            out.append(d.strftime("%Y-%m"))
+            d = (d - timedelta(days=1)).replace(day=1)
+        return out
+
+    @app.get("/atletas/{aid}/resumo-mensal", dependencies=[Depends(pago)])
+    def resumo_mensal(aid: int, mes: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
+                      s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        h = hoje_utc()
+        meses = meses_disponiveis(h)
+        mes = mes or meses[1]
+        if mes not in meses:
+            raise HTTPException(422, f"só os últimos {cfg.resumo_mensal.meses} meses")
+        ini, fim = limites_mes(mes)
+        ate = min(fim, h)
+        atleta = completar(atleta_de_json(reg.perfil), h, cfg)
+        lista = atividades(s, aid)
+        voltas = [Volta(a.data, a.duracao_s, a.carga, tuple((int(d), float(p)) for d, p in a.resumo.get("esforcos", [])),
+                        a.resumo.get("tempo_zonas_potencia")) for a in lista]
+        e0 = estimar_ate(s, aid, atleta, ini - timedelta(days=1)).historico
+        e1 = estimar_ate(s, aid, atleta, ate).historico
+        dias = dias_avaliaveis(s, aid, reg, ini, ate if ate < h else h - timedelta(days=1)) if ate >= ini else {}
+        cump = resumir_dias(list(dias.values()), cfg) if dias else None
+        sessoes: dict[str, int] = {}
+        for x in s.scalars(select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == aid, SessaoAvaliadaDB.data >= ini,
+                                                          SessaoAvaliadaDB.data <= ate)):
+            sessoes[x.resultado] = sessoes.get(x.resultado, 0) + 1
+        r = resumo_mes(voltas, mes, hoje=h, eftp_inicio=round(e0.ftp) if e0 else None,
+                       eftp_fim=round(e1.ftp) if e1 else None, cumprimento=cump, sessoes=sessoes, cfg=cfg)
+        projecao = None
+        prox = min((p for p in atleta.provas if p.data > h), key=lambda p: (p.prioridade != "A", p.data), default=None)
+        if prox is not None and atleta.equipamento.potenciometro and mes in meses[:2]:
+            antes = estimar_ate(s, aid, atleta, h - timedelta(weeks=cfg.resumo_mensal.semanas_tendencia)).historico
+            agora = estimar_ate(s, aid, atleta, h).historico
+            v = projetar_ftp(antes.ftp if antes else None, agora.ftp if agora else None, h, prox.data, cfg)
+            if v is not None:
+                projecao = {"prova": prox.nome, "data": prox.data.isoformat(), "ftp": v, "ftp_agora": round(agora.ftp)}
+        return {"mes": mes, "nome": nome_mes(mes), "em_curso": r.em_curso, "meses": meses,
+                "voltas": r.voltas, "horas": r.horas, "carga": round(r.carga), "dias_treino": r.dias_treino,
+                "anterior": {"voltas": r.anterior_voltas, "horas": r.anterior_horas, "carga": round(r.anterior_carga)},
+                "recordes": [{"duracao_s": x.duracao_s, "potencia": round(x.potencia), "anterior": round(x.anterior),
+                              "data": x.data.isoformat()} for x in r.recordes],
+                "eftp_inicio": r.eftp_inicio, "eftp_fim": r.eftp_fim,
+                "cumprimento": None if cump is None else {"pct": cump.pct, "cumpridos": cump.cumpridos, "aquem": cump.aquem,
+                                                          "acima": cump.acima, "falhados": cump.falhados},
+                "sessoes": r.sessoes, "destaques": list(r.destaques), "projecao": projecao}
 
     # ------------------------------------------------------------ plano e semana
 
@@ -2129,8 +2181,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         atleta = atleta_de_json(reg.perfil)
         tp = next((t for t in plano_de(reg, s).treinos() if t.data == d), None)
         t = treino_proposto(s, reg.id, d, tp) if tp is not None else None
+        mes_ant = nome_mes((d - timedelta(days=1)).strftime("%Y-%m")) if d.day == 1 else None
+        if mes_ant and not any(a.data.month == (d - timedelta(days=1)).month and a.data.year == (d - timedelta(days=1)).year
+                               for a in atividades(s, reg.id)):
+            mes_ant = None                  # mês sem voltas: não há resumo para ver
         return mensagem_manha(t, papel=tp.papel if tp else None, regresso=estado_regresso(atleta.paragem, d, cfg),
-                              falta_como_correu=falta_como_correu(s, reg, d - timedelta(days=1)), cfg=cfg)
+                              falta_como_correu=falta_como_correu(s, reg, d - timedelta(days=1)), cfg=cfg,
+                              resumo_mes=mes_ant)
 
     def enviar_notificacoes() -> int:
         """Corre de 5 em 5 min: a quem chegou a hora escolhida (hora de Portugal) e ainda não recebeu hoje."""
