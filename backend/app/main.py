@@ -17,7 +17,7 @@ from typing import Any, get_args
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
@@ -34,12 +34,16 @@ from ww.analise import Fisiologia, analisar
 from ww.config import Config, carregar as carregar_cfg
 from ww.dedup import AtividadeRef, procurar_duplicado
 from ww.eftp import EsforcoMax, esforcos_da_atividade, estimar
+from ww.estagnacao import Estimulo, avaliar_estagnacao
+from ww.ftp_proposta import Proposta, estado_sem_resposta
+from ww.ftp_proposta import avaliar as propor_ftp
+from ww.regresso import estado_regresso
 from ww.explicacao import explicar
 from ww.exportar import nome_ficheiro, para_erg, para_mrc, para_zwo
 from ww.fit.reader import ErroFIT, ler_bytes
 from ww.metrics.load import faixa_frescura, fator, serie_forma
 from ww.motor import EstadoAtleta, Feito, Questionario, SinaisDia, avaliar, decidir, guarda_rampa, reorganizar_semana
-from ww.perfil import (Atleta, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
+from ww.perfil import (Atleta, aplicar_ftp, Disciplina, FTPInvalido, Nivel, Sexo, PerfilInvalido, Prova, ambientes, agressividade, ciclo_sugerido,
                        completar, definir_ftp_manual, ftp_em_vigor, nivel_regras, onde_treina, tem_potencia, validar)
 from ww.plano import MudancaInvalida, Plano, TreinoPlaneado, aplicar_mudancas, escolher, gerar, mover_treino
 from ww.adaptacao import ajustes_por_tipo, classificar_sessao
@@ -530,18 +534,151 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             d += timedelta(days=1)
         return ctl, atl, por_dia
 
-    def eftp(s: Session, aid: int, atleta: Atleta, ate: date) -> float | None:
+    def estimar_ate(s: Session, aid: int, atleta: Atleta, ate: date) -> Any:
+        """eFTP só com as voltas até `ate` (para comparar com o passado, D-108)."""
         esf = [EsforcoMax(str(a.id), a.data, int(d), float(p), bool(a.resumo.get("qualidade_ok")))
-               for a in atividades(s, aid) for d, p in a.resumo.get("esforcos", [])]
-        r = estimar(esf, hoje=ate, inicio_epoca=date(ate.year, 1, 1), peso_kg=atleta.peso_kg, cfg=cfg)
+               for a in atividades(s, aid) if a.data <= ate for d, p in a.resumo.get("esforcos", [])]
+        return estimar(esf, hoje=ate, inicio_epoca=date(ate.year, 1, 1), peso_kg=atleta.peso_kg, cfg=cfg)
+
+    def eftp(s: Session, aid: int, atleta: Atleta, ate: date) -> float | None:
+        r = estimar_ate(s, aid, atleta, ate)
         return round(r.historico.ftp) if r.historico else None
+
+    # ---------- FTP automático (D-107) ----------
+    def _proposta_de_json(j: dict[str, Any]) -> Proposta:
+        return Proposta(date.fromisoformat(j["criada_em"]), j["ftp_atual"], j["ftp_proposto"], j["estimativa"],
+                        j["tipo"], j["motivo"], tuple(j["atividades"]))
+
+    def _proposta_json(p: Proposta) -> dict[str, Any]:
+        return {"criada_em": p.criada_em.isoformat(), "ftp_atual": p.ftp_atual, "ftp_proposto": round(p.ftp_proposto, 1),
+                "estimativa": round(p.estimativa, 1), "tipo": p.tipo, "motivo": p.motivo, "atividades": list(p.atividades)}
+
+    def avaliar_ftp(s: Session, reg: AtletaDB) -> None:
+        """Depois de entrarem voltas: propõe subir/descer o FTP; descidas sem resposta aplicam-se, subidas expiram."""
+        atleta = atleta_de_json(reg.perfil)
+        h = hoje_utc()
+        perfil = dict(reg.perfil)
+        if atleta.ftp is None or atleta.ftp_modo == "manual" or not atleta.equipamento.potenciometro:
+            perfil.pop("_proposta_ftp", None)
+            reg.perfil = perfil
+            return
+        pend = perfil.get("_proposta_ftp")
+        if pend:
+            estado = estado_sem_resposta(_proposta_de_json(pend), h, cfg)
+            if estado == "aplicada_automaticamente":
+                novo = aplicar_ftp(atleta, pend["ftp_proposto"], h, "eftp")
+                perfil = {**atleta_para_json(novo), **{k: v for k, v in perfil.items() if k.startswith("_") or k == "horas_semana"}}
+                perfil.pop("_proposta_ftp", None)
+                perfil["_aviso_ftp"] = {"em": h.isoformat(), "de": pend["ftp_atual"], "para": novo.ftp.valor}
+                reg.perfil = perfil
+                return
+            if estado == "expirada":
+                perfil.pop("_proposta_ftp", None)
+                perfil["_ftp_recusado_em"] = h.isoformat()
+                reg.perfil = perfil
+                return
+        recusa = perfil.get("_ftp_recusado_em")
+        if recusa and (h - date.fromisoformat(recusa)).days < cfg.eftp.dias_apos_recusa:
+            return
+        todas = atividades(s, reg.id)
+        com_pot = [a.data for a in todas if a.resumo.get("esforcos")]
+        r = estimar_ate(s, reg.id, atleta, h)
+        limiar_ok = s.scalar(select(func.count()).select_from(SessaoAvaliadaDB).where(
+            SessaoAvaliadaDB.atleta_id == reg.id, SessaoAvaliadaDB.data >= h - timedelta(days=28),
+            SessaoAvaliadaDB.tipo.in_(["limiar", "sweetspot"]), SessaoAvaliadaDB.resultado.in_(["bem", "facil"]))) or 0
+        prop = propor_ftp(atleta.ftp.valor, r.historico, por_atividade=r.por_atividade,
+                       confirmado_por_treinos_limiar=limiar_ok >= 2, hoje=h, cfg=cfg,
+                       dias_com_dados_potencia=(h - min(com_pot)).days if com_pot else 0, modo=atleta.ftp_modo)
+        if prop is None:
+            perfil.pop("_proposta_ftp", None)
+        else:
+            j = _proposta_json(prop)
+            if pend and pend["tipo"] == j["tipo"]:
+                j["criada_em"] = pend["criada_em"]          # o prazo de resposta não recomeça
+            perfil["_proposta_ftp"] = j
+        reg.perfil = perfil
+
+    class RespostaFTP(BaseModel):
+        aceitar: bool
+
+    @app.post("/atletas/{aid}/ftp/proposta", dependencies=[Depends(dono)])
+    def responder_ftp(aid: int, body: RespostaFTP, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        pend = reg.perfil.get("_proposta_ftp")
+        if not pend:
+            raise HTTPException(404, "não há proposta de FTP")
+        h = hoje_utc()
+        perfil = {k: v for k, v in reg.perfil.items() if k != "_proposta_ftp"}
+        if body.aceitar:
+            novo = aplicar_ftp(atleta_de_json(reg.perfil), pend["ftp_proposto"], h, "eftp")
+            perfil = {**atleta_para_json(novo), **{k: v for k, v in perfil.items() if k.startswith("_") or k == "horas_semana"}}
+            pendentes.add(aid)             # alvos em watts dos treinos enviados mudam
+        else:
+            perfil["_ftp_recusado_em"] = h.isoformat()
+        reg.perfil = perfil
+        s.commit()
+        return {"ftp": reg.perfil["ftp"]}
+
+    def proposta_ftp_json(reg: AtletaDB) -> dict[str, Any] | None:
+        p = reg.perfil.get("_proposta_ftp")
+        if not p:
+            return None
+        return {**p, "responder_ate": (date.fromisoformat(p["criada_em"]) + timedelta(days=cfg.eftp.dias_para_resposta)).isoformat()}
+
+    def aviso_ftp_json(reg: AtletaDB) -> dict[str, Any] | None:
+        a = reg.perfil.get("_aviso_ftp")
+        return a if a and (hoje_utc() - date.fromisoformat(a["em"])).days <= 7 else None
+
+    # ---------- estagnação (D-108) ----------
+    def estimulo_de(reg: AtletaDB) -> Estimulo | None:
+        j = reg.perfil.get("_estimulo")
+        if not j:
+            return None
+        return Estimulo(date.fromisoformat(j["inicio"]), date.fromisoformat(j["fim"]), tuple(j["tipos"]), j["enfase"],
+                        bool(j["teste"]), date.fromisoformat(j["criado_em"]))
+
+    def avaliar_estimulo(s: Session, reg: AtletaDB) -> None:
+        atleta = atleta_de_json(reg.perfil)
+        if not atleta.equipamento.potenciometro:
+            return
+        h = hoje_utc()
+        e = cfg.estagnacao
+        antes_d = h - timedelta(weeks=e.semanas_sem_progresso)
+        antes, agora = estimar_ate(s, reg.id, atleta, antes_d).historico, estimar_ate(s, reg.id, atleta, h).historico
+        if antes is None or agora is None:
+            return
+        cumpr = resumir_dias(list(dias_avaliaveis(s, reg.id, reg, antes_d, h - timedelta(days=1)).values()), cfg).pct
+        tipos: dict[str, int] = {}
+        for x in s.scalars(select(SessaoAvaliadaDB).where(SessaoAvaliadaDB.atleta_id == reg.id,
+                                                          SessaoAvaliadaDB.data >= antes_d)):
+            tipos[x.tipo] = tipos.get(x.tipo, 0) + 1
+        ultimo = max((x.data for x in agora.esforcos), default=None)
+        novo = avaliar_estagnacao(antes.ftp, agora.ftp, cumpr, tipos, h, estimulo_de(reg), ultimo, cfg)
+        if novo is not None:
+            reg.perfil = {**reg.perfil, "_estimulo": {
+                "inicio": novo.inicio.isoformat(), "fim": novo.fim.isoformat(), "tipos": list(novo.tipos),
+                "enfase": novo.enfase, "teste": novo.teste, "criado_em": novo.criado_em.isoformat(),
+                "eftp_antes": round(antes.ftp), "eftp_agora": round(agora.ftp), "semanas": e.semanas_sem_progresso}}
+            replanear(reg, s)
+
+    def estimulo_json(reg: AtletaDB) -> dict[str, Any] | None:
+        j = reg.perfil.get("_estimulo")
+        return j if j and hoje_utc() <= date.fromisoformat(j["fim"]) else None
+
+    def depois_de_importar(s: Session, reg: AtletaDB) -> None:
+        """FTP automático e estagnação: correm sempre que entram voltas novas (D-107, D-108)."""
+        for f in (avaliar_ftp, avaliar_estimulo):
+            try:
+                f(s, reg)
+            except Exception:
+                logging.getLogger("wattwise").exception("%s falhou (atleta %s)", f.__name__, reg.id)
 
     def plano_de(reg: AtletaDB, s: Session) -> Plano:
         atleta = completar(atleta_de_json(reg.perfil), hoje_utc(), cfg)
         meta = reg.perfil.get("_plano", {})
         inicio = date.fromisoformat(meta["inicio"]) if meta else hoje_utc()
         p = gerar(atleta, lib, cfg, inicio=inicio, condicao_inicial=meta.get("ctl", 0.0), fadiga_inicial=meta.get("atl", 0.0),
-                  ajustes=ajustes_do_atleta(s, reg.id)[0])
+                  ajustes=ajustes_do_atleta(s, reg.id)[0], estimulo=estimulo_de(reg))
         mud = [(date.fromisoformat(a), date.fromisoformat(b)) for a, b in reg.perfil.get("_mudancas", [])]
         return aplicar_mudancas(p, mud, cfg, frozenset(atleta.dias_indisponiveis))[0] if mud else p
 
@@ -719,6 +856,40 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         except PerfilInvalido as e:
             raise HTTPException(422, str(e))
         reg.perfil = novo
+        replanear(reg, s)
+        s.commit()
+        return {"ok": True}
+
+    # ---------- paragem: doença, lesão, pausa (D-106) ----------
+    class NovaParagem(BaseModel):
+        inicio: date
+        fim: date
+        motivo: str
+
+    @app.put("/atletas/{aid}/paragem", dependencies=[Depends(dono)])
+    def paragem(aid: int, body: NovaParagem, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        h, r = hoje_utc(), cfg.regresso
+        if body.motivo not in ("doenca", "lesao", "pausa"):
+            raise HTTPException(422, "motivo: doença, lesão ou pausa")
+        if body.fim < body.inicio:
+            raise HTTPException(422, "o último dia parado não pode ser antes do primeiro")
+        if (body.fim - body.inicio).days + 1 > r.max_dias_paragem or body.inicio < h - timedelta(days=r.max_dias_paragem):
+            raise HTTPException(422, f"no máximo {r.max_dias_paragem} dias")
+        if body.fim > h + timedelta(days=30):
+            raise HTTPException(422, "marca no máximo até 30 dias à frente; depois atualizas")
+        reg.perfil = {**reg.perfil, "paragem": {"inicio": body.inicio.isoformat(), "fim": body.fim.isoformat(),
+                                                "motivo": body.motivo}}
+        s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= h))
+        replanear(reg, s)
+        s.commit()
+        return {"regresso": estado_regresso(atleta_de_json(reg.perfil).paragem, h, cfg)}
+
+    @app.delete("/atletas/{aid}/paragem", dependencies=[Depends(dono)])
+    def apagar_paragem(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        reg.perfil = {**reg.perfil, "paragem": None}
+        s.execute(delete(DecisaoDB).where(DecisaoDB.atleta_id == aid, DecisaoDB.data >= hoje_utc()))
         replanear(reg, s)
         s.commit()
         return {"ok": True}
@@ -1032,7 +1203,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "frescura_pct": round(pct, 1) if pct is not None else None, "condicao": round(ctl, 1),
                 "feitas": [feita_json(a) for a in do_dia],
                 "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None)),
-                "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d)}
+                "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d),
+                "regresso": estado_regresso(atleta.paragem, d, cfg), "proposta_ftp": proposta_ftp_json(reg),
+                "aviso_ftp": aviso_ftp_json(reg), "estimulo": estimulo_json(reg)}
 
     # ---------- galeria e troca do treino do dia (D-081) ----------
     LEVES = ("recuperacao", "resistencia")
@@ -1171,6 +1344,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             reg_a, dup, resumo = importar_fit(s, reg, dados, "ficheiro", rpe=rpe)
         except ErroFIT as e:
             raise HTTPException(422, str(e))
+        s.flush()
+        if dup is None:
+            depois_de_importar(s, reg)
         s.commit()
         return {"id": reg_a.id, "duplicado_de": int(dup.id) if dup else None, "carga": reg_a.carga, **resumo}
 
@@ -1636,6 +1812,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                     avaliar_dia(s, reg.id, dia_a)
                 except Exception:
                     logging.getLogger("wattwise").exception("avaliação da sessão falhou (atleta %s, %s)", reg.id, dia_a)
+            depois_de_importar(s, reg)
             replanear(reg, s)
         s.commit()
         return {"importadas": len(importadas), "atividades": importadas, "ignoradas": ignoradas, "erros": erros,

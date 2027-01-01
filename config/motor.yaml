@@ -58,6 +58,7 @@ eftp:
   subida_sem_confirmacao_max_pct: 3.0
   alteracao_minima_pct: 1.0      # abaixo disto não se incomoda o atleta
   dias_para_resposta: 3          # depois: aplica descidas, nunca subidas
+  dias_apos_recusa: 14           # o atleta recusou: não volta a propor durante 14 dias (D-107)
   # Proteção contra descidas por sessões não máximas (D-034)
   descida_minimo_dias_dados: 42  # sem 6 semanas de dados de potência na app, não se propõem descidas
   descida_max_pct: 5.0           # cada proposta desce no máximo 5%
@@ -306,3 +307,31 @@ progresso:
   dias_recordes: 28                  # recorde: melhor dos últimos 28 dias acima de todo o histórico anterior
   dias_zonas: 28
   dias_bem_estar: 28
+
+# Regresso depois de uma paragem (doença, lesão, pausa) (D-106). A VALIDAR com o Paulo.
+regresso:
+  faixas:                         # dias parado → dias só leves, depois dias com intensidade mais baixa
+    - {ate_dias: 3, leves: 1, progressivos: 3}
+    - {ate_dias: 7, leves: 3, progressivos: 7}
+    - {ate_dias: 14, leves: 5, progressivos: 10}
+    - {ate_dias: 366, leves: 7, progressivos: 14}
+  fator_doenca: 1.5               # doença ou lesão: fase leve 50% mais longa
+  minutos_max_leves: 60           # dias leves: no máximo 60 min, sem intensidade
+  reducao_dificuldade: 1          # dias progressivos: sessões-chave 1 nível abaixo
+  fator_carga_semana: 0.8         # semanas com dias de regresso: 80% da carga-alvo
+  max_dias_paragem: 60
+
+# Estagnação: FTP parado apesar de cumprir o plano → bloco com outro estímulo (D-108). A VALIDAR.
+estagnacao:
+  semanas_sem_progresso: 8        # compara o eFTP de hoje com o de há 8 semanas
+  min_progresso_pct: 1.0          # subir menos do que 1% conta como parado
+  cumprimento_minimo_pct: 75      # abaixo disto o problema é a regularidade, não o estímulo
+  min_sessoes_chave: 4            # sessões de qualidade avaliadas nas 8 semanas, no mínimo
+  semanas_bloco: 3
+  semanas_entre_blocos: 6         # depois de um bloco, pelo menos 6 semanas até ao seguinte
+  intensos: [vo2max, anaerobio]
+  fracao_intensos_para_limiar: 0.5   # se metade ou mais foi VO2/anaeróbio, o bloco é de limiar
+  blocos:
+    vo2max: [vo2max, anaerobio, vo2max]
+    limiar: [limiar, sweetspot, limiar]
+  dias_sem_esforco_max: 42        # sem esforço máximo há 6 semanas: o bloco começa com um teste

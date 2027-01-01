@@ -77,6 +77,7 @@ class ModeloPotenciaCritica(_Base):
 
 
 class Eftp(_Base):
+    dias_apos_recusa: int = Field(ge=0, le=180)
     metodo: Literal["morton_1_esforco", "morton_3p", "monod_2p"]
     duracoes_curva_s: list[int]
     janela_perfil_dias: int = Field(gt=0)
@@ -353,6 +354,36 @@ class Adaptacao(_Base):
     dias_avaliar_apos_sinc: int = Field(ge=0, le=14)
 
 
+class FaixaRegresso(_Base):
+    ate_dias: int = Field(ge=1)
+    leves: int = Field(ge=0)
+    progressivos: int = Field(ge=0)
+
+
+class Regresso(_Base):
+    """Regresso depois de uma paragem (D-106)."""
+    faixas: list[FaixaRegresso]
+    fator_doenca: float = Field(ge=1, le=3)
+    minutos_max_leves: int = Field(ge=20, le=180)
+    reducao_dificuldade: int = Field(ge=0, le=3)
+    fator_carga_semana: float = Field(gt=0, le=1)
+    max_dias_paragem: int = Field(ge=1, le=366)
+
+
+class Estagnacao(_Base):
+    """Quando o FTP não sobe, muda-se o estímulo (D-108)."""
+    semanas_sem_progresso: int = Field(ge=2, le=26)
+    min_progresso_pct: float = Field(ge=0, le=10)
+    cumprimento_minimo_pct: int = Field(ge=0, le=100)
+    semanas_bloco: int = Field(ge=1, le=8)
+    semanas_entre_blocos: int = Field(ge=0, le=26)
+    fracao_intensos_para_limiar: float = Field(gt=0, le=1)
+    intensos: list[str]
+    blocos: dict[str, list[str]]
+    dias_sem_esforco_max: int = Field(ge=7, le=180)
+    min_sessoes_chave: int = Field(ge=0)
+
+
 class Contas(_Base):
     """Contas de utilizador (D-078)."""
     senha_min_caracteres: int = Field(ge=8)
@@ -385,6 +416,8 @@ class Config(_Base):
     cumprimento: Cumprimento
     execucao: Execucao
     adaptacao: Adaptacao
+    regresso: Regresso
+    estagnacao: Estagnacao
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""

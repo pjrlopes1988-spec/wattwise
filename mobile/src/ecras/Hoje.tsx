@@ -6,6 +6,7 @@ import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 import { api, Avaliacao, ComCache, EventoNivel, Execucao, Hoje as HojeJ, mensagemCumprimento, resumoFeita, ROT_RESULTADO, ROT_TIPO, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
+import { AvisoEstimulo, AvisoFTP, AvisoRegresso, CartaoPropostaFTP, MarcarParagem } from '../componentes/Autonomia';
 import { cor, letra, sombra } from '../tema';
 
 const ESTADOS = {
@@ -81,6 +82,10 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       </View>
 
       {r.offline ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>Sem rede: a mostrar o plano guardado.</T> : null}
+      {h.regresso ? <AvisoRegresso r={h.regresso} /> : null}
+      {h.proposta_ftp ? <CartaoPropostaFTP atleta={atleta} p={h.proposta_ftp} aoResponder={carregar} /> : null}
+      {h.aviso_ftp && !h.proposta_ftp ? <AvisoFTP de={h.aviso_ftp.de} para={h.aviso_ftp.para} /> : null}
+      {h.estimulo ? <AvisoEstimulo e={h.estimulo} /> : null}
 
       {h.feitas?.length ? (
         <Cartao estilo={{ gap: 8 }}>
@@ -224,6 +229,8 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       ) : null}
       </>
       )}
+
+      <MarcarParagem atleta={atleta} regresso={h.regresso} hoje={h.data} aoMudar={carregar} />
 
       {h.frescura_pct !== null ? (
         <Cartao>

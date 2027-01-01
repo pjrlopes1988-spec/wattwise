@@ -827,3 +827,45 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - os dias passados saem da lista;
   - as decisões diárias de hoje em diante são limpas, para não ficarem presas ao plano antigo.
 - **Pedidos:** `POST/DELETE /atletas/{id}/plano/mover` e `PUT /atletas/{id}/indisponiveis`. `/plano` devolve `indisponiveis` e `mudancas`.
+
+## D-106 — Regresso depois de uma paragem (01/01/2027)
+- **Marcar a paragem:** no Hoje, "Estou doente, lesionado ou de pausa": motivo (doença, lesão, pausa), desde e até. `PUT/DELETE /atletas/{id}/paragem`.
+  - No máximo 60 dias parado e até 30 dias à frente.
+  - Fica no perfil (`paragem`). Guardar limpa as decisões diárias de hoje em diante e refaz o plano.
+- **Regras** (`regresso` em motor.yaml, **a validar pelo Paulo**):
+  - dias parados: sem treino;
+  - depois, dias **leves** (≤ 60 min, sem sessões-chave) e dias **progressivos** (sessões-chave 1 nível abaixo);
+  - semanas com regresso: 80% da carga-alvo;
+  - doença e lesão: fase leve 50% mais longa.
+
+  | Dias parado | Dias leves | Dias progressivos |
+  |---|---|---|
+  | até 3 | 1 | 3 |
+  | até 7 | 3 | 7 |
+  | até 14 | 5 | 10 |
+  | mais | 7 | 14 |
+- **Hoje:** mostra "Regresso · dia X de N" ou "estás parado até…".
+
+## D-107 — FTP automático (01/01/2027)
+- O motor já tinha a regra das propostas (`ftp_proposta.py`, spec 6.1/7.6); agora o servidor usa-a **sempre que entram voltas** (sincronização com o Intervals ou ficheiro).
+- **Quando não propõe:** modo manual, sem potenciómetro ou sem FTP.
+- **Resposta do atleta:**
+  - proposta pendente: cartão "O teu FTP pode subir / parece ter descido" no Hoje, com "Subir o FTP / Aceitar" ou "Agora não" (`POST /atletas/{id}/ftp/proposta`);
+  - sem resposta em 3 dias: descidas aplicam-se (aviso no Hoje durante 7 dias), subidas expiram;
+  - recusa ou subida expirada: não volta a propor durante `eftp.dias_apos_recusa` = 14 dias.
+- **Treinos de limiar confirmam subidas:** ≥ 2 sessões de limiar ou sweet spot com resultado "bem"/"fácil" nos últimos 28 dias.
+- **FTP aceite:** fonte "eftp" e novo registo no histórico. Se o atleta não tinha histórico, o FTP antigo fica a valer "desde sempre", para as voltas antigas não mudarem (`perfil.aplicar_ftp`). O FTP manual mantém o comportamento de D-071.
+
+## D-108 — Estagnação: mudar o estímulo (01/01/2027)
+- `estagnacao.avaliar_estagnacao` corre depois de cada importação.
+- **Conta como estagnação quando:**
+  - o eFTP de hoje sobe menos de 1% face ao de há 8 semanas (eFTP calculado só com as voltas até essa data);
+  - o cumprimento do plano nesse período é ≥ 75% (abaixo disso o problema é a regularidade);
+  - há ≥ 4 sessões de qualidade avaliadas.
+- **Bloco de 3 semanas, a começar na segunda seguinte:**
+  - quem fez sobretudo limiar/sweet spot passa a VO2máx/anaeróbio;
+  - quem fez metade ou mais de VO2/anaeróbio passa a limiar/sweet spot;
+  - só nas fases base e construção (não mexe na fase específica nem na afinação para provas);
+  - sem esforço máximo há mais de 42 dias, a 1.ª semana tem um teste de FTP, que depois alimenta a proposta de FTP (D-107).
+- Entre blocos, pelo menos 6 semanas. O Hoje explica o bloco e o calendário mostra a nota "bloco de estímulo".
+- Os valores estão em `estagnacao` no motor.yaml, **a validar pelo Paulo**.

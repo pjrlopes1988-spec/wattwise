@@ -97,7 +97,16 @@ export interface Hoje {
   frescura_pct: number | null; condicao: number;
   treino_proposto: TreinoDia | null; trocado: boolean; aviso_troca: string | null;
   feitas?: Feita[]; cumprimento?: Cumprimento | null; avaliacao?: Avaliacao | null; evento?: EventoNivel | null;
+  regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
+  estimulo?: EstimuloJ | null;
 }
+/** Regresso depois de uma paragem (D-106). */
+export interface Regresso { fase: 'parado' | 'leve' | 'progressivo'; dia: number; total: number; motivo: 'doenca' | 'lesao' | 'pausa'; inicio: string; fim: string }
+/** Proposta de novo FTP (D-107). */
+export interface PropostaFTP { criada_em: string; ftp_atual: number; ftp_proposto: number; estimativa: number; tipo: 'subida' | 'descida';
+  motivo: 'novo_esforco' | 'subida_confirmada' | 'subida_limitada_aguarda_confirmacao' | 'sem_esforcos_recentes'; responder_ate: string }
+/** Bloco de estímulo quando o FTP estagna (D-108). */
+export interface EstimuloJ { inicio: string; fim: string; tipos: string[]; enfase: string; teste: boolean; eftp_antes: number; eftp_agora: number; semanas: number }
 export interface Guia { objetivo: string; ajuda: string[]; como: string[]; sensacao: string; dicas: string[] }
 export interface TreinoGaleria {
   id: string; nome: string; subtitulo: string; tipo: string; ambiente: 'indoor' | 'outdoor'; minutos: number; carga: number;
@@ -274,6 +283,11 @@ export const api = {
   desfazerMudancas: (id: number) => pedir(`/atletas/${id}/plano/mover`, { method: 'DELETE' }),
   indisponiveis: (id: number, datas: string[]) =>
     pedir<{ datas: string[] }>(`/atletas/${id}/indisponiveis`, { method: 'PUT', body: JSON.stringify({ datas }) }),
+  paragem: (id: number, corpo: { inicio: string; fim: string; motivo: string }) =>
+    pedir<{ regresso: Regresso | null }>(`/atletas/${id}/paragem`, { method: 'PUT', body: JSON.stringify(corpo) }),
+  apagarParagem: (id: number) => pedir(`/atletas/${id}/paragem`, { method: 'DELETE' }),
+  responderFTP: (id: number, aceitar: boolean) =>
+    pedir(`/atletas/${id}/ftp/proposta`, { method: 'POST', body: JSON.stringify({ aceitar }) }),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),
   progressoComCache: (id: number) => comCache(`progresso:${id}`, () => pedir<Progresso>(`/atletas/${id}/progresso`)),

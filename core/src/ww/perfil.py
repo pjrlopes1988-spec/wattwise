@@ -66,6 +66,17 @@ class RegistoFTP:
 
 
 @dataclass(frozen=True)
+class Paragem:
+    """O atleta parou de treinar (D-106). `fim` = último dia parado."""
+    inicio: date
+    fim: date
+    motivo: Literal["doenca", "lesao", "pausa"]
+
+    def dias(self) -> int:
+        return (self.fim - self.inicio).days + 1
+
+
+@dataclass(frozen=True)
 class Etapa:
     """Um dia de uma prova por etapas (D-062)."""
     data: date
@@ -139,6 +150,7 @@ class Atleta:
     ftp_modo: ModoFTP = "automatico"
     outras_disciplinas: tuple[Disciplina, ...] = ()   # também as faz (D-104)
     dias_indisponiveis: tuple[date, ...] = ()           # dias em que não pode treinar (D-105)
+    paragem: "Paragem | None" = None                    # a última paragem (doença, lesão, pausa) (D-106)
 
     def idade(self, em: date) -> int:
         d = self.data_nascimento
@@ -323,5 +335,16 @@ def definir_ftp_manual(a: Atleta, valor: float, data: date, cfg: Config,
         dif = (valor - eftp) / eftp * 100
         if abs(dif) > e.ftp_manual_aviso_diferenca_pct:
             avisos.append(f"diferenca_grande_eftp:{dif:+.0f}%")
-    hist = tuple(r for r in a.historico_ftp if r.data != data) + (RegistoFTP(data, float(valor), "atleta"),)
-    return replace(a, ftp=Valor(float(valor), "atleta"), historico_ftp=tuple(sorted(hist, key=lambda r: r.data))), tuple(avisos)
+    return aplicar_ftp(a, valor, data, "atleta", arredondar=False, guardar_anterior=False), tuple(avisos)
+
+
+def aplicar_ftp(a: Atleta, valor: float, data: date, fonte: Fonte, arredondar: bool = True,
+                guardar_anterior: bool = True) -> Atleta:
+    """Novo FTP a partir de `data` (manual, teste ou proposta aceite, D-107); o histórico anterior não muda."""
+    v = float(round(valor)) if arredondar else float(valor)
+    base = a.historico_ftp
+    if guardar_anterior and not base and a.ftp is not None and a.ftp.valor != v:
+        # sem histórico, o FTP antigo passa a valer "desde sempre": as voltas antigas não mudam
+        base = (RegistoFTP(date(1900, 1, 1), a.ftp.valor, a.ftp.fonte),)
+    hist = tuple(r for r in base if r.data != data) + (RegistoFTP(data, v, fonte),)
+    return replace(a, ftp=Valor(v, fonte), historico_ftp=tuple(sorted(hist, key=lambda r: r.data)))

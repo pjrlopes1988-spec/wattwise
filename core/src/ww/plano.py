@@ -22,7 +22,7 @@ import itertools
 import math
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from ww.config import Config
 from ww.metrics.load import fator
@@ -30,6 +30,9 @@ from ww.perfil import (Ambiente, Atleta, Etapa, Prova, agressividade, ambientes,
                        ha_prova_por_diante, nivel_regras,
                        precisa_de_teste, semanas_de_carga, tem_potencia)
 from ww.treinos import Passo, Treino, biblioteca
+
+if TYPE_CHECKING:
+    from ww.estagnacao import Estimulo
 
 Fase = Literal["base", "construcao", "especifico", "recuperacao", "afinacao"]
 FASES_CARGA = ("base", "construcao", "especifico")
@@ -351,7 +354,9 @@ def gerar(
     condicao_inicial: float = 0.0,
     fadiga_inicial: float = 0.0,
     ajustes: dict[str, int] | None = None,
+    estimulo: "Estimulo | None" = None,
 ) -> Plano:
+    from ww.regresso import janela_regresso
     c = cfg.plano
     nivel = nivel_regras(atleta, inicio, cfg)
     potencia = atleta.equipamento.potenciometro
@@ -398,6 +403,10 @@ def gerar(
     rampa = c.rampa_condicao_semana[nivel] * agr.rampa_fator      # nunca acima do máximo do nível
     dif_max = int(c.dificuldade_max[nivel])
     indisponiveis = set(atleta.dias_indisponiveis)      # o atleta não pode treinar (D-105)
+    # paragem (doença, lesão, pausa): sem treino, depois dias leves e dias progressivos (D-106)
+    jr = janela_regresso(atleta.paragem, cfg) if atleta.paragem else None
+    if jr:
+        indisponiveis |= jr.parado
     libs = {"outdoor": biblioteca(lib, "outdoor"), "indoor": biblioteca(lib, "indoor")}
 
     def tem_pot(d: date) -> bool:
@@ -465,6 +474,14 @@ def gerar(
         else:
             ref = ultima_carga if ultima_carga is not None else 7 * (ctl + rampa / k7)
             alvo = ref * (agr.fator_recuperacao if fase == "recuperacao" else c.fator_afinacao)
+        em_regresso = bool(jr and set(datas_semana) & (jr.leves | jr.progressivos))
+        if em_regresso:
+            alvo *= cfg.regresso.fator_carga_semana
+            notas.append("regresso depois da paragem: carga mais baixa")
+        em_estimulo = (estimulo is not None and estimulo.inicio <= seg <= estimulo.fim
+                       and fase in ("base", "construcao"))
+        if em_estimulo:
+            notas.append(f"bloco de estímulo: {estimulo.enfase}")
 
         # --- dias disponíveis nesta semana
         datas = [seg + timedelta(days=d) for d in range(7)]
@@ -481,6 +498,9 @@ def gerar(
             disp.pop(d, None)
         for d in faceis & set(disp):
             disp[d] = min(disp[d], 45)          # dia a seguir à prova: só recuperação
+        if jr:
+            for d in jr.leves & set(disp):
+                disp[d] = min(disp[d], cfg.regresso.minutos_max_leves)
         for d in sem_intensidade & set(disp):
             disp[d] = min(disp[d], cp.duracao_max_antes_min)   # véspera(s): curto e fácil
         max_treino = 7 - int(c.dias_descanso_min[nivel]) - len(dias_prova)  # as provas contam
@@ -512,7 +532,8 @@ def gerar(
             # provas B, C e D contam como sessão-chave dessa semana
             n_chave = max(0, n_chave - sum(cp.conta_como_sessao_chave[p.prioridade] for p in provas_sem
                                            if p.prioridade != "A"))
-            com_teste = teste is not None and i == 0
+            com_teste = (teste is not None and i == 0) or bool(em_estimulo and estimulo.teste
+                                                                and seg == estimulo.inicio)
             if com_teste:
                 n_chave = max(n_chave, 1)
             # disciplina desta semana (D-104): a da próxima prova; sem provas por diante, a principal
@@ -524,6 +545,8 @@ def gerar(
                 return discs[(i + j) % len(discs)]
 
             def tipos_de(j: int) -> list[str]:
+                if em_estimulo:
+                    return list(estimulo.tipos)
                 return (getattr(c.tipos_por_fase.especifico, disc_de(j)) if fase == "especifico"
                         else getattr(c.tipos_por_fase, fase, []))
             tipos = sorted({t for j in range(len(discs)) for t in tipos_de(j)}, key=lambda t: tipos_de(0).index(t)
@@ -537,7 +560,7 @@ def gerar(
                 return max(c.duracao_minima_sessao_chave_min, min(curtos) if curtos else 10**4)
 
             cand = [d for d in disp if d != longo and disp[d] >= minimo_dia(d)
-                    and d not in sem_intensidade and d not in faceis]
+                    and d not in sem_intensidade and d not in faceis and not (jr and d in jr.leves)]
             if com_teste and len(cand) > 1:
                 # o teste não é o primeiro treino do plano: antes, pelo menos um treino fácil
                 cand = [d for d in cand if d != min(disp)]
@@ -564,6 +587,8 @@ def gerar(
                     if fase != "afinacao" else 1
                 if fase != "afinacao" and ajustes and tipo in ajustes:     # o que o atleta tem conseguido (D-103)
                     dif_alvo = max(1, min(dif_max, dif_alvo + ajustes[tipo]))
+                if jr and d in jr.progressivos:
+                    dif_alvo = max(1, dif_alvo - cfg.regresso.reducao_dificuldade)
                 # o teste não depende do nível (é sempre o mesmo protocolo)
                 t = _escolher_treino(libs[amb(d)], tipo, disp[d], 5 if tipo == "teste" else dif_alvo,
                                      5 if tipo == "teste" else dif_max, tem_pot(d), mais_leve=fase == "afinacao",
