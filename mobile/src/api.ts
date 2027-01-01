@@ -100,6 +100,8 @@ export interface Hoje {
   regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
   estimulo?: EstimuloJ | null;
 }
+/** Notificação de manhã (D-110). */
+export interface EstadoNotificacoes { ativa: boolean; dispositivos: number; hora: string; horas: string[]; chave_publica: string }
 /** Regresso depois de uma paragem (D-106). */
 export interface Regresso { fase: 'parado' | 'leve' | 'progressivo'; dia: number; total: number; motivo: 'doenca' | 'lesao' | 'pausa'; inicio: string; fim: string }
 /** Proposta de novo FTP (D-107). */
@@ -288,6 +290,12 @@ export const api = {
   apagarParagem: (id: number) => pedir(`/atletas/${id}/paragem`, { method: 'DELETE' }),
   responderFTP: (id: number, aceitar: boolean) =>
     pedir(`/atletas/${id}/ftp/proposta`, { method: 'POST', body: JSON.stringify({ aceitar }) }),
+  notificacoes: (id: number) => pedir<EstadoNotificacoes>(`/atletas/${id}/notificacoes`),
+  guardarNotificacoes: (id: number, corpo: { subscricao?: unknown; hora?: string }) =>
+    pedir<EstadoNotificacoes>(`/atletas/${id}/notificacoes`, { method: 'PUT', body: JSON.stringify(corpo) }),
+  desligarNotificacoes: (id: number, endpoint?: string) =>
+    pedir(`/atletas/${id}/notificacoes${endpoint ? `?endpoint=${encodeURIComponent(endpoint)}` : ''}`, { method: 'DELETE' }),
+  testarNotificacoes: (id: number) => pedir<{ enviadas: number; falhadas: number }>(`/atletas/${id}/notificacoes/teste`, { method: 'POST' }),
   planoComCache: (id: number) => comCache(`plano:${id}`, () => api.plano(id)),
   atletaComCache: (id: number) => comCache(`atleta:${id}`, () => api.atleta(id)),
   progressoComCache: (id: number) => comCache(`progresso:${id}`, () => pedir<Progresso>(`/atletas/${id}/progresso`)),

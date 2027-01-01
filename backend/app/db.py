@@ -105,6 +105,24 @@ class TokenIntervalsDB(Base):
     ambitos: Mapped[str] = mapped_column(String(200))
 
 
+class SubscricaoPushDB(Base):
+    """Um telemóvel/navegador que recebe a notificação de manhã (D-110). O endpoint é do serviço de notificações."""
+    __tablename__ = "subscricoes_push"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    atleta_id: Mapped[int] = mapped_column(ForeignKey("atletas.id", ondelete="CASCADE"), index=True)
+    endpoint: Mapped[str] = mapped_column(String(2048), unique=True)
+    p256dh: Mapped[str] = mapped_column(String(200))
+    auth: Mapped[str] = mapped_column(String(100))
+    criada: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class ChaveServidorDB(Base):
+    """Chaves geradas pelo servidor (ex.: VAPID das notificações, D-110), guardadas cifradas com WATTWISE_CHAVE_CIFRA."""
+    __tablename__ = "chaves_servidor"
+    nome: Mapped[str] = mapped_column(String(50), primary_key=True)
+    valor_cifrado: Mapped[str] = mapped_column(String(1000))
+
+
 class BemEstarDB(Base):
     __tablename__ = "bem_estar"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

@@ -384,6 +384,18 @@ class Estagnacao(_Base):
     min_sessoes_chave: int = Field(ge=0)
 
 
+class Notificacoes(_Base):
+    """Notificação de manhã por Web Push (D-110)."""
+    hora_padrao: str = Field(pattern=r"^\d{2}:\d{2}$")
+    horas: list[str]
+    fuso: str
+    janela_envio_min: int = Field(ge=5, le=240)
+    intervalo_verificacao_min: int = Field(ge=1, le=60)
+    enviar_no_descanso: bool
+    validade_horas: int = Field(ge=1, le=24)
+    servicos_permitidos: list[str]
+
+
 class Contas(_Base):
     """Contas de utilizador (D-078)."""
     senha_min_caracteres: int = Field(ge=8)
@@ -418,6 +430,7 @@ class Config(_Base):
     adaptacao: Adaptacao
     regresso: Regresso
     estagnacao: Estagnacao
+    notificacoes: Notificacoes
     pagamentos: Pagamentos
     progresso: Progresso
     versao: str = ""

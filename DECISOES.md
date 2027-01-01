@@ -875,3 +875,30 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Paragens de 1 a 3 dias** (ex.: constipação): 2 dias leves. Proposta do Claude, a confirmar pelo Paulo.
 - **Depois da fase leve:** mantém-se 1 semana (3 dias nas paragens curtas) com as sessões-chave 1 nível abaixo.
 - **Doença ou lesão:** o regresso deixa de ser mais longo (`fator_doenca` 1,0), porque estes dias já são os do Paulo. Substitui a tabela de D-106.
+
+## D-110 — Notificação de manhã (Web Push) (01/01/2027)
+- **Fontes oficiais** (webkit.org, "Web Push for Web Apps on iOS and iPadOS" e "Meet Web Push"; MDN Push API):
+  - no iPhone/iPad funciona a partir do iOS 16.4, **só com a app adicionada ao ecrã principal**;
+  - a autorização tem de ser pedida num toque do utilizador;
+  - não é preciso conta de programador da Apple;
+  - cada envio tem de mostrar uma notificação (`userVisibleOnly`), senão a subscrição é revogada.
+  - Android/Chrome e computador usam o mesmo Push API normal, com VAPID.
+- **Chaves VAPID:** geradas pelo próprio servidor na 1.ª utilização e guardadas cifradas na base de dados (`chaves_servidor`), com a `WATTWISE_CHAVE_CIFRA` que o Render já gera. O Paulo não precisa de configurar nada. O envio é feito com a biblioteca `pywebpush`.
+- **Perfil → "Notificação de manhã":**
+  - ligar, escolher a hora (06:00–09:00, 12:00, 18:00; por defeito 07:30, hora de Portugal), enviar uma de teste, desligar;
+  - no iPhone fora do ecrã principal, explica como adicionar;
+  - se as notificações estiverem bloqueadas, explica onde as autorizar.
+- **Conteúdo** (`ww.notificacao`):
+  - "Hoje: <treino>" com o tipo, a duração e "Responde à manhã para confirmar o treino";
+  - em dia de prova: "Dia de prova";
+  - durante o regresso: "Regresso, dia X de N";
+  - se ficou por responder o "como correu?" da sessão de qualidade de ontem, junta esse lembrete;
+  - nada nos dias parados, nem nos dias de descanso sem nada a lembrar.
+- **Envio:**
+  - verificação de 5 em 5 min, no máximo uma vez por dia;
+  - passados 90 min da hora escolhida, já não se envia nesse dia (ex.: servidor reiniciado);
+  - validade de 12 h no serviço de notificações;
+  - dispositivos que o serviço diz já não existirem (404/410) são apagados.
+- **Segurança:** o servidor só aceita endereços https dos serviços de notificações conhecidos (Apple, Google, Mozilla, Microsoft, em motor.yaml), para nunca fazer pedidos para endereços escolhidos por terceiros.
+- **Privacidade:** política atualizada (01/01/2027). A mensagem vai cifrada até ao aparelho e o serviço de notificações não a lê.
+- **Não testado num telemóvel real:** o Chromium de testes não tem o serviço de notificações da Google. Falta o teste do Paulo num iPhone e num Android.

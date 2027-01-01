@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
-from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
+from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ChaveServidorDB, SubscricaoPushDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
                     RecuperacaoDB, SessaoAvaliadaDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
 from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
@@ -68,7 +68,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
               intervals_oauth_cliente: str | None = None, chave_cifra: str | None = None,
               url_site: str | None = None, stripe: Any = None, stripe_segredo_webhook: str | None = None,
               precos_stripe: dict[str, str] | None = None, pagamentos_obrigatorios: bool | None = None,
-              isentos: tuple[str, ...] | None = None, pagamentos_desde: datetime | None = None) -> FastAPI:
+              isentos: tuple[str, ...] | None = None, pagamentos_desde: datetime | None = None,
+              enviar_push: Any = None, agora_utc: Any = None) -> FastAPI:
     from fastapi.middleware.cors import CORSMiddleware
 
     cfg = cfg or carregar_cfg()
@@ -91,9 +92,20 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                     except Exception:   # nunca deixar o ciclo morrer por uma falha
                         logging.getLogger("wattwise").exception("sincronização com o Intervals.icu falhou")
             tarefa = asyncio.create_task(ciclo())
+        tarefa_n = None
+        if sinc_auto:
+            async def ciclo_notificacoes() -> None:
+                while True:
+                    await asyncio.sleep(cfg.notificacoes.intervalo_verificacao_min * 60)
+                    try:
+                        await asyncio.to_thread(app_.state.enviar_notificacoes)
+                    except Exception:
+                        logging.getLogger("wattwise").exception("notificações de manhã falharam")
+            tarefa_n = asyncio.create_task(ciclo_notificacoes())
         yield
-        if tarefa:
-            tarefa.cancel()
+        for t in (tarefa, tarefa_n):
+            if t:
+                t.cancel()
 
     app = FastAPI(title="Wattwise API", version="0.1.0", lifespan=ciclo_de_vida)
     app.state.sessoes = Sessao
@@ -2044,6 +2056,163 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     app.add_middleware(EnviarDepois)
 
     app.state.sincronizar_agora = sincronizar_agora
+
+    # ------------------------------------------------------------ notificação de manhã (D-110)
+    import base64 as _b64
+    import json as _json
+    from urllib.parse import urlparse
+    from zoneinfo import ZoneInfo
+
+    from ww.notificacao import hora_de_enviar, mensagem_manha
+
+    relogio_utc = agora_utc or (lambda: datetime.now(timezone.utc))
+    chaves_vapid: dict[str, str] = {}
+
+    def vapid() -> tuple[str, str]:
+        """(privada DER base64url, pública base64url). Gerada uma vez e guardada cifrada na base de dados."""
+        if not chaves_vapid:
+            with Sessao() as s:
+                reg = s.get(ChaveServidorDB, "vapid")
+                if reg is None:
+                    from cryptography.hazmat.primitives import serialization
+                    from cryptography.hazmat.primitives.asymmetric import ec
+                    k = ec.generate_private_key(ec.SECP256R1())
+                    der = k.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
+                                          serialization.NoEncryption())
+                    priv = _b64.urlsafe_b64encode(der).rstrip(b"=").decode()
+                    reg = ChaveServidorDB(nome="vapid", valor_cifrado=cifra().encrypt(priv.encode()).decode())
+                    s.add(reg)
+                    s.commit()
+                priv = cifra().decrypt(reg.valor_cifrado.encode()).decode()
+            from cryptography.hazmat.primitives import serialization
+            chave = serialization.load_der_private_key(_b64.urlsafe_b64decode(priv + "=" * (-len(priv) % 4)), None)
+            pub = chave.public_key().public_bytes(serialization.Encoding.X962,  # type: ignore[union-attr]
+                                                  serialization.PublicFormat.UncompressedPoint)
+            chaves_vapid.update(privada=priv, publica=_b64.urlsafe_b64encode(pub).rstrip(b"=").decode())
+        return chaves_vapid["privada"], chaves_vapid["publica"]
+
+    def _enviar_push_real(sub: dict[str, Any], dados: str) -> int:
+        from pywebpush import WebPushException, webpush
+        try:
+            r = webpush(sub, dados, vapid_private_key=vapid()[0],
+                        vapid_claims={"sub": url_site or "https://wattwisecycling.app"},
+                        ttl=cfg.notificacoes.validade_horas * 3600, timeout=10)
+            return int(getattr(r, "status_code", 201))
+        except WebPushException as e:
+            return int(e.response.status_code) if e.response is not None else 0
+
+    push = enviar_push or _enviar_push_real
+
+    def enviar_a(s: Session, aid: int, titulo: str, corpo: str) -> tuple[int, int]:
+        """Envia a todos os dispositivos do atleta; os que o serviço diz já não existirem (404/410) são apagados."""
+        dados = _json.dumps({"titulo": titulo, "corpo": corpo, "url": "/"}, ensure_ascii=False)
+        ok = falhou = 0
+        for sub in s.scalars(select(SubscricaoPushDB).where(SubscricaoPushDB.atleta_id == aid)).all():
+            estado = push({"endpoint": sub.endpoint, "keys": {"p256dh": sub.p256dh, "auth": sub.auth}}, dados)
+            if 200 <= estado < 300:
+                ok += 1
+            else:
+                falhou += 1
+                if estado in (404, 410):
+                    s.delete(sub)
+        s.commit()
+        return ok, falhou
+
+    def falta_como_correu(s: Session, reg: AtletaDB, ontem: date) -> bool:
+        voltas = [a for a in atividades(s, reg.id) if a.data == ontem]
+        if not voltas or any(a.resumo.get("rpe") for a in voltas):
+            return False
+        tp = next((t for t in plano_de(reg, s).treinos() if t.data == ontem), None)
+        return tp is not None and tp.papel in ("sessao_chave", "teste")
+
+    def mensagem_do_dia(s: Session, reg: AtletaDB, d: date) -> Any:
+        atleta = atleta_de_json(reg.perfil)
+        tp = next((t for t in plano_de(reg, s).treinos() if t.data == d), None)
+        t = treino_proposto(s, reg.id, d, tp) if tp is not None else None
+        return mensagem_manha(t, papel=tp.papel if tp else None, regresso=estado_regresso(atleta.paragem, d, cfg),
+                              falta_como_correu=falta_como_correu(s, reg, d - timedelta(days=1)), cfg=cfg)
+
+    def enviar_notificacoes() -> int:
+        """Corre de 5 em 5 min: a quem chegou a hora escolhida (hora de Portugal) e ainda não recebeu hoje."""
+        n = cfg.notificacoes
+        local = relogio_utc().astimezone(ZoneInfo(n.fuso))
+        dia, minuto = local.date(), local.hour * 60 + local.minute
+        total = 0
+        with Sessao() as s:
+            for aid in sorted(set(s.scalars(select(SubscricaoPushDB.atleta_id)))):
+                reg = s.get(AtletaDB, aid)
+                if reg is None:
+                    continue
+                cfg_n = reg.perfil.get("_notificacoes") or {}
+                ultimo = cfg_n.get("enviada_em")
+                if not hora_de_enviar(cfg_n.get("hora", n.hora_padrao), minuto, dia,
+                                      date.fromisoformat(ultimo) if ultimo else None, cfg):
+                    continue
+                reg.perfil = {**reg.perfil, "_notificacoes": {**cfg_n, "enviada_em": dia.isoformat()}}
+                s.commit()                       # marca antes de enviar: nunca duas vezes no mesmo dia
+                try:
+                    m = mensagem_do_dia(s, reg, dia)
+                    if m is not None:
+                        total += enviar_a(s, aid, m.titulo, m.corpo)[0]
+                except Exception:
+                    logging.getLogger("wattwise").exception("notificação de manhã falhou (atleta %s)", aid)
+        return total
+
+    app.state.enviar_notificacoes = enviar_notificacoes
+
+    class Subscricao(BaseModel):
+        endpoint: str = Field(max_length=2048)
+        keys: dict[str, str]
+
+    class Notificacoes(BaseModel):
+        subscricao: Subscricao | None = None
+        hora: str | None = None
+
+    @app.get("/atletas/{aid}/notificacoes", dependencies=[Depends(dono)])
+    def ver_notificacoes(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        n = s.scalar(select(func.count()).select_from(SubscricaoPushDB).where(SubscricaoPushDB.atleta_id == aid)) or 0
+        return {"ativa": n > 0, "dispositivos": n, "hora": (reg.perfil.get("_notificacoes") or {}).get("hora", cfg.notificacoes.hora_padrao),
+                "horas": cfg.notificacoes.horas, "chave_publica": vapid()[1]}
+
+    @app.put("/atletas/{aid}/notificacoes", dependencies=[Depends(dono)])
+    def ativar_notificacoes(aid: int, body: Notificacoes, s: Session = Depends(bd)) -> dict[str, Any]:
+        reg = obter(s, aid)
+        if body.hora is not None:
+            if body.hora not in cfg.notificacoes.horas:
+                raise HTTPException(422, "hora inválida")
+            reg.perfil = {**reg.perfil, "_notificacoes": {**(reg.perfil.get("_notificacoes") or {}), "hora": body.hora}}
+        if body.subscricao is not None:
+            u = urlparse(body.subscricao.endpoint)
+            host = (u.hostname or "").lower()
+            # só serviços de notificações conhecidos: o servidor nunca faz pedidos para endereços escolhidos por terceiros
+            if u.scheme != "https" or not any(host == d or host.endswith("." + d) for d in cfg.notificacoes.servicos_permitidos):
+                raise HTTPException(422, "serviço de notificações desconhecido")
+            k = body.subscricao.keys
+            if not k.get("p256dh") or not k.get("auth") or len(k["p256dh"]) > 200 or len(k["auth"]) > 100:
+                raise HTTPException(422, "subscrição inválida")
+            sub = s.scalars(select(SubscricaoPushDB).where(SubscricaoPushDB.endpoint == body.subscricao.endpoint)).first()
+            if sub is None:
+                s.add(SubscricaoPushDB(atleta_id=aid, endpoint=body.subscricao.endpoint, p256dh=k["p256dh"], auth=k["auth"]))
+            else:
+                sub.atleta_id, sub.p256dh, sub.auth = aid, k["p256dh"], k["auth"]
+        s.commit()
+        return ver_notificacoes(aid, s)
+
+    @app.delete("/atletas/{aid}/notificacoes", dependencies=[Depends(dono)])
+    def desligar_notificacoes(aid: int, endpoint: str | None = Query(None), s: Session = Depends(bd)) -> dict[str, Any]:
+        q = delete(SubscricaoPushDB).where(SubscricaoPushDB.atleta_id == aid)
+        if endpoint:
+            q = q.where(SubscricaoPushDB.endpoint == endpoint)
+        s.execute(q)
+        s.commit()
+        return {"ok": True}
+
+    @app.post("/atletas/{aid}/notificacoes/teste", dependencies=[Depends(dono)])
+    def testar_notificacoes(aid: int, s: Session = Depends(bd)) -> dict[str, Any]:
+        obter(s, aid)
+        ok, falhou = enviar_a(s, aid, "Wattwise", "As notificações estão ligadas. Até amanhã de manhã!")
+        return {"enviadas": ok, "falhadas": falhou}
 
     # ------------------------------------------------------------ exportação de treinos e RGPD
 

@@ -335,3 +335,18 @@ estagnacao:
     vo2max: [vo2max, anaerobio, vo2max]
     limiar: [limiar, sweetspot, limiar]
   dias_sem_esforco_max: 42        # sem esforço máximo há 6 semanas: o bloco começa com um teste
+
+# Notificação de manhã (Web Push, D-110). No iPhone só com a app no ecrã principal (iOS 16.4+, webkit.org).
+notificacoes:
+  hora_padrao: "07:30"
+  horas: ["06:00", "06:30", "07:00", "07:30", "08:00", "08:30", "09:00", "12:00", "18:00"]
+  fuso: Europe/Lisbon
+  janela_envio_min: 90            # passada 1 h 30 da hora escolhida, já não se envia nesse dia
+  intervalo_verificacao_min: 5
+  enviar_no_descanso: false       # dia de descanso: só se houver "como correu?" por responder
+  validade_horas: 12              # telemóvel desligado: a notificação espera no máximo 12 h
+  servicos_permitidos:            # o servidor só envia para estes serviços de notificações (Apple, Google, Mozilla, Microsoft)
+    - push.apple.com
+    - fcm.googleapis.com
+    - push.services.mozilla.com
+    - notify.windows.com

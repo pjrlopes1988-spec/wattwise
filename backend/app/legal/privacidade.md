@@ -1,6 +1,6 @@
 # Política de Privacidade, Wattwise
 
-Última atualização: 30/12/2026
+Última atualização: 01/01/2027
 
 ## 1. Quem somos
 
@@ -51,6 +51,11 @@ Intervals.icu (OAuth): nunca te pedimos a palavra-passe nem a chave do Intervals
 - Os dados do cartão são tratados pelo Stripe e **nunca passam pela Wattwise**
 - Da tua subscrição guardamos só o identificador de cliente do Stripe, o estado (ativa, cancelada…) e a data de renovação
 
+### Notificação de manhã (só se a ligares)
+
+- O endereço que o teu telemóvel ou navegador cria para receber notificações, com as chaves para as cifrar
+- A hora a que a queres receber
+
 ### Não recolhemos
 
 - Contactos, fotografias ou a localização do telemóvel
@@ -88,6 +93,8 @@ podes trocar o treino. A Wattwise não é um médico: quando os teus sinais o ju
 - **Stripe:** só se subscreveres, para tratar o pagamento.
 - **Resend (envio de emails):** para enviar os emails da conta (recuperar a palavra-passe). Recebe o teu endereço de email e o conteúdo da mensagem, nunca os teus dados de treino ou de saúde. É uma empresa dos EUA e guarda estes dados nos EUA durante 30 dias, com as garantias do RGPD (cláusulas contratuais-tipo da Comissão Europeia).
 
+- **Serviço de notificações do teu telemóvel ou navegador** (Apple, Google, Mozilla ou Microsoft, conforme o aparelho): só se ligares a notificação de manhã, para a fazer chegar ao telemóvel. A mensagem (o treino do dia) vai cifrada desde a Wattwise até ao teu aparelho, e esse serviço não a consegue ler. Vê apenas o endereço do teu aparelho e a hora do envio.
+
 Não usamos serviços de estatísticas, redes de publicidade nem intermediários de dados.
 
 ## 5. Base legal (RGPD)
@@ -115,6 +122,7 @@ legal, mas sem estes dados a app não consegue funcionar.
 - Podes desligá-lo quando quiseres, no Perfil da Wattwise ou nas definições do Intervals.icu
 - Quando desligas, deixamos de ir buscar dados e retiramos do teu calendário os treinos futuros que lá pusemos
 - Podes cancelar a subscrição quando quiseres, em Perfil → Gerir subscrição
+- A notificação de manhã é opcional; podes desligá-la no Perfil ou nas definições de notificações do telemóvel
 
 ## 8. Apagar os teus dados
 
