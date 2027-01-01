@@ -52,6 +52,7 @@ class SinaisDia:
     frescura_pct: float | None = None
     frescura: float | None = None        # absoluta (Condição de ontem − Fadiga de ontem)
     condicao: float | None = None
+    sono_qualidade: int | None = None    # 1 ótimo … 4 mau, como no Intervals.icu (D-112)
 
 
 @dataclass(frozen=True)
@@ -116,11 +117,14 @@ def avaliar(s: SinaisDia, anterior: EstadoAtleta, cfg: Config) -> tuple[Prontida
         sinais.append(Sinal("fc_repouso_alta", round(lb.media7 or 0, 1), round(lb.faixa_sup or 0, 1),
                             forte=s.fc_repouso.alerta))
 
-    # Sono
-    if s.sono_h is None:
+    # Sono: horas e, se houver, a qualidade (D-112)
+    if s.sono_h is None and s.sono_qualidade is None:
         falta.append("sono")
-    elif s.sono_h < cfg.recuperacao.sono_curto_h:
+    elif s.sono_h is not None and s.sono_h < cfg.recuperacao.sono_curto_h:
         sinais.append(Sinal("sono_curto", s.sono_h, cfg.recuperacao.sono_curto_h))
+    if s.sono_qualidade is not None and s.sono_qualidade >= m.sono_qualidade_mau \
+            and not any(x.codigo == "sono_curto" for x in sinais):
+        sinais.append(Sinal("sono_mau", s.sono_qualidade, m.sono_qualidade_mau))
 
     # Questionário
     if q is None:

@@ -99,6 +99,14 @@ export interface Hoje {
   feitas?: Feita[]; cumprimento?: Cumprimento | null; avaliacao?: Avaliacao | null; evento?: EventoNivel | null;
   regresso?: Regresso | null; proposta_ftp?: PropostaFTP | null; aviso_ftp?: { em: string; de: number; para: number } | null;
   estimulo?: EstimuloJ | null;
+  prontidao?: ProntidaoJ;
+}
+/** O que o motor viu hoje: sono, VFC, FC de repouso e sensações, com a origem (D-112). */
+export interface ProntidaoJ {
+  sono: { horas: number | null; qualidade: number | null; fonte: 'intervals' | 'atleta' | null };
+  vfc: { ms: number | null; estado: string } | null;
+  fc_repouso: { bpm: number | null; estado: string } | null;
+  sensacoes: { cansaco: number | null; dores: number | null; stress: number | null; humor: number | null; fonte: 'intervals' | 'atleta' } | null;
 }
 /** Resumo mensal da evolução (D-111). */
 export interface ResumoMensal {

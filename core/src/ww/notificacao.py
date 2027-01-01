@@ -20,7 +20,8 @@ class Mensagem:
 
 
 def mensagem_manha(t: Treino | None, *, papel: str | None, regresso: dict[str, Any] | None,
-                   falta_como_correu: bool, cfg: Config, resumo_mes: str | None = None) -> Mensagem | None:
+                   falta_como_correu: bool, cfg: Config, resumo_mes: str | None = None,
+                   ajuste: str | None = None) -> Mensagem | None:
     """None = não se envia (dia parado, ou descanso sem nada a lembrar)."""
     if regresso and regresso.get("fase") == "parado":
         return None
@@ -38,8 +39,27 @@ def mensagem_manha(t: Treino | None, *, papel: str | None, regresso: dict[str, A
     minutos = round(t.minutos)
     if papel == "prova":
         return Mensagem(f"Dia de prova: {t.nome}", " ".join(["Boa prova!", *linhas]))
-    corpo = f"{t.subtitulo or t.nome} · {minutos} min. Responde à manhã para confirmar o treino."
+    if ajuste:
+        corpo = f"{t.subtitulo or t.nome} · {minutos} min. Treino ajustado: {ajuste}."
+    else:
+        corpo = f"{t.subtitulo or t.nome} · {minutos} min. Responde à manhã para confirmar o treino."
     return Mensagem(f"Hoje: {t.nome}", " ".join([corpo, *linhas]))
+
+
+CURTO = {
+    "vfc_abaixo": "VFC abaixo do normal", "fc_repouso_alta": "FC de repouso alta", "sono_curto": "pouco sono",
+    "sono_mau": "sono de má qualidade", "cansaco": "cansaço", "dores": "dores musculares", "stress": "stress",
+    "humor": "humor em baixo", "frescura_negativa": "fadiga acumulada", "frescura_muito_negativa": "muita fadiga acumulada",
+    "doenca": "doença",
+}
+
+
+def motivo_curto(codigos: list[str]) -> str | None:
+    """Os sinais que mudaram o treino, numa frase curta para a notificação (D-112)."""
+    xs = [CURTO[c] for c in codigos if c in CURTO]
+    if not xs:
+        return None
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " e " + xs[-1]
 
 
 def hora_de_enviar(hora: str, minuto_local: int, dia_local: date, ultimo_envio: date | None, cfg: Config) -> bool:

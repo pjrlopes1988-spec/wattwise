@@ -921,3 +921,22 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
   - Só aparece com tendência positiva, com potenciómetro, e no mês atual ou no último mês completo.
   - Limites: no máximo +0,5% do FTP por semana e 16 semanas para a frente. Apresentada como estimativa.
 - **Notificação do dia 1:** a notificação de manhã (D-110) junta "O resumo de <mês> está pronto no Progresso", se esse mês teve voltas.
+
+## D-112 — Prontidão automática a partir do relógio (01/01/2027)
+- **Objetivo:** o treino do dia ajusta-se sozinho com o que o relógio mandou para o Intervals.icu, mesmo que o atleta não responda à manhã.
+- **O que já entrava** (D-074/D-090): VFC, FC de repouso, FC média no sono, horas de sono.
+- **Novo:** qualidade do sono (`sleepQuality`) e as sensações `fatigue`, `soreness`, `stress`, `mood`. São campos oficiais do esquema `Wellness` da API (https://intervals.icu/api/v1/docs).
+- **Escalas:** no Intervals vão de 1 a 4 e 1 é o melhor:
+  - dores: 1 baixo … 4 extremo;
+  - humor: 1 ótimo … 4 mal-disposto.
+  - A fonte é o fórum oficial (tópico "Graphing Wellness Data", resposta do autor).
+  - Passam para a escala 1–5 do questionário com mapas no motor.yaml: cansaço/dores/stress [1,3,4,5]; humor [5,4,3,1]. Assim "alto" e "mal-disposto" já contam como sinal, como a resposta 4/5 ou 2/5 na Wattwise.
+  - `motivation` não entra: o questionário da Wattwise não a tem.
+- **Sono de má qualidade** (4) é um sinal novo, `sono_mau`. Não soma se já houver o sinal "pouco sono", para não contar o mesmo sono duas vezes.
+- **A resposta do atleta manda:**
+  - o que responde na Wattwise apaga a marca "intervals" desses campos;
+  - a sincronização seguinte já não lhes mexe;
+  - altera a regra de D-076, que não copiava as sensações.
+- **Ecrã Hoje:** cartão "Como acordaste" com sono, VFC, FC de repouso e sensações, a origem ("do teu relógio, via Intervals.icu") e se isso mudou o treino. O botão passa a "Do relógio · mudar" quando as sensações vieram do Intervals.
+- **Notificação da manhã:** corre a decisão do dia antes de enviar. Se o treino foi ajustado diz porquê, por exemplo "Treino ajustado: VFC abaixo do normal e pouco sono".
+- **Privacidade:** a política de privacidade lista os novos campos importados.

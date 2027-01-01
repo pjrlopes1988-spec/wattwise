@@ -6,6 +6,7 @@ import Svg, { Circle, Polyline, Rect } from 'react-native-svg';
 import { api, Avaliacao, ComCache, EventoNivel, Execucao, Hoje as HojeJ, mensagemCumprimento, resumoFeita, ROT_RESULTADO, ROT_TIPO, Treino } from '../api';
 import { Blocos, Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Logo, T } from '../componentes/base';
 import { GuiaTreino } from '../componentes/GuiaTreino';
+import { CartaoProntidao } from '../componentes/Prontidao';
 import { AvisoEstimulo, AvisoFTP, AvisoRegresso, CartaoPropostaFTP, MarcarParagem } from '../componentes/Autonomia';
 import { cor, letra, sombra } from '../tema';
 
@@ -77,7 +78,7 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
         <Pressable accessibilityRole="button" onPress={abrirManha}
           style={[{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: cor.superficie }, sombra]}>
           <Icone nome={h.dados_em_falta.includes('questionario') ? 'lua' : 'check'} cor={h.dados_em_falta.includes('questionario') ? cor.tinta : cor.ok} tamanho={15} espessura={2.4} />
-          <T estilo={{ fontFamily: letra.semi, fontSize: 12.5 }}>{h.dados_em_falta.includes('questionario') ? 'Responder à manhã' : 'Manhã respondida'}</T>
+          <T estilo={{ fontFamily: letra.semi, fontSize: 12.5 }}>{h.dados_em_falta.includes('questionario') ? 'Responder à manhã' : h.prontidao?.sensacoes?.fonte === 'intervals' ? 'Do relógio · mudar' : 'Manhã respondida'}</T>
         </Pressable>
       </View>
 
@@ -86,6 +87,7 @@ export function Hoje({ atleta, data, abrirManha, abrirGaleria }:
       {h.proposta_ftp ? <CartaoPropostaFTP atleta={atleta} p={h.proposta_ftp} aoResponder={carregar} /> : null}
       {h.aviso_ftp && !h.proposta_ftp ? <AvisoFTP de={h.aviso_ftp.de} para={h.aviso_ftp.para} /> : null}
       {h.estimulo ? <AvisoEstimulo e={h.estimulo} /> : null}
+      {h.prontidao ? <CartaoProntidao p={h.prontidao} h={h} /> : null}
 
       {h.feitas?.length ? (
         <Cartao estilo={{ gap: 8 }}>

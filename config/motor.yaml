@@ -235,6 +235,10 @@ motor:
   frescura_abs_vermelho: -40
   questionario_limiar_mau: 4         # cansaço, dores musculares, stress (1–5): ≥ isto → sinal
   humor_limiar_mau: 2                # humor/motivação (1–5): ≤ isto → sinal
+  # Sensações registadas no Intervals.icu (escala 1–4, 1 = melhor; confirmado pelo autor no fórum oficial) (D-112)
+  sono_qualidade_mau: 4              # qualidade do sono 4 ("má") → sinal
+  intervals_pior_mais_alto: [1, 3, 4, 5]   # cansaço/dores/stress 1 baixo, 2 médio, 3 alto, 4 extremo → escala 1–5
+  intervals_humor: [5, 4, 3, 1]            # humor 1 ótimo, 2 bom, 3 ok, 4 mal-disposto → escala 1–5
   sinais_para_vermelho: 2            # 2 ou mais sinais → vermelho
   # Ações
   amarelo_fator_carga: 0.75          # amarelo: versão mais fácil com até 75% da carga

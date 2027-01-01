@@ -11,6 +11,7 @@ from typing import Any
 
 SINAIS = {
     "sono_curto": "dormiste {valor} h (abaixo de {limiar} h)",
+    "sono_mau": "o teu sono foi de má qualidade",
     "vfc_abaixo": "a tua VFC está abaixo do teu normal ({valor} ms)",
     "fc_repouso_alta": "a tua FC de repouso está acima do normal ({valor})",
     "cansaco": "indicaste cansaço {valor}/5",

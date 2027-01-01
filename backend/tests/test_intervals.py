@@ -296,8 +296,10 @@ def test_importa_so_medicoes_vfc_fc_repouso_e_sono(falso):
     assert j["dias_bem_estar"] == 1
     be = c.get(f"/atletas/{aid}/exportar").json()["bem_estar"]
     assert be == [{"data": "2026-12-03", "rmssd": 62.5, "fonte_vfc": "intervals", "fc_repouso": 48, "sono_h": 7.5,
-                   "origem": {"rmssd": "intervals", "fc_repouso": "intervals", "sono_h": "intervals"}}]
-    # as escalas subjetivas do Intervals (dores, humor…) não se copiam: o questionário é o da Wattwise
+                   "dores": 4, "humor": 4,
+                   "origem": {"rmssd": "intervals", "fc_repouso": "intervals", "sono_h": "intervals",
+                              "dores": "intervals", "humor": "intervals"}}]
+    # D-112: as sensações do Intervals (1–4, 1 = melhor) entram já na escala 1–5 da Wattwise
 
 
 def test_questionario_da_manha_nao_apaga_o_que_veio_do_intervals(falso):

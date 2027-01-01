@@ -38,7 +38,8 @@ Só recolhemos o que é preciso para te dar o treino. Os dados vêm de ti ou, se
 ### Do Intervals.icu (só se ligares a tua conta)
 
 - As tuas voltas de ciclismo (ficheiros originais)
-- VFC, frequência cardíaca de repouso, frequência cardíaca média durante o sono e horas de sono
+- VFC, frequência cardíaca de repouso, frequência cardíaca média durante o sono, horas e qualidade do sono
+- O cansaço, as dores musculares, o stress e o humor que registares lá (o que respondes na Wattwise prevalece)
 - Nome, sexo, data de nascimento, peso, FTP e frequências cardíacas, para preencher o perfil
 - O peso mais recente que registares no Intervals.icu, para manter o perfil atualizado (só se não o tiveres escrito na Wattwise depois disso)
 

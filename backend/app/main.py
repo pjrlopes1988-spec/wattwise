@@ -1190,6 +1190,9 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         if body.rmssd is not None:
             dados["fonte_vfc"] = fonte
         dados.update(novo)                                  # questionário
+        for k in ("cansaco", "dores", "stress", "humor"):   # respondido na Wattwise: a sincronização já não lhe mexe
+            if novo.get(k) is not None:
+                origem.pop(k, None)
         if origem:
             dados["origem"] = origem
         else:
@@ -1235,7 +1238,22 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 doente_desde = None
         ctl, atl, cond_dia = forma_ate(s, aid, d)
         pct = ((ctl - atl) / ctl * 100) if ctl >= cfg.carga_forma.condicao_minima_para_pct else None
-        sinais = SinaisDia(d, lb_vfc, est_fcr, v.get("sono_h") if v else None, q, pct, frescura=ctl - atl, condicao=ctl)
+        sinais = SinaisDia(d, lb_vfc, est_fcr, v.get("sono_h") if v else None, q, pct, frescura=ctl - atl, condicao=ctl,
+                           sono_qualidade=v.get("sono_qualidade") if v else None)
+        orig = (v or {}).get("origem", {})
+        sens = {k: v.get(k) for k in ("cansaco", "dores", "stress", "humor")} if v else {}
+        prontidao = {
+            "sono": {"horas": v.get("sono_h") if v else None, "qualidade": v.get("sono_qualidade") if v else None,
+                     "fonte": "intervals" if orig.get("sono_h") == "intervals" else ("atleta" if v and v.get("sono_h") else None)},
+            "vfc": None if lb_vfc is None else {"ms": round(lb_vfc.em_ms(lb_vfc.media7) or 0, 1) if lb_vfc.media7 is not None else None,
+                                                 "estado": lb_vfc.estado},
+            "fc_repouso": None if est_fcr is None else {"bpm": round(est_fcr.linha_base.media7, 1)
+                                                        if est_fcr.linha_base.media7 is not None else None,
+                                                        "estado": est_fcr.linha_base.estado},
+            "sensacoes": None if not any(x is not None for x in sens.values()) else {
+                **sens, "fonte": "intervals" if all(orig.get(k) == "intervals" for k, x in sens.items() if x is not None)
+                else "atleta"},
+        }
         pront, _ = avaliar(sinais, EstadoAtleta(doente_desde if d != doente_desde else None), cfg)
         semana_verif = {sx.inicio + timedelta(days=k) for sx in p.semanas if sx.verificar_prontidao for k in range(7)}
         dec = decidir(tp, pront, lib, cfg, verificar_prontidao=d in semana_verif)
@@ -1268,6 +1286,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                 "feitas": [feita_json(a) for a in do_dia],
                 "cumprimento": cumprimento_json(do_dia, carga_proposta(s, aid, d, None)),
                 "avaliacao": avaliacao_json(s, aid, d), "evento": evento_do_dia(s, aid, d),
+                "prontidao": prontidao,
                 "regresso": estado_regresso(atleta.paragem, d, cfg), "proposta_ftp": proposta_ftp_json(reg),
                 "aviso_ftp": aviso_ftp_json(reg), "estimulo": estimulo_json(reg)}
 
@@ -1786,7 +1805,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         """VFC, FC de repouso e sono do Intervals. Não sobrepõe o que o atleta escreveu (D-076)."""
         n = 0
         for w in lista:
-            med = medicoes_do_dia(w)
+            med = medicoes_do_dia(w, (cfg.motor.intervals_pior_mais_alto, cfg.motor.intervals_humor))
             if not med or not w.get("id"):
                 continue
             d = date.fromisoformat(str(w["id"])[:10])
@@ -2115,7 +2134,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
     from urllib.parse import urlparse
     from zoneinfo import ZoneInfo
 
-    from ww.notificacao import hora_de_enviar, mensagem_manha
+    from ww.notificacao import hora_de_enviar, mensagem_manha, motivo_curto
 
     relogio_utc = agora_utc or (lambda: datetime.now(timezone.utc))
     chaves_vapid: dict[str, str] = {}
@@ -2179,6 +2198,13 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
 
     def mensagem_do_dia(s: Session, reg: AtletaDB, d: date) -> Any:
         atleta = atleta_de_json(reg.perfil)
+        ajuste = None
+        try:     # decide o dia já com o sono/VFC/sensações que chegaram do relógio (D-112)
+            r = decidir_dia(s, reg.id, d)
+            if r["estado"] in ("amarelo", "vermelho"):
+                ajuste = motivo_curto([x["codigo"] for x in r["sinais"]])
+        except Exception:
+            logging.getLogger("wattwise").exception("decisão do dia falhou antes da notificação (atleta %s)", reg.id)
         tp = next((t for t in plano_de(reg, s).treinos() if t.data == d), None)
         t = treino_proposto(s, reg.id, d, tp) if tp is not None else None
         mes_ant = nome_mes((d - timedelta(days=1)).strftime("%Y-%m")) if d.day == 1 else None
@@ -2187,7 +2213,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             mes_ant = None                  # mês sem voltas: não há resumo para ver
         return mensagem_manha(t, papel=tp.papel if tp else None, regresso=estado_regresso(atleta.paragem, d, cfg),
                               falta_como_correu=falta_como_correu(s, reg, d - timedelta(days=1)), cfg=cfg,
-                              resumo_mes=mes_ant)
+                              resumo_mes=mes_ant, ajuste=ajuste)
 
     def enviar_notificacoes() -> int:
         """Corre de 5 em 5 min: a quem chegou a hora escolhida (hora de Portugal) e ainda não recebeu hoje."""

@@ -265,6 +265,9 @@ class Motor(_Base):
     alarmes: list[str]
     excesso_carga_7d_pct: float = Field(gt=0)
     alta_intensidade_if_feito: float = Field(gt=0.5, lt=1.2)
+    sono_qualidade_mau: int = Field(ge=1, le=4)
+    intervals_pior_mais_alto: list[int]
+    intervals_humor: list[int]
 
 
 class Qualidade(_Base):

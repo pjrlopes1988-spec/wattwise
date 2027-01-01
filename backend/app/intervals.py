@@ -49,9 +49,21 @@ class FonteIntervals(Protocol):
     def bem_estar(self, atleta_id: str, oldest: date, newest: date) -> list[dict[str, Any]]: ...
 
 
-def medicoes_do_dia(w: dict[str, Any]) -> dict[str, float]:
-    """Do registo de bem-estar do Intervals, só as medições que o motor usa (nomes da Wattwise)."""
+def medicoes_do_dia(w: dict[str, Any], mapas: tuple[list[int], list[int]] | None = None) -> dict[str, float]:
+    """Do registo de bem-estar do Intervals, só as medições que o motor usa (nomes da Wattwise).
+
+    Com `mapas`, também as sensações (escala 1–4 do Intervals, 1 = melhor) passadas para a escala 1–5 do
+    questionário da Wattwise, e a qualidade do sono (1–4) tal como vem (D-112)."""
     out: dict[str, float] = {}
+    if mapas is not None:
+        pior, humor = mapas
+        for campo, nome, mapa in (("fatigue", "cansaco", pior), ("soreness", "dores", pior), ("stress", "stress", pior),
+                                  ("mood", "humor", humor)):
+            v = w.get(campo)
+            if isinstance(v, int) and 1 <= v <= 4:
+                out[nome] = mapa[v - 1]
+        if isinstance(w.get("sleepQuality"), int) and 1 <= w["sleepQuality"] <= 4:
+            out["sono_qualidade"] = w["sleepQuality"]
     if w.get("hrv"):
         out["rmssd"] = float(w["hrv"])
     if w.get("restingHR"):
