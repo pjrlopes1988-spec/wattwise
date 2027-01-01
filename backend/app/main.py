@@ -2176,8 +2176,10 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             if intens is not None and intens > 3:          # o Intervals dá a intensidade em %
                 intens = intens / 100
             ww = {"carga": a.carga, "np": r.get("potencia_ponderada"), "if_": r.get("intensidade"),
-                  "ftp": r.get("ftp_usado"), "fonte": r.get("fonte_carga")}
-            ivd = {"carga": iv.get("icu_training_load"), "np": iv.get("icu_weighted_avg_watts"), "if_": intens,
+                  "ftp": r.get("ftp_usado"), "fonte": r.get("fonte_carga"),
+                  "tempo_min": (r.get("tempo_movimento_s") or 0) / 60 or None}
+            ivd = {"tempo_min": (iv.get("moving_time") or 0) / 60 or None,
+                   "carga": iv.get("icu_training_load"), "np": iv.get("icu_weighted_avg_watts"), "if_": intens,
                    "ftp": iv.get("icu_ftp"), "power_load": iv.get("power_load"), "hr_load": iv.get("hr_load")}
             linhas.append(comparar_volta(a.data.isoformat(), round(a.duracao_s / 60), ww, ivd, tol))
             if iv.get("icu_ctl") is not None and (ultima is None or a.data >= ultima[0]):
@@ -2191,6 +2193,24 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
                      "dif_condicao": round((ctl - ci) / ci * 100, 1) if ci else None,
                      "dif_fadiga": round((atl - ai) / ai * 100, 1) if ai else None}
             BICI = ("Ride", "VirtualRide", "GravelRide", "MountainBikeRide", "EBikeRide", "EMountainBikeRide")
+            # carga dia a dia nos últimos 14 dias, nas duas apps: mostra onde nasce a diferença de Fadiga
+            por_dia_ww: dict[str, float] = {}
+            for a in atividades(s, aid):
+                por_dia_ww[a.data.isoformat()] = por_dia_ww.get(a.data.isoformat(), 0.0) + (a.carga or 0.0)
+            for o in s.scalars(select(OutraAtividadeDB).where(OutraAtividadeDB.atleta_id == aid)):
+                por_dia_ww[o.data.isoformat()] = por_dia_ww.get(o.data.isoformat(), 0.0) + o.carga
+            por_dia_iv: dict[str, float] = {}
+            for v in lista.values():
+                dv = (v.get("start_date_local") or "")[:10]
+                if dv and v.get("icu_training_load"):
+                    por_dia_iv[dv] = por_dia_iv.get(dv, 0.0) + float(v["icu_training_load"])
+            dias_dif = []
+            for k in range(13, -1, -1):
+                dk = (ultima[0] - timedelta(days=k)).isoformat()
+                w_, i_ = por_dia_ww.get(dk, 0.0), por_dia_iv.get(dk, 0.0)
+                if abs(w_ - i_) > max(5.0, tol / 100 * max(w_, i_)):
+                    dias_dif.append({"data": dk, "wattwise": round(w_, 1), "intervals": round(i_, 1)})
+            forma["dias_diferentes"] = dias_dif
             for chave, dias_j in (("outros_7d", 7), ("outros_42d", 42)):
                 ini = (ultima[0] - timedelta(days=dias_j - 1)).isoformat()
                 outros = [v for v in lista.values() if v.get("type") not in BICI and v.get("icu_training_load")

@@ -1064,3 +1064,9 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Dados guardados:** só data, tipo, duração e carga (tabela `outras_atividades`); entram na exportação e são apagados com a conta. Ligações que já existiam vão buscar uma vez o histórico de 90 dias.
 - **Comparação (D-118):** a explicação da diferença de Fadiga passa a contar só as atividades que a Wattwise não conta.
 - **Estado:** Provisória.
+
+### D-119a — Diagnóstico da Fadiga (01/01/2027)
+- **2.º resultado do Paulo:** 56 de 59 voltas dentro de 5%; Fadiga continua 53 vs 62 sem corrida/ginásio nos últimos 7 dias.
+- Com as cargas das capturas (20/12 186, 22/12 83, 24/12 115, 26/12 195, 27/12 177, 31/12 16, 01/01 80), a Fadiga de 7 dias dá ~51–54 com qualquer das fórmulas (x/7 ou exponencial) e constantes de 4 a 7 dias. 62 só se explica com mais carga no Intervals, provavelmente entre 28 e 31/12.
+- A comparação passa a mostrar, nos últimos 14 dias, os dias em que a carga total é diferente nas duas apps; se não houver nenhum, diz que a diferença vem do cálculo do Intervals.
+- As 3 voltas de outubro (carga +3 com NP e IF iguais) passam a ter a causa: tempo em movimento contado de forma diferente.

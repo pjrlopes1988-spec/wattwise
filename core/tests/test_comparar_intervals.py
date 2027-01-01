@@ -31,3 +31,18 @@ def test_fadiga_explicada_por_outros_desportos():
     ok = comparar_volta("2027-01-02", 60, {"carga": 100, "np": 250, "if_": 1.0, "ftp": 250, "fonte": "potencia"},
                         {"carga": 100, "np": 250, "if_": 1.0, "ftp": 250}, 5)
     assert "2 atividade(s) fora da bicicleta" in resumir([ok], f, 5).conclusao
+
+
+def test_diferenca_so_no_tempo():
+    x = comparar_volta("2026-10-24", 24, {"carga": 24, "np": 261, "if_": 0.77, "ftp": 340, "fonte": "potencia", "tempo_min": 24},
+                       {"carga": 21, "np": 263, "if_": 0.77, "ftp": 340, "power_load": 21, "tempo_min": 21}, 5)
+    assert x.fora and "tempo contado" in x.motivos[0] and "24 min" in x.motivos[0]
+
+
+def test_fadiga_dias_diferentes_ou_calculo():
+    ok = comparar_volta("2027-01-01", 60, {"carga": 80, "np": 195, "if_": 0.57, "ftp": 340, "fonte": "potencia"},
+                        {"carga": 79, "np": 195, "if_": 0.57, "ftp": 340}, 5)
+    f = {"dif_fadiga": -15.0, "outros_7d": {"n": 0, "carga": 0.0}, "dias_diferentes": [{"data": "2026-12-29", "wattwise": 0, "intervals": 70}]}
+    assert "29/12: 0 vs 70" in resumir([ok], f, 5).conclusao
+    f["dias_diferentes"] = []
+    assert "como o Intervals calcula" in resumir([ok], f, 5).conclusao

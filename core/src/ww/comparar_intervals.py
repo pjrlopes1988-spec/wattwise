@@ -61,6 +61,12 @@ def comparar_volta(data: str, minutos: int, ww: dict[str, Any], iv: dict[str, An
             motivos.append("a Wattwise só teve o \"como correu?\" para estimar a carga")
         if dif["np"] is not None and abs(dif["np"]) > tol:
             motivos.append("potência normalizada diferente (tratamento das pausas ou dados em falta)")
+        elif not motivos and dif["carga"] is not None and abs(dif["carga"]) > tol \
+                and all(dif[k] is not None and abs(dif[k]) <= tol for k in ("np", "if_")):
+            tw, ti = ww.get("tempo_min"), iv.get("tempo_min")
+            extra = f" (Wattwise {round(tw)} min, Intervals {round(ti)} min)" if tw and ti and round(tw) != round(ti) else ""
+            motivos.append("NP e IF batem certo: a diferença vem do tempo contado em movimento" + extra
+                           + " — paragens e quebras na gravação contadas de forma diferente; pesa pouco na Condição")
         if not motivos:
             motivos.append("sem causa evidente: vale a pena ver esta volta")
     return Linha(data, minutos, ww, iv, dif, fora, tuple(motivos))
@@ -86,6 +92,11 @@ def resumir(linhas: list[Linha], forma: dict[str, Any] | None, tol: float) -> Co
         if o7.get("carga"):
             concl += (f" A Fadiga do Intervals inclui {o7['n']} atividade(s) fora da bicicleta nos últimos 7 dias"
                       f" (carga {round(o7['carga'])}) que a Wattwise não conta (só conta corrida e ginásio): é daí que vem a diferença.")
+        elif forma.get("dias_diferentes"):
+            dd = forma["dias_diferentes"]
+            txt = "; ".join(f"{x['data'][8:10]}/{x['data'][5:7]}: {round(x['wattwise'])} vs {round(x['intervals'])}" for x in dd[:4])
+            concl += f" A Fadiga difere porque a carga de alguns dias não é igual nas duas apps ({txt})."
         else:
-            concl += " A Fadiga difere: olha para os últimos 7 dias, que são os que mais pesam nela."
+            concl += (" A Fadiga difere, mas a carga dos últimos 14 dias é igual nas duas apps: a diferença vem"
+                      " de como o Intervals calcula a Fadiga, não das tuas voltas.")
     return Comparacao(len(linhas), dentro, medias, tuple(sorted(linhas, key=lambda x: x.data, reverse=True)), forma, concl)
