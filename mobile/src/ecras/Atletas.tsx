@@ -301,6 +301,8 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
           Ainda não há atletas. Cada atleta, no Intervals, adiciona-te como treinador e autoriza as apps do treinador em Settings → Apps.
         </T></Cartao>
       ) : null}
+
+      <EmailTeste />
     </ScrollView>
   );
 }
@@ -324,5 +326,35 @@ function ResumoCumprimento({ r }: { r: NonNullable<LinhaPainel['cumprimento_7d']
       {hoje ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto }}>⚠ Hoje: {hoje}{r.hoje!.pct != null ? ` (${r.hoje!.pct}%)` : ''}</T> : null}
       {ontem ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto }}>⚠ Ontem: {ontem}{r.ontem!.pct ? ` (${r.ontem!.pct}%)` : ''}</T> : null}
     </View>
+  );
+}
+
+/** Administração: confirma que o envio de emails (recuperar a palavra-passe) funciona com o servidor SMTP real. */
+function EmailTeste() {
+  const [estado, setEstado] = useState<'parado' | 'a_enviar'>('parado');
+  const [res, setRes] = useState<{ ok: boolean; texto: string } | null>(null);
+  async function testar() {
+    setEstado('a_enviar'); setRes(null);
+    try {
+      const r = await api.emailTeste();
+      setRes(r.ok
+        ? { ok: true, texto: `Enviado para ${r.para}. Confirma que chegou (e a pasta de spam).` }
+        : { ok: false, texto: `${r.dica ?? 'Falhou.'}\n${r.erro ?? ''}` });
+    } catch (e) {
+      setRes({ ok: false, texto: (e as Error).message });
+    } finally { setEstado('parado'); }
+  }
+  return (
+    <Cartao estilo={{ gap: 10 }}>
+      <EtiquetaSecao>EMAIL</EtiquetaSecao>
+      <T estilo={{ fontSize: 13, color: cor.tinta2, lineHeight: 19 }}>
+        Envia um email de teste para o teu endereço, para confirmar que a recuperação da palavra-passe chega aos atletas.
+      </T>
+      <Botao secundario texto={estado === 'a_enviar' ? 'A enviar…' : 'Enviar email de teste'} aoTocar={testar} desativado={estado === 'a_enviar'} />
+      {res ? (
+        <T estilo={{ fontSize: 12.5, lineHeight: 18, padding: 10, borderRadius: 12,
+          color: res.ok ? cor.okTexto : cor.avisoTexto, backgroundColor: res.ok ? cor.okFundo : cor.avisoFundo }}>{res.texto}</T>
+      ) : null}
+    </Cartao>
   );
 }

@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from app.contas import (confirmar_senha, email_valido, enviador_smtp, normalizar_email, novo_token, resumir_senha,
+from app.contas import (confirmar_senha, email_valido, enviador_smtp, explicar_falha_email, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
 from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ChaveServidorDB, SubscricaoPushDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
                     OutraAtividadeDB, RecuperacaoDB, SessaoAvaliadaDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
@@ -321,6 +321,21 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         except Exception:
             logging.getLogger("wattwise").exception("falha a enviar o email de recuperação")
         return resposta
+
+    @app.post("/admin/email/teste")
+    def email_teste(conta: ContaDB = Depends(so_admin)) -> dict[str, Any]:
+        """Envia um email de teste ao próprio administrador e devolve o resultado (o envio normal só regista falhas)."""
+        if enviar is None:
+            raise HTTPException(503, "o envio de email não está configurado: faltam WATTWISE_SMTP_HOST e WATTWISE_EMAIL_DE no Render")
+        try:
+            enviar(conta.email, "Wattwise: email de teste",
+                   "Olá,\n\nEste é um email de teste da Wattwise. Se o recebeste, a recuperação da palavra-passe "
+                   "por email está a funcionar.\n")
+        except Exception as erro:  # noqa: BLE001 - mostra-se ao administrador para corrigir a configuração
+            logging.getLogger("wattwise").exception("falha no email de teste")
+            return {"ok": False, "para": conta.email, "erro": f"{type(erro).__name__}: {str(erro)[:300]}",
+                    "dica": explicar_falha_email(erro)}
+        return {"ok": True, "para": conta.email}
 
     @app.post("/senha/nova")
     def nova_senha(body: NovaSenha, s: Session = Depends(bd)) -> dict[str, str]:

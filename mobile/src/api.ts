@@ -300,6 +300,7 @@ export const api = {
   },
   sair: async () => { await pedir('/sessoes', { method: 'DELETE' }).catch(() => {}); await guardarSessao(null); },
   eu: () => pedir<Eu>('/eu'),
+  emailTeste: () => pedir<{ ok: boolean; para: string; erro?: string; dica?: string }>('/admin/email/teste', { method: 'POST' }),
   recuperarSenha: (email: string) => pedir<{ mensagem: string }>('/senha/recuperar', { method: 'POST', body: JSON.stringify({ email }) }),
   novaSenha: async (codigo: string, senha: string) => {
     const r = await pedir<{ token: string }>('/senha/nova', { method: 'POST', body: JSON.stringify({ codigo, senha }) });

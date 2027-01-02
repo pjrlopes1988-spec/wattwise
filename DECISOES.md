@@ -1104,3 +1104,10 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **FC de repouso observada (D-121):** atualiza logo a seguir ao questionário da manhã com FC de repouso, não só depois da volta seguinte.
 - **Pedido de teste de FTP (D-120):** já não se pede teste por "FTP desatualizado" se nas últimas 4 semanas houve um esforço de ≥ 3 min a ≥ 97% do melhor dos 90 dias nessa duração (`eftp.esforco_recente_pct`, `esforco_recente_min_s`). Antes só contavam os esforços que definiam a estimativa, que muitas vezes tinham mais de 28 dias.
 - **Estado:** Provisória.
+
+### D-122 — Email de teste para o administrador (02/01/2027)
+- **Pedido:** testar o envio real de emails (recuperação da palavra-passe), que nunca tinha sido testado com um servidor SMTP verdadeiro (D-079).
+- **Problema:** no envio normal, uma falha só fica no registo do Render; a resposta ao atleta é sempre a mesma (para não revelar se o email existe). O servidor online tem SMTP configurado (o pedido de recuperação responde 202, não 503), mas não havia forma de ver se o email chega.
+- **Botão "Enviar email de teste"** no separador Atletas (só administradores): `POST /admin/email/teste` envia para o email do próprio administrador e devolve o resultado. Se falhar, mostra o tipo de erro e uma dica em português (login recusado, remetente não verificado, servidor ou porta errados). Nunca mostra valores secretos.
+- **Porta 465:** passa a usar ligação cifrada direta (SMTPS). Nas outras portas (587) continua STARTTLS. Antes, um fornecedor configurado na 465 falhava sempre.
+- **Estado:** Provisória.

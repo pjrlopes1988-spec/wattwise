@@ -167,3 +167,58 @@ def test_recuperacao_sem_email_configurado():
     c = app_novo()
     inscrever(c, "ana@exemplo.pt")
     assert c.post("/senha/recuperar", json={"email": "ana@exemplo.pt"}).status_code == 503
+
+
+def test_email_de_teste_so_para_admin_e_mostra_o_erro():
+    import smtplib
+    enviados = []
+    c = app_novo(enviar_email=lambda para, assunto, texto: enviados.append((para, assunto, texto)))
+    atleta = inscrever(c, "ana@exemplo.pt")
+    assert c.post("/admin/email/teste", headers=cab(atleta)).status_code == 403
+    admin = inscrever(c, "admin@wattwise.pt")
+    r = c.post("/admin/email/teste", headers=cab(admin))
+    assert r.status_code == 200 and r.json()["ok"] is True and r.json()["para"] == "admin@wattwise.pt"
+    assert enviados[0][0] == "admin@wattwise.pt" and "teste" in enviados[0][1].lower()
+
+    def falha(para, assunto, texto):
+        raise smtplib.SMTPAuthenticationError(535, b"Authentication failed")
+    c2 = app_novo(enviar_email=falha)
+    admin2 = inscrever(c2, "admin@wattwise.pt")
+    r = c2.post("/admin/email/teste", headers=cab(admin2))
+    assert r.status_code == 200 and r.json()["ok"] is False
+    assert "SMTP_UTILIZADOR" in r.json()["dica"] and "535" in r.json()["erro"]
+
+
+def test_email_de_teste_sem_smtp_configurado(monkeypatch):
+    monkeypatch.delenv("WATTWISE_SMTP_HOST", raising=False)
+    c = app_novo()
+    admin = inscrever(c, "admin@wattwise.pt")
+    r = c.post("/admin/email/teste", headers=cab(admin))
+    assert r.status_code == 503 and "WATTWISE_SMTP_HOST" in r.json()["detail"]
+
+
+def test_smtp_porta_465_usa_ligacao_cifrada_direta(monkeypatch):
+    import smtplib
+    from app.contas import enviador_smtp
+    usados = []
+
+    class Falso:
+        def __init__(self, host, porta, **kw): usados.append((type(self).__name__, porta))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, **kw): usados.append("starttls")
+        def login(self, u, s): usados.append("login")
+        def send_message(self, m): usados.append("enviado")
+
+    class SSL(Falso): pass
+    monkeypatch.setattr(smtplib, "SMTP", Falso)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", SSL)
+    for k, v in {"WATTWISE_SMTP_HOST": "smtp.exemplo.pt", "WATTWISE_EMAIL_DE": "W <a@exemplo.pt>",
+                 "WATTWISE_SMTP_UTILIZADOR": "u", "WATTWISE_SMTP_SENHA": "s", "WATTWISE_SMTP_PORTA": "465"}.items():
+        monkeypatch.setenv(k, v)
+    enviador_smtp()("b@exemplo.pt", "x", "y")
+    assert usados == [("SSL", 465), "login", "enviado"]
+    usados.clear()
+    monkeypatch.setenv("WATTWISE_SMTP_PORTA", "587")
+    enviador_smtp()("b@exemplo.pt", "x", "y")
+    assert usados == [("Falso", 587), "starttls", "login", "enviado"]

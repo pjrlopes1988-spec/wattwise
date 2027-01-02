@@ -47,7 +47,7 @@ def email_valido(email: str) -> bool:
 
 
 def enviador_smtp():  # type: ignore[no-untyped-def]
-    """Envio por SMTP com STARTTLS, configurado por variáveis de ambiente. Sem configuração devolve None."""
+    """Envio por SMTP (STARTTLS na 587, SMTPS na 465), configurado por variáveis de ambiente. Sem configuração devolve None."""
     import os
     host, de = os.environ.get("WATTWISE_SMTP_HOST"), os.environ.get("WATTWISE_EMAIL_DE")
     if not host or not de:
@@ -62,9 +62,32 @@ def enviador_smtp():  # type: ignore[no-untyped-def]
         m = EmailMessage()
         m["From"], m["To"], m["Subject"] = de, para, assunto
         m.set_content(texto)
-        with smtplib.SMTP(host, porta, timeout=20) as srv:
-            srv.starttls(context=ssl.create_default_context())
+        contexto = ssl.create_default_context()
+        # Porta 465: ligação cifrada desde o início (SMTPS). Outras portas (587): STARTTLS.
+        ligacao = (smtplib.SMTP_SSL(host, porta, timeout=20, context=contexto) if porta == 465
+                   else smtplib.SMTP(host, porta, timeout=20))
+        with ligacao as srv:
+            if porta != 465:
+                srv.starttls(context=contexto)
             if utilizador and senha:
                 srv.login(utilizador, senha)
             srv.send_message(m)
     return enviar
+
+
+def explicar_falha_email(erro: Exception) -> str:
+    """Diz em português o que costuma estar mal na configuração SMTP (sem mostrar valores secretos)."""
+    import smtplib
+    import socket
+    if isinstance(erro, smtplib.SMTPAuthenticationError):
+        return "O servidor de email recusou o login: confirma WATTWISE_SMTP_UTILIZADOR e WATTWISE_SMTP_SENHA no Render."
+    if isinstance(erro, smtplib.SMTPSenderRefused):
+        return ("O remetente foi recusado: o endereço de WATTWISE_EMAIL_DE tem de ser de um domínio verificado "
+                "no fornecedor de email.")
+    if isinstance(erro, smtplib.SMTPRecipientsRefused):
+        return "O destinatário foi recusado pelo fornecedor de email (conta em modo de teste ou endereço inválido)."
+    if isinstance(erro, (socket.timeout, TimeoutError, ConnectionError, socket.gaierror, smtplib.SMTPConnectError,
+                         smtplib.SMTPServerDisconnected)):
+        return ("Não foi possível falar com o servidor de email: confirma WATTWISE_SMTP_HOST e WATTWISE_SMTP_PORTA "
+                "(587 com STARTTLS ou 465 cifrada).")
+    return "Falha inesperada a enviar: vê o erro abaixo e a configuração SMTP no Render."
