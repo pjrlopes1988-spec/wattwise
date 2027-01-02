@@ -1,6 +1,6 @@
 /** Subscrição (D-085): cartão no Perfil e ecrã quando os 14 dias grátis acabam. Pagamento numa página do Stripe. */
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { Acesso, api, Plano$ } from '../api';
 import { Botao, Cartao, EtiquetaSecao, Heroi, T } from './base';
@@ -41,13 +41,67 @@ function Planos({ escuro }: { escuro?: boolean }) {
   );
 }
 
+
+/** Código de acesso grátis do treinador (D-123): quem já tem conta escreve-o aqui, uma vez. */
+function UsarCodigo({ escuro }: { escuro?: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  const [codigo, setCodigo] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [aEnviar, setAEnviar] = useState(false);
+  const recarregar = () => { if (typeof window !== 'undefined') window.location.reload(); };
+  if (aviso) {
+    return (
+      <View style={{ gap: 8 }}>
+        <T estilo={{ fontSize: 13, lineHeight: 19, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>{aviso}</T>
+        <Botao secundario texto="Continuar" aoTocar={recarregar} />
+      </View>
+    );
+  }
+  if (!aberto) {
+    return <Botao secundario texto="Tenho um código do treinador" aoTocar={() => setAberto(true)} />;
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <TextInput value={codigo} onChangeText={setCodigo} autoCapitalize="characters" placeholder="ex.: EQUIPA2027" accessibilityLabel="Código do treinador"
+        placeholderTextColor="#9CA3AF"
+        style={{ minHeight: 46, borderRadius: 12, paddingHorizontal: 14, fontSize: 16, fontFamily: letra.semi,
+          backgroundColor: escuro ? '#FFFFFF' : cor.fundo, color: cor.tinta }} />
+      <Botao texto={aEnviar ? 'A confirmar…' : 'Usar o código'} desativado={aEnviar || !codigo.trim()} aoTocar={async () => {
+        setErro(null); setAEnviar(true);
+        try {
+          const r = await api.usarCodigo(codigo.trim());
+          if (r.aviso) setAviso(r.aviso); else recarregar();
+        } catch (e) { setErro((e as Error).message); } finally { setAEnviar(false); }
+      }} />
+      <AvisoErro texto={erro} />
+    </View>
+  );
+}
+
 export function CartaoSubscricao({ acesso }: { acesso: Acesso }) {
   const [erro, setErro] = useState<string | null>(null);
   if (!acesso.stripe || acesso.estado === 'livre') return null;
   return (
     <Cartao estilo={{ gap: 10 }}>
       <EtiquetaSecao>SUBSCRIÇÃO</EtiquetaSecao>
-      {acesso.estado === 'isento' ? <T>A tua conta não paga subscrição.</T> : null}
+      {acesso.estado === 'isento' && !acesso.oferta ? <T>A tua conta não paga subscrição.</T> : null}
+      {acesso.estado === 'isento' && acesso.oferta ? (
+        <>
+          <T estilo={{ lineHeight: 20 }}>Acesso oferecido pelo treinador: não pagas subscrição.</T>
+          {acesso.renova ? (
+            <>
+              <T estilo={{ fontSize: 13, lineHeight: 19, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>
+                Ainda tens uma subscrição paga ativa: cancela-a para não voltares a ser cobrado.
+              </T>
+              <Botao secundario texto="Gerir subscrição (cancelar)" aoTocar={async () => {
+                try { irPara((await api.gerirSubscricao()).url); } catch (e) { setErro((e as Error).message); }
+              }} />
+              <AvisoErro texto={erro} />
+            </>
+          ) : null}
+        </>
+      ) : null}
       {acesso.estado === 'experiencia' ? (
         <>
           <T estilo={{ lineHeight: 20 }}>
@@ -55,6 +109,7 @@ export function CartaoSubscricao({ acesso }: { acesso: Acesso }) {
             Se subscreveres agora, só pagas quando os dias grátis acabarem.
           </T>
           <Planos />
+          <UsarCodigo />
         </>
       ) : null}
       {acesso.estado === 'ativa' ? (
@@ -66,9 +121,10 @@ export function CartaoSubscricao({ acesso }: { acesso: Acesso }) {
             try { irPara((await api.gerirSubscricao()).url); } catch (e) { setErro((e as Error).message); }
           }} />
           <AvisoErro texto={erro} />
+          <UsarCodigo />
         </>
       ) : null}
-      {acesso.estado === 'expirada' ? (<><T>Os dias grátis acabaram. Subscreve para continuares a receber o teu treino.</T><Planos /></>) : null}
+      {acesso.estado === 'expirada' ? (<><T>Os dias grátis acabaram. Subscreve para continuares a receber o teu treino.</T><Planos /><UsarCodigo /></>) : null}
     </Cartao>
   );
 }
@@ -83,6 +139,7 @@ export function EcraSubscrever() {
           O treino de cada dia ajustado ao teu descanso, o plano até às tuas provas, a galeria de treinos e o envio para o Intervals.icu.
         </T>
         <Planos escuro />
+        <UsarCodigo escuro />
       </Heroi>
       <T estilo={{ fontSize: 12.5, color: cor.tinta2, lineHeight: 18, textAlign: 'center' }}>
         Os teus dados continuam guardados: no Perfil podes vê-los, exportá-los ou apagar a conta.

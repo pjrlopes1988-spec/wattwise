@@ -14,6 +14,8 @@ export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; co
   const [senha, setSenha] = useState('');
   const [codigo, setCodigo] = useState('');
   const [pedeCodigo, setPedeCodigo] = useState(false);
+  const [gratis, setGratis] = useState('');
+  const [temGratis, setTemGratis] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
 
@@ -24,7 +26,7 @@ export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; co
       if (modo === 'nova') {
         await api.novaSenha(codigoRecuperar ?? '', senha);
         if (typeof window !== 'undefined' && window.history) window.history.replaceState(null, '', '/');
-      } else if (modo === 'criar') await api.inscrever(email, senha, codigo);
+      } else if (modo === 'criar') await api.inscrever(email, senha, codigo, gratis.trim());
       else await api.entrar(email, senha);
       aoEntrar();
     } catch (e) {
@@ -83,6 +85,13 @@ export function Entrar({ aoEntrar, codigoRecuperar }: { aoEntrar: () => void; co
           ajuda={criar ? 'Pelo menos 10 caracteres.' : undefined} onSubmitEditing={enviar} />
         {criar && pedeCodigo ? <Campo rotulo="Código de convite" value={codigo} onChangeText={setCodigo} autoCapitalize="none"
           ajuda="Nesta fase de testes, a inscrição pede um código de convite." /> : null}
+        {criar && temGratis ? <Campo rotulo="Código do treinador" value={gratis} onChangeText={setGratis} autoCapitalize="characters"
+          placeholder="ex.: EQUIPA2027" ajuda="Com o código do teu treinador, a Wattwise fica grátis. Só o escreves agora: depois entras só com email e palavra-passe." /> : null}
+        {criar && !temGratis ? (
+          <Pressable accessibilityRole="button" onPress={() => setTemGratis(true)} style={{ minHeight: 36, justifyContent: 'center' }}>
+            <T estilo={{ color: cor.tinta2, fontFamily: letra.semi, textDecorationLine: 'underline', fontSize: 13.5 }}>Tens um código do treinador?</T>
+          </Pressable>
+        ) : null}
         <AvisoErro texto={erro} />
         <Botao texto={aEnviar ? 'Um momento…' : criar ? 'Criar conta' : 'Entrar'} aoTocar={enviar} desativado={aEnviar || !email || !senha} />
         {!criar ? (

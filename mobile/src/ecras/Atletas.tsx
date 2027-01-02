@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 
-import { api, ComCache, ErroApi, LinhaPainel, Painel, DISC_CURTA } from '../api';
+import { api, CodigoGratis, ComCache, ErroApi, LinhaPainel, Painel, DISC_CURTA } from '../api';
 import { resumoSinc } from './Perfil';
 import { Botao, Cartao, EtiquetaSecao, Esqueleto, Heroi, Icone, Opcoes, T } from '../componentes/base';
 import { cor, letra, sombra } from '../tema';
@@ -302,6 +302,8 @@ export function Atletas({ abrir, souEu }: { abrir: (id: number, nome: string) =>
         </T></Cartao>
       ) : null}
 
+      <CodigosGratis />
+
       <EmailTeste />
     </ScrollView>
   );
@@ -355,6 +357,103 @@ function EmailTeste() {
         <T estilo={{ fontSize: 12.5, lineHeight: 18, padding: 10, borderRadius: 12,
           color: res.ok ? cor.okTexto : cor.avisoTexto, backgroundColor: res.ok ? cor.okFundo : cor.avisoFundo }}>{res.texto}</T>
       ) : null}
+    </Cartao>
+  );
+}
+
+const dataCurta = (iso: string) => new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** Códigos de acesso grátis (D-123): o treinador cria, vê quem usou, anula ou retira a isenção. */
+function CodigosGratis() {
+  const [lista, setLista] = useState<CodigoGratis[] | null>(null);
+  const [novo, setNovo] = useState(false);
+  const [texto, setTexto] = useState('');
+  const [maximo, setMaximo] = useState('');
+  const [ate, setAte] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<number | null>(null);
+  const carregar = useCallback(() => { api.codigos().then(setLista).catch((e) => setErro((e as Error).message)); }, []);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  async function criar() {
+    setErro(null);
+    const m = maximo.trim() ? parseInt(maximo, 10) : null;
+    const data = ate.trim();
+    if (m !== null && (!Number.isFinite(m) || m < 1)) { setErro('O máximo de pessoas tem de ser um número a partir de 1.'); return; }
+    if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) { setErro('Escreve a data como AAAA-MM-DD, por exemplo 2027-12-31.'); return; }
+    try {
+      const c = await api.criarCodigo(texto.trim() || null, m, data || null);
+      setNovo(false); setTexto(''); setMaximo(''); setAte(''); setAberto(c.id); carregar();
+    } catch (e) { setErro((e as Error).message); }
+  }
+
+  const campo = { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, fontSize: 15, backgroundColor: cor.fundo, color: cor.tinta };
+  return (
+    <Cartao estilo={{ gap: 10 }}>
+      <EtiquetaSecao>CÓDIGOS GRÁTIS</EtiquetaSecao>
+      <T estilo={{ fontSize: 13, color: cor.tinta2, lineHeight: 19 }}>
+        Quem escrever um destes códigos na inscrição (ou no Perfil) não paga a Wattwise. Dá o código aos teus atletas.
+      </T>
+      {(lista ?? []).map((c) => {
+        const estado = c.anulado ? 'anulado' : c.fora_de_prazo ? 'fora de prazo' : c.maximo !== null && c.usos >= c.maximo ? 'esgotado' : 'ativo';
+        return (
+          <View key={c.id} style={{ borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 10, gap: 6 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Código ${c.codigo}`} onPress={() => setAberto(aberto === c.id ? null : c.id)}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <T estilo={{ flex: 1, fontFamily: letra.titulo, fontSize: 17, letterSpacing: 1, color: estado === 'ativo' ? cor.tinta : cor.tinta2 }}>{c.codigo}</T>
+              <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>{c.usos}{c.maximo !== null ? ` / ${c.maximo}` : ''} pessoa{c.usos === 1 && c.maximo === null ? '' : 's'} · {estado}</T>
+            </Pressable>
+            {aberto === c.id ? (
+              <View style={{ gap: 8 }}>
+                <T estilo={{ fontSize: 12.5, color: cor.tinta2 }}>
+                  {c.valido_ate ? `Válido até ${dataCurta(c.valido_ate)}.` : 'Sem prazo.'} {c.maximo !== null ? `Máximo de ${c.maximo} pessoas.` : 'Sem limite de pessoas.'}
+                </T>
+                {estado === 'ativo' ? (
+                  <Pressable accessibilityRole="button" onPress={() => Share.share({ message: `O teu código da Wattwise: ${c.codigo}. Escreve-o em "Tens um código do treinador?" ao criares a conta.` }).catch(() => {})}
+                    style={{ minHeight: 36, justifyContent: 'center' }}>
+                    <T estilo={{ fontFamily: letra.semi, textDecorationLine: 'underline', fontSize: 13.5 }}>Partilhar o código</T>
+                  </Pressable>
+                ) : null}
+                {c.pessoas.map((p) => (
+                  <View key={p.conta_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <T estilo={{ flex: 1, fontSize: 13, color: p.ativa ? cor.tinta : cor.tinta2 }} numberOfLines={1}>
+                      {p.email} · desde {dataCurta(p.desde)}{p.ativa ? '' : ' · retirado'}
+                    </T>
+                    {p.ativa ? (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`Retirar o acesso grátis a ${p.email}`}
+                        onPress={async () => { try { await api.retirarIsencao(p.conta_id); carregar(); } catch (e) { setErro((e as Error).message); } }}
+                        style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: 'center' }}>
+                        <T estilo={{ fontSize: 13, fontFamily: letra.semi, color: cor.avisoTexto }}>Retirar</T>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ))}
+                {c.pessoas.some((p) => p.ativa) ? (
+                  <T estilo={{ fontSize: 11.5, color: cor.tinta2, lineHeight: 16 }}>Retirar: a pessoa passa a ter 14 dias grátis e depois paga.</T>
+                ) : null}
+                {!c.anulado ? (
+                  <Botao secundario texto="Anular o código" aoTocar={async () => { try { await api.anularCodigo(c.id); carregar(); } catch (e) { setErro((e as Error).message); } }} />
+                ) : null}
+                {!c.anulado ? <T estilo={{ fontSize: 11.5, color: cor.tinta2, lineHeight: 16 }}>Anular: ninguém novo o pode usar; quem já o usou continua sem pagar.</T> : null}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+      {novo ? (
+        <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: cor.linha, paddingTop: 10 }}>
+          <TextInput value={texto} onChangeText={setTexto} autoCapitalize="characters" placeholder="Código (vazio: a app cria um)" placeholderTextColor="#9CA3AF"
+            accessibilityLabel="Código" style={campo} />
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TextInput value={maximo} onChangeText={setMaximo} keyboardType="number-pad" placeholder="Máx. pessoas (opcional)" placeholderTextColor="#9CA3AF"
+              accessibilityLabel="Máximo de pessoas" style={[campo, { flex: 1 }]} />
+            <TextInput value={ate} onChangeText={setAte} placeholder="Válido até AAAA-MM-DD" placeholderTextColor="#9CA3AF"
+              accessibilityLabel="Válido até" style={[campo, { flex: 1 }]} />
+          </View>
+          <Botao texto="Criar código" aoTocar={criar} />
+        </View>
+      ) : <Botao secundario icone="mais" texto="Criar código grátis" aoTocar={() => { setNovo(true); setErro(null); }} />}
+      {erro ? <T estilo={{ fontSize: 12.5, color: cor.avisoTexto, backgroundColor: cor.avisoFundo, padding: 10, borderRadius: 12 }}>{erro}</T> : null}
     </Cartao>
   );
 }

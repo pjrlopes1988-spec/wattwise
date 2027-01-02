@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.contas import (confirmar_senha, email_valido, enviador_smtp, explicar_falha_email, normalizar_email, novo_token, resumir_senha,
                         resumir_token)
-from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ChaveServidorDB, SubscricaoPushDB, ConsentimentoDB, ContaDB, ConviteDB, DecisaoDB, LigacaoIntervalsDB,
+from app.db import (AtividadeDB, AtletaDB, BemEstarDB, ChaveServidorDB, SubscricaoPushDB, ConsentimentoDB, CodigoGratisDB, ContaDB, ConviteDB, DecisaoDB, IsencaoDB, LigacaoIntervalsDB,
                     OutraAtividadeDB, RecuperacaoDB, SessaoAvaliadaDB, SessaoDB, SubscricaoDB, TokenIntervalsDB, TrocaDB, criar_sessoes)
 from app.legal import pagina as pagina_legal
 from app.pagamentos import ClienteStripe, ErroStripe, verificar_assinatura
@@ -193,6 +193,11 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             return {**base, "estado": "livre"}
         if e_admin(conta) or conta.email in lista_isentos:
             return {**base, "estado": "isento"}
+        isencao = s.get(IsencaoDB, conta.id)
+        if isencao is not None and isencao.retirada is None:
+            paga = s.get(SubscricaoDB, conta.id)
+            ainda_paga = bool(paga and paga.estado in pg.estados_com_acesso and paga.renova)
+            return {**base, "estado": "isento", "oferta": True, "renova": ainda_paga}
         sub = s.get(SubscricaoDB, conta.id)
         if sub is not None and sub.estado in pg.estados_com_acesso:
             return {**base, "estado": "ativa", "fim": sub.fim_periodo.isoformat() if sub.fim_periodo else None, "renova": sub.renova}
@@ -204,9 +209,14 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         return {**base, "estado": "expirada"}
 
     def fim_experiencia(conta: ContaDB) -> datetime:
+        from sqlalchemy.orm import object_session
         inicio = utc(conta.criada)
         if desde is not None and desde > inicio:
             inicio = desde
+        sessao_ = object_session(conta)
+        isencao = sessao_.get(IsencaoDB, conta.id) if sessao_ is not None else None
+        if isencao is not None and isencao.retirada is not None and utc(isencao.retirada) > inicio:
+            inicio = utc(isencao.retirada)        # isenção retirada: os dias grátis contam a partir daí (D-123)
         return inicio + timedelta(days=pg.dias_experiencia)
 
     def tem_acesso(s: Session, conta: ContaDB) -> bool:
@@ -238,15 +248,52 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         email: str = Field(max_length=254)
         senha: str = Field(max_length=200)
         codigo_convite: str | None = None
+        codigo_gratis: str | None = Field(default=None, max_length=60)
+
+    # ---------- códigos de acesso grátis (D-123) ----------
+    falhas_codigo: dict[str, list[datetime]] = {}   # quem tenta códigos (IP ou conta) → tentativas erradas recentes
+
+    def normalizar_codigo(texto: str) -> str:
+        return "".join(ch for ch in texto.upper() if ch.isalnum())
+
+    def verificar_tentativas(chave_: str) -> list[datetime]:
+        agora_ = datetime.now(timezone.utc)
+        recentes = [x for x in falhas_codigo.get(chave_, []) if agora_ - x < timedelta(minutes=cfg.contas.bloqueio_min)]
+        if len(recentes) >= cfg.contas.tentativas_max:
+            raise HTTPException(429, f"demasiados códigos errados: espera {cfg.contas.bloqueio_min} minutos e tenta outra vez")
+        return recentes
+
+    def codigo_valido(s: Session, texto: str, chave_: str) -> CodigoGratisDB:
+        """Devolve o código se puder ser usado; senão 422 com o motivo. Só os códigos inexistentes contam como tentativa."""
+        recentes = verificar_tentativas(chave_)
+        cod = s.scalar(select(CodigoGratisDB).where(CodigoGratisDB.codigo_hash == resumir_token(normalizar_codigo(texto))))
+        if cod is None:
+            falhas_codigo[chave_] = recentes + [datetime.now(timezone.utc)]
+            raise HTTPException(422, "este código não existe: confirma-o com o teu treinador")
+        if cod.anulado:
+            raise HTTPException(422, "este código foi anulado pelo treinador")
+        if cod.valido_ate is not None and cod.valido_ate < datetime.now(timezone.utc).date():
+            raise HTTPException(422, "este código já passou do prazo")
+        usos = s.scalar(select(func.count()).select_from(IsencaoDB).where(IsencaoDB.codigo_id == cod.id)) or 0
+        if cod.maximo is not None and usos >= cod.maximo:
+            raise HTTPException(422, "este código já está esgotado")
+        return cod
+
+    def quem_pede(pedido: Request) -> str:
+        reenviado = pedido.headers.get("x-forwarded-for", "")
+        return "ip:" + (reenviado.split(",")[0].strip() or (pedido.client.host if pedido.client else "?"))
 
     class Entrada(BaseModel):
         email: str = Field(max_length=254)
         senha: str = Field(max_length=200)
 
     @app.post("/contas", status_code=201)
-    def inscrever(body: NovaConta, s: Session = Depends(bd)) -> dict[str, str]:
+    def inscrever(body: NovaConta, pedido: Request, s: Session = Depends(bd)) -> dict[str, str]:
         import secrets as _sec
-        if convite:
+        cod = codigo_valido(s, body.codigo_gratis, quem_pede(pedido)) if (body.codigo_gratis or "").strip() else None
+        if cod is not None:
+            pass                                   # um código grátis válido também serve de convite (D-123)
+        elif convite:
             if not _sec.compare_digest((body.codigo_convite or "").encode(), convite.encode()):
                 raise HTTPException(403, "a inscrição ainda é só por convite: falta o código certo")
         elif not aberta:
@@ -261,6 +308,8 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         conta = ContaDB(email=email, senha_hash=resumir_senha(body.senha))
         s.add(conta)
         s.flush()
+        if cod is not None:
+            s.add(IsencaoDB(conta_id=conta.id, codigo_id=cod.id))
         r = abrir_sessao(s, conta)
         s.commit()
         return r
@@ -321,6 +370,85 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
         except Exception:
             logging.getLogger("wattwise").exception("falha a enviar o email de recuperação")
         return resposta
+
+    class NovoCodigo(BaseModel):
+        codigo: str | None = Field(default=None, max_length=60)
+        maximo: int | None = Field(default=None, ge=1, le=10000)
+        valido_ate: date | None = None
+
+    class UsarCodigo(BaseModel):
+        codigo: str = Field(max_length=60)
+
+    def codigo_json(s: Session, cod: CodigoGratisDB) -> dict[str, Any]:
+        pessoas = []
+        for isencao, email in s.execute(select(IsencaoDB, ContaDB.email).join(ContaDB, ContaDB.id == IsencaoDB.conta_id)
+                                        .where(IsencaoDB.codigo_id == cod.id).order_by(IsencaoDB.desde)):
+            pessoas.append({"conta_id": isencao.conta_id, "email": email, "desde": utc(isencao.desde).date().isoformat(),
+                            "ativa": isencao.retirada is None})
+        hoje_ = datetime.now(timezone.utc).date()
+        return {"id": cod.id, "codigo": cifra().decrypt(cod.codigo_cifrado.encode()).decode(), "maximo": cod.maximo,
+                "valido_ate": cod.valido_ate.isoformat() if cod.valido_ate else None, "anulado": cod.anulado,
+                "fora_de_prazo": bool(cod.valido_ate and cod.valido_ate < hoje_), "usos": len(pessoas), "pessoas": pessoas}
+
+    @app.post("/admin/codigos", status_code=201)
+    def criar_codigo(body: NovoCodigo, s: Session = Depends(bd), _c: ContaDB = Depends(so_admin)) -> dict[str, Any]:
+        import secrets as _sec
+        if body.codigo and body.codigo.strip():
+            texto = normalizar_codigo(body.codigo)
+            if len(texto) < pg.codigo_gratis_min_caracteres:
+                raise HTTPException(422, f"o código precisa de pelo menos {pg.codigo_gratis_min_caracteres} letras ou algarismos")
+        else:
+            letras = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"          # sem 0/O nem 1/I
+            texto = "".join(_sec.choice(letras) for _ in range(pg.codigo_gratis_gerado_caracteres))
+        resumo = resumir_token(texto)
+        if s.scalar(select(CodigoGratisDB).where(CodigoGratisDB.codigo_hash == resumo)) is not None:
+            raise HTTPException(409, "já existe um código igual: escolhe outro")
+        cod = CodigoGratisDB(codigo_hash=resumo, codigo_cifrado=cifra().encrypt(texto.encode()).decode(),
+                             maximo=body.maximo, valido_ate=body.valido_ate)
+        s.add(cod)
+        s.commit()
+        return codigo_json(s, cod)
+
+    @app.get("/admin/codigos")
+    def listar_codigos(s: Session = Depends(bd), _c: ContaDB = Depends(so_admin)) -> list[dict[str, Any]]:
+        return [codigo_json(s, c) for c in s.scalars(select(CodigoGratisDB).order_by(CodigoGratisDB.criado, CodigoGratisDB.id))]
+
+    @app.post("/admin/codigos/{cid}/anular")
+    def anular_codigo(cid: int, s: Session = Depends(bd), _c: ContaDB = Depends(so_admin)) -> dict[str, Any]:
+        cod = s.get(CodigoGratisDB, cid)
+        if cod is None:
+            raise HTTPException(404, "código não encontrado")
+        cod.anulado = True
+        s.commit()
+        return codigo_json(s, cod)
+
+    @app.post("/admin/isencoes/{conta_id}/retirar")
+    def retirar_isencao(conta_id: int, s: Session = Depends(bd), _c: ContaDB = Depends(so_admin)) -> dict[str, bool]:
+        isencao = s.get(IsencaoDB, conta_id)
+        if isencao is None:
+            raise HTTPException(404, "esta conta não tem acesso grátis")
+        if isencao.retirada is None:
+            isencao.retirada = datetime.now(timezone.utc)
+        s.commit()
+        return {"ok": True}
+
+    @app.post("/eu/codigo")
+    def usar_codigo(body: UsarCodigo, conta: ContaDB = Depends(conta_atual), s: Session = Depends(bd)) -> dict[str, Any]:
+        isencao = s.get(IsencaoDB, conta.id)
+        if isencao is not None and isencao.retirada is None:
+            return {"ok": True, "aviso": None}                  # já tem acesso grátis: não conta como novo uso
+        cod = codigo_valido(s, body.codigo, f"conta:{conta.id}")
+        if isencao is None:
+            s.add(IsencaoDB(conta_id=conta.id, codigo_id=cod.id))
+        else:
+            isencao.codigo_id, isencao.desde, isencao.retirada = cod.id, datetime.now(timezone.utc), None
+        sub = s.get(SubscricaoDB, conta.id)
+        s.commit()
+        aviso = None
+        if sub is not None and sub.estado in pg.estados_com_acesso and sub.renova:
+            aviso = ("Tens uma subscrição ativa: cancela-a em \"Gerir subscrição\" para não voltares a ser cobrado. "
+                     "O acesso grátis já está ativo.")
+        return {"ok": True, "aviso": aviso}
 
     @app.post("/admin/email/teste")
     def email_teste(conta: ContaDB = Depends(so_admin)) -> dict[str, Any]:
@@ -2858,6 +2986,7 @@ def criar_app(url_bd: str = "sqlite:///:memory:", cfg: Config | None = None,
             except ErroStripe:
                 logging.getLogger("wattwise").error("não foi possível cancelar a subscrição %s no Stripe", sub.subscricao)
         s.execute(delete(SubscricaoDB).where(SubscricaoDB.conta_id == conta.id))
+        s.execute(delete(IsencaoDB).where(IsencaoDB.conta_id == conta.id))
         s.execute(delete(ContaDB).where(ContaDB.id == conta.id))
         s.commit()
 

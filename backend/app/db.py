@@ -41,6 +41,27 @@ class ConviteDB(Base):
     expira: Mapped[date] = mapped_column(Date)
 
 
+class CodigoGratisDB(Base):
+    """Código de acesso grátis criado pelo treinador (D-123). Procura-se pelo resumo; o texto fica cifrado para o painel."""
+    __tablename__ = "codigos_gratis"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    codigo_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    codigo_cifrado: Mapped[str] = mapped_column(String(300))
+    maximo: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    valido_ate: Mapped[date | None] = mapped_column(Date, nullable=True)
+    anulado: Mapped[bool] = mapped_column(Boolean, default=False)
+    criado: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+
+
+class IsencaoDB(Base):
+    """Conta que usou um código grátis (D-123). Retirada: volta a ter os dias grátis a contar dessa data e depois paga."""
+    __tablename__ = "isencoes"
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id", ondelete="CASCADE"), primary_key=True)
+    codigo_id: Mapped[int | None] = mapped_column(ForeignKey("codigos_gratis.id", ondelete="SET NULL"), nullable=True, index=True)
+    desde: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=agora)
+    retirada: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class SessaoDB(Base):
     """Sessão aberta ao entrar. Guarda-se só o resumo SHA-256 do código, nunca o código."""
     __tablename__ = "sessoes"

@@ -358,6 +358,9 @@ pagamentos:
   estados_com_acesso: [active, trialing, past_due]   # past_due: pagamento falhou e o Stripe ainda está a tentar
   experiencia_minima_horas: 48       # se faltarem menos de 48 h de experiência ao subscrever, paga logo (regra do Stripe para trial_end)
   tolerancia_assinatura_s: 300       # avisos do Stripe com mais de 5 min são recusados
+  # Códigos de acesso grátis do treinador (D-123). Tentativas erradas: as mesmas regras da entrada (contas.tentativas_max, bloqueio_min)
+  codigo_gratis_min_caracteres: 4    # códigos escritos pelo treinador: pelo menos 4 letras ou algarismos
+  codigo_gratis_gerado_caracteres: 8 # códigos gerados pela app: 8 caracteres, sem 0/O nem 1/I para não confundir
 
 progresso:
   # Ecrã Progresso (D-089): janelas dos gráficos e quadros

@@ -1112,3 +1112,17 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Cabeçalhos `Date` e `Message-ID`** (com o domínio do remetente) em todos os emails: o primeiro teste chegou ao lixo do Outlook, e a falta destes cabeçalhos é penalizada pelos filtros.
 - **Porta 465:** passa a usar ligação cifrada direta (SMTPS). Nas outras portas (587) continua STARTTLS. Antes, um fornecedor configurado na 465 falhava sempre.
 - **Estado:** Provisória.
+
+### D-123 — Códigos de acesso grátis do treinador (02/01/2027)
+- **Pedido:** "podemos fazer os pagamentos mas dar o código aos atletas e não pagarem?" Regras combinadas com o Paulo antes de fazer.
+- **O treinador** cria códigos no separador Atletas ("Criar código grátis"): escreve o código ou a app gera um de 8 caracteres (sem 0/O nem 1/I). Limites opcionais: máximo de pessoas e "válido até". Vê quantas pessoas e quem usou cada código.
+- **O atleta** escreve o código uma só vez: na inscrição ("Tens um código do treinador?") ou, se já tem conta, no Perfil → Subscrição ("Tenho um código do treinador", também no ecrã dos dias grátis acabados). Depois entra só com email e palavra-passe; o Perfil mostra "Acesso oferecido pelo treinador". Nunca vê o pagamento nem lhe é pedido cartão.
+- **Maiúsculas, espaços e hífenes não contam** ("equipa 2027" = "EQUIPA2027").
+- **Um código válido também serve de convite** enquanto a inscrição pedir `WATTWISE_CODIGO_CONVITE`.
+- **Esgotado, fora de prazo ou anulado:** ninguém novo o usa; quem já o usou continua sem pagar.
+- **Retirar a isenção** de uma pessoa: passa a ter os dias grátis (`pagamentos.dias_experiencia`) a contar dessa data e depois paga.
+- **Quem pagava e usa um código:** fica logo com acesso grátis e a app avisa-o para cancelar a subscrição em "Gerir subscrição" (não é cancelada sozinha, para não mexer no Stripe sem ele querer).
+- **Segurança:** códigos procurados pelo resumo SHA-256; o texto fica cifrado (Fernet, `WATTWISE_CHAVE_CIFRA`) só para o painel do treinador. Só os códigos inexistentes contam como tentativa: 5 erradas (`contas.tentativas_max`) bloqueiam 15 min (`contas.bloqueio_min`), por IP na inscrição e por conta no Perfil. Apagar a conta apaga a isenção.
+- **Tabelas novas** `codigos_gratis` e `isencoes` (criadas sozinhas no arranque; a tabela `contas` não muda). Config: `pagamentos.codigo_gratis_min_caracteres` (4) e `codigo_gratis_gerado_caracteres` (8).
+- `WATTWISE_ISENTOS` (emails no Render) continua a funcionar.
+- **Estado:** Provisória.

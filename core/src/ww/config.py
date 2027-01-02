@@ -334,6 +334,8 @@ class Pagamentos(_Base):
     estados_com_acesso: list[str]
     experiencia_minima_horas: int = Field(ge=0)
     tolerancia_assinatura_s: int = Field(ge=60)
+    codigo_gratis_min_caracteres: int = Field(default=4, ge=4, le=20)
+    codigo_gratis_gerado_caracteres: int = Field(default=8, ge=6, le=20)
 
 
 class Progresso(_Base):

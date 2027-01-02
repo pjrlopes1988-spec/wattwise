@@ -284,14 +284,21 @@ export interface Painel { data: string; aviso: string | null; atletas: LinhaPain
 export interface Acesso {
   estado: 'livre' | 'isento' | 'experiencia' | 'ativa' | 'expirada'; obrigatorio: boolean; stripe: boolean;
   fim: string | null; dias_restantes: number | null; renova: boolean | null;
+  oferta?: boolean;    // acesso grátis por código do treinador (D-123)
 }
 export interface Plano$ { plano: 'mensal' | 'anual'; valor: number; moeda: string; intervalo: string }
 export interface Eu { email: string; atleta_id: number | null; admin: boolean; intervals_oauth: boolean; acesso: Acesso }
 
 // ------------------------------------------------------------ rotas
+export interface CodigoGratis {
+  id: number; codigo: string; maximo: number | null; valido_ate: string | null; anulado: boolean; fora_de_prazo: boolean; usos: number;
+  pessoas: { conta_id: number; email: string; desde: string; ativa: boolean }[];
+}
+
 export const api = {
-  inscrever: async (email: string, senha: string, codigo_convite?: string) => {
-    const r = await pedir<{ token: string }>('/contas', { method: 'POST', body: JSON.stringify({ email, senha, codigo_convite: codigo_convite || null }) });
+  inscrever: async (email: string, senha: string, codigo_convite?: string, codigo_gratis?: string) => {
+    const r = await pedir<{ token: string }>('/contas', { method: 'POST',
+      body: JSON.stringify({ email, senha, codigo_convite: codigo_convite || null, codigo_gratis: codigo_gratis || null }) });
     await guardarSessao(r.token);
   },
   entrar: async (email: string, senha: string) => {
@@ -300,6 +307,12 @@ export const api = {
   },
   sair: async () => { await pedir('/sessoes', { method: 'DELETE' }).catch(() => {}); await guardarSessao(null); },
   eu: () => pedir<Eu>('/eu'),
+  usarCodigo: (codigo: string) => pedir<{ ok: boolean; aviso: string | null }>('/eu/codigo', { method: 'POST', body: JSON.stringify({ codigo }) }),
+  codigos: () => pedir<CodigoGratis[]>('/admin/codigos'),
+  criarCodigo: (codigo: string | null, maximo: number | null, valido_ate: string | null) =>
+    pedir<CodigoGratis>('/admin/codigos', { method: 'POST', body: JSON.stringify({ codigo, maximo, valido_ate }) }),
+  anularCodigo: (id: number) => pedir<CodigoGratis>(`/admin/codigos/${id}/anular`, { method: 'POST' }),
+  retirarIsencao: (contaId: number) => pedir<{ ok: boolean }>(`/admin/isencoes/${contaId}/retirar`, { method: 'POST' }),
   emailTeste: () => pedir<{ ok: boolean; para: string; erro?: string; dica?: string }>('/admin/email/teste', { method: 'POST' }),
   recuperarSenha: (email: string) => pedir<{ mensagem: string }>('/senha/recuperar', { method: 'POST', body: JSON.stringify({ email }) }),
   novaSenha: async (codigo: string, senha: string) => {
