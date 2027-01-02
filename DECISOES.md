@@ -1109,5 +1109,6 @@ Estados: **Proposta** · **Provisória** (em uso; o Paulo pode mudar a qualquer 
 - **Pedido:** testar o envio real de emails (recuperação da palavra-passe), que nunca tinha sido testado com um servidor SMTP verdadeiro (D-079).
 - **Problema:** no envio normal, uma falha só fica no registo do Render; a resposta ao atleta é sempre a mesma (para não revelar se o email existe). O servidor online tem SMTP configurado (o pedido de recuperação responde 202, não 503), mas não havia forma de ver se o email chega.
 - **Botão "Enviar email de teste"** no separador Atletas (só administradores): `POST /admin/email/teste` envia para o email do próprio administrador e devolve o resultado. Se falhar, mostra o tipo de erro e uma dica em português (login recusado, remetente não verificado, servidor ou porta errados). Nunca mostra valores secretos.
+- **Cabeçalhos `Date` e `Message-ID`** (com o domínio do remetente) em todos os emails: o primeiro teste chegou ao lixo do Outlook, e a falta destes cabeçalhos é penalizada pelos filtros.
 - **Porta 465:** passa a usar ligação cifrada direta (SMTPS). Nas outras portas (587) continua STARTTLS. Antes, um fornecedor configurado na 465 falhava sempre.
 - **Estado:** Provisória.

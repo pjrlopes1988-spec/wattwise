@@ -222,3 +222,25 @@ def test_smtp_porta_465_usa_ligacao_cifrada_direta(monkeypatch):
     monkeypatch.setenv("WATTWISE_SMTP_PORTA", "587")
     enviador_smtp()("b@exemplo.pt", "x", "y")
     assert usados == [("Falso", 587), "starttls", "login", "enviado"]
+
+
+def test_email_sai_com_data_e_identificador_do_dominio(monkeypatch):
+    import smtplib
+    from app.contas import enviador_smtp
+    mensagens = []
+
+    class Falso:
+        def __init__(self, *a, **kw): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def starttls(self, **kw): pass
+        def login(self, u, s): pass
+        def send_message(self, m): mensagens.append(m)
+
+    monkeypatch.setattr(smtplib, "SMTP", Falso)
+    monkeypatch.setenv("WATTWISE_SMTP_HOST", "smtp.exemplo.pt")
+    monkeypatch.setenv("WATTWISE_EMAIL_DE", "Wattwise <nao-responder@exemplo.pt>")
+    monkeypatch.delenv("WATTWISE_SMTP_PORTA", raising=False)
+    enviador_smtp()("b@exemplo.pt", "x", "y")
+    m = mensagens[0]
+    assert m["Date"] and m["Message-ID"].endswith("@exemplo.pt>")

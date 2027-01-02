@@ -61,6 +61,10 @@ def enviador_smtp():  # type: ignore[no-untyped-def]
         from email.message import EmailMessage
         m = EmailMessage()
         m["From"], m["To"], m["Subject"] = de, para, assunto
+        # Data e identificador com o domínio do remetente: sem eles os filtros de lixo (ex.: Outlook) penalizam o email
+        from email.utils import formatdate, make_msgid, parseaddr
+        m["Date"] = formatdate(localtime=False)
+        m["Message-ID"] = make_msgid(domain=parseaddr(de)[1].rpartition("@")[2] or None)
         m.set_content(texto)
         contexto = ssl.create_default_context()
         # Porta 465: ligação cifrada desde o início (SMTPS). Outras portas (587): STARTTLS.
